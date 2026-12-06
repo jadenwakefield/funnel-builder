@@ -1,0 +1,472 @@
+"use client";
+
+// The right-hand panel. With a block selected: Content / Style / Unlock tabs,
+// built from each block's field list. With nothing selected: page and theme.
+
+import { Plus, Trash2 } from "lucide-react";
+import { useState, type Dispatch, type ReactNode } from "react";
+import { REGISTRY } from "@/blocks/registry";
+import type { Field } from "@/blocks/types";
+import { parseEmbed } from "@/lib/embeds";
+import { allBlocks } from "@/lib/tree";
+import type { Block, BlockStyle, Funnel, Step, Theme, Trigger, Unlock } from "@/lib/types";
+import type { Action } from "./store";
+
+const input =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+
+function Row({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="block text-xs font-semibold text-zinc-700">{label}</span>
+      {children}
+      {help && <span className="block text-xs leading-snug text-zinc-500">{help}</span>}
+    </label>
+  );
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm text-zinc-800">
+      <span>{label}</span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-blue-600" />
+    </label>
+  );
+}
+
+function blockLabel(b: Block) {
+  const def = REGISTRY[b.type];
+  const summary = def.summary?.(b.props);
+  return summary ? `${def.label}: ${summary.slice(0, 40)}` : def.label;
+}
+
+// ---------- one field ------------------------------------------------------------
+
+function FieldInput({ field, value, onChange, funnel, step, self }: {
+  field: Field;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  funnel: Funnel;
+  step: Step;
+  self: Block;
+}) {
+  const v = value ?? "";
+  switch (field.kind) {
+    case "text":
+    case "url":
+      return (
+        <Row label={field.label} help={field.help}>
+          <input type={field.kind === "url" ? "url" : "text"} className={input} value={String(v)} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "datetime":
+      return (
+        <Row label={field.label} help={field.help}>
+          <input type="datetime-local" className={input} value={String(v)} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "textarea":
+      return (
+        <Row label={field.label} help={field.help}>
+          <textarea className={input} rows={field.rows ?? 3} value={String(v)} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "number":
+      return (
+        <Row label={field.label} help={field.help}>
+          <input
+            type="number"
+            className={input}
+            min={field.min}
+            max={field.max}
+            step={field.step}
+            value={typeof v === "number" ? v : ""}
+            onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+          />
+        </Row>
+      );
+    case "select":
+      return (
+        <Row label={field.label} help={field.help}>
+          <select className={input} value={String(v)} onChange={(e) => onChange(e.target.value)}>
+            {field.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      );
+    case "toggle":
+      return <Toggle label={field.label} checked={v === true} onChange={onChange} />;
+    case "colour":
+      return (
+        <Row label={field.label} help={field.help}>
+          <input type="color" className="h-9 w-full cursor-pointer rounded-md border border-zinc-300" value={String(v) || "#000000"} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "step":
+      return (
+        <Row label={field.label} help={field.help}>
+          <select className={input} value={String(v)} onChange={(e) => onChange(e.target.value)}>
+            <option value="">Pick a step…</option>
+            {funnel.steps.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {i + 1}. {s.name}
+              </option>
+            ))}
+          </select>
+        </Row>
+      );
+    case "block": {
+      const options = allBlocks(step.blocks).filter((b) => b.id !== self.id && (field.types.length === 0 || field.types.includes(b.type)));
+      return (
+        <Row label={field.label} help={options.length ? field.help : "There isn't one on this page yet. Add one first."}>
+          <select className={input} value={String(v)} onChange={(e) => onChange(e.target.value)}>
+            <option value="">Pick a block…</option>
+            {options.map((b) => (
+              <option key={b.id} value={b.id}>
+                {blockLabel(b)}
+              </option>
+            ))}
+          </select>
+        </Row>
+      );
+    }
+  }
+}
+
+// ---------- tabs ------------------------------------------------------------------
+
+function ContentTab({ block, funnel, step, dispatch }: { block: Block; funnel: Funnel; step: Step; dispatch: Dispatch<Action> }) {
+  const def = REGISTRY[block.type];
+  return (
+    <div className="space-y-4">
+      {def.fields
+        .filter((f) => !f.showIf || f.showIf(block.props))
+        .map((f) => (
+          <FieldInput
+            key={f.key}
+            field={f}
+            value={block.props[f.key]}
+            funnel={funnel}
+            step={step}
+            self={block}
+            onChange={(value) => dispatch({ type: "updateProps", id: block.id, patch: { [f.key]: value } })}
+          />
+        ))}
+    </div>
+  );
+}
+
+function StyleTab({ block, dispatch }: { block: Block; dispatch: Dispatch<Action> }) {
+  const s = block.style;
+  const set = (patch: Partial<BlockStyle>) => dispatch({ type: "updateStyle", id: block.id, patch });
+  const spacing = [
+    { value: "none", label: "None" },
+    { value: "s", label: "Small" },
+    { value: "m", label: "Medium" },
+    { value: "l", label: "Large" },
+  ];
+  return (
+    <div className="space-y-4">
+      <Row label="Line up">
+        <div className="grid grid-cols-2 gap-1 rounded-md bg-zinc-100 p-1">
+          {(["left", "center"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => set({ align: a })}
+              className={`rounded px-2 py-1.5 text-sm ${s.align === a ? "bg-white font-semibold shadow-sm" : "text-zinc-600"}`}
+            >
+              {a === "left" ? "Left" : "Centre"}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <div className="grid grid-cols-2 gap-3">
+        <Row label="Space above">
+          <select className={input} value={s.spaceAbove} onChange={(e) => set({ spaceAbove: e.target.value as BlockStyle["spaceAbove"] })}>
+            {spacing.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label="Space below">
+          <select className={input} value={s.spaceBelow} onChange={(e) => set({ spaceBelow: e.target.value as BlockStyle["spaceBelow"] })}>
+            {spacing.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      </div>
+      <Row label="Width">
+        <select className={input} value={s.width} onChange={(e) => set({ width: e.target.value as BlockStyle["width"] })}>
+          <option value="narrow">Narrow</option>
+          <option value="normal">Normal</option>
+          <option value="full">Full</option>
+        </select>
+      </Row>
+      <Row label="Text colour">
+        <select className={input} value={s.textColour} onChange={(e) => set({ textColour: e.target.value as BlockStyle["textColour"] })}>
+          <option value="text">Theme text</option>
+          <option value="muted">Theme muted</option>
+          <option value="accent">Theme accent</option>
+        </select>
+      </Row>
+      <div className="border-t border-zinc-200 pt-3">
+        <Toggle label="Hide on phones" checked={s.hideOnPhone} onChange={(v) => set({ hideOnPhone: v })} />
+        <Toggle label="Hide on bigger screens" checked={s.hideOnDesktop} onChange={(v) => set({ hideOnDesktop: v })} />
+      </div>
+    </div>
+  );
+}
+
+const TRIGGER_KINDS: { value: Trigger["kind"]; label: string }[] = [
+  { value: "listened", label: "A song or video has played for…" },
+  { value: "time_on_page", label: "They've been on the page for…" },
+  { value: "joined", label: "They've filled in an email form" },
+  { value: "clicked", label: "They've pressed a button" },
+  { value: "countdown_ended", label: "A countdown has finished" },
+];
+
+function defaultTrigger(kind: Trigger["kind"]): Trigger {
+  switch (kind) {
+    case "listened":
+      return { kind, blockId: "", seconds: 30 };
+    case "time_on_page":
+      return { kind, seconds: 10 };
+    case "joined":
+      return { kind };
+    case "clicked":
+    case "countdown_ended":
+      return { kind, blockId: "" };
+  }
+}
+
+function UnlockTab({ block, step, dispatch }: { block: Block; step: Step; dispatch: Dispatch<Action> }) {
+  const unlock = block.unlock;
+  const set = (next: Unlock | undefined) => dispatch({ type: "setUnlock", id: block.id, unlock: next });
+  const others = allBlocks(step.blocks).filter((b) => b.id !== block.id);
+  const pick = (types: Block["type"][]) => others.filter((b) => types.includes(b.type));
+
+  if (!unlock || unlock.when.length === 0) {
+    return (
+      <div className="space-y-3 text-sm text-zinc-600">
+        <p>Make this block wait until something happens. For example, a button that becomes clickable after 30 seconds of the song.</p>
+        <button
+          type="button"
+          onClick={() =>
+            set({
+              when: [{ kind: "listened", blockId: pick(["music", "video"])[0]?.id ?? "", seconds: 30 }],
+              whileLocked: block.type === "button" ? "show_locked" : "hide",
+              lockedLabel: block.type === "button" ? "Keep listening to unlock" : "",
+            })
+          }
+          className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          <Plus className="size-4" /> Lock this block
+        </button>
+      </div>
+    );
+  }
+
+  const updateTrigger = (i: number, t: Trigger) => set({ ...unlock, when: unlock.when.map((x, j) => (j === i ? t : x)) });
+  const removeTrigger = (i: number) => {
+    const when = unlock.when.filter((_, j) => j !== i);
+    set(when.length ? { ...unlock, when } : undefined);
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs font-semibold text-zinc-700">Unlocks when {unlock.when.length > 1 ? "all of these are true" : "this is true"}:</p>
+      {unlock.when.map((t, i) => {
+        const media = t.kind === "listened" ? others.find((b) => b.id === t.blockId) : undefined;
+        const embed =
+          media?.type === "music" ? parseEmbed(String(media.props.embed ?? "")) : media?.type === "video" ? parseEmbed(String(media.props.url ?? "")) : null;
+        return (
+          <div key={i} className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+            <div className="flex items-start gap-2">
+              <select className={input} value={t.kind} onChange={(e) => updateTrigger(i, defaultTrigger(e.target.value as Trigger["kind"]))}>
+                {TRIGGER_KINDS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+              <button type="button" aria-label="Remove this condition" onClick={() => removeTrigger(i)} className="rounded p-2 text-zinc-500 hover:bg-zinc-200">
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+            {(t.kind === "listened" || t.kind === "clicked" || t.kind === "countdown_ended") && (
+              <select className={input} value={t.blockId} onChange={(e) => updateTrigger(i, { ...t, blockId: e.target.value })}>
+                <option value="">Pick a block…</option>
+                {pick(t.kind === "listened" ? ["music", "video"] : t.kind === "clicked" ? ["button", "offer"] : ["countdown"]).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {blockLabel(b)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {(t.kind === "listened" || t.kind === "time_on_page") && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={3600}
+                  className={`${input} w-24`}
+                  value={t.seconds}
+                  onChange={(e) => updateTrigger(i, { ...t, seconds: Math.max(1, Number(e.target.value) || 1) })}
+                />
+                <span className="text-sm text-zinc-600">seconds</span>
+              </div>
+            )}
+            {t.kind === "listened" && (
+              <p className="text-xs leading-snug text-zinc-500">
+                {embed && (embed.provider === "audio" || embed.provider === "mp4")
+                  ? "Counts real playing time. Pausing stops it and skipping ahead doesn't count."
+                  : embed && !embed.exactTiming
+                    ? "This service doesn't share playing time, so the timer starts when they first tap the player."
+                    : "Exact playing time for Spotify, SoundCloud and YouTube comes in the next version. For now the timer starts when they first tap the player."}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => set({ ...unlock, when: [...unlock.when, defaultTrigger("time_on_page")] })}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700"
+      >
+        <Plus className="size-4" /> Add another condition
+      </button>
+      <div className="space-y-4 border-t border-zinc-200 pt-4">
+        <Row label="While it's locked">
+          <select className={input} value={unlock.whileLocked} onChange={(e) => set({ ...unlock, whileLocked: e.target.value as Unlock["whileLocked"] })}>
+            <option value="show_locked">Show it, greyed out, with a timer</option>
+            <option value="hide">Hide it until it unlocks</option>
+          </select>
+        </Row>
+        {unlock.whileLocked === "show_locked" && (
+          <Row label="Locked message (optional)" help="Shown on the block while it waits, e.g. “Keep listening to unlock”.">
+            <input className={input} value={unlock.lockedLabel} onChange={(e) => set({ ...unlock, lockedLabel: e.target.value })} />
+          </Row>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- page and theme (nothing selected) ---------------------------------
+
+function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dispatch: Dispatch<Action> }) {
+  const t = funnel.theme;
+  const setTheme = (patch: Partial<Theme>) => dispatch({ type: "updateTheme", patch });
+  const colours: { key: keyof Theme; label: string }[] = [
+    { key: "background", label: "Background" },
+    { key: "surface", label: "Panels" },
+    { key: "text", label: "Text" },
+    { key: "muted", label: "Muted text" },
+    { key: "accent", label: "Accent (buttons)" },
+    { key: "accentText", label: "Button text" },
+  ];
+  const isFirst = funnel.steps[0]?.id === step.id;
+  return (
+    <div className="space-y-6">
+      <section className="space-y-4">
+        <h3 className="text-sm font-bold text-zinc-900">This page</h3>
+        <Row label="Page name">
+          <input className={input} value={step.name} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { name: e.target.value } })} />
+        </Row>
+        <Row label="Web address" help={`/f/${funnel.slug}${isFirst ? " (the first page uses the funnel's address)" : `/${step.slug}`}`}>
+          <input className={input} value={step.slug} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { slug: e.target.value } })} />
+        </Row>
+      </section>
+      <section className="space-y-4 border-t border-zinc-200 pt-5">
+        <h3 className="text-sm font-bold text-zinc-900">Funnel</h3>
+        <Row label="Funnel web address" help="Lowercase letters, numbers and dashes.">
+          <input className={input} value={funnel.slug} onChange={(e) => dispatch({ type: "updateFunnel", patch: { slug: e.target.value } })} />
+        </Row>
+      </section>
+      <section className="space-y-4 border-t border-zinc-200 pt-5">
+        <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {colours.map((c) => (
+            <Row key={c.key} label={c.label}>
+              <input type="color" className="h-9 w-full cursor-pointer rounded-md border border-zinc-300" value={String(t[c.key])} onChange={(e) => setTheme({ [c.key]: e.target.value })} />
+            </Row>
+          ))}
+        </div>
+        <Row label="Corners">
+          <select className={input} value={t.radius} onChange={(e) => setTheme({ radius: e.target.value as Theme["radius"] })}>
+            <option value="none">Square</option>
+            <option value="s">Slightly round</option>
+            <option value="m">Round</option>
+            <option value="l">Very round</option>
+          </select>
+        </Row>
+        <div className="grid grid-cols-2 gap-3">
+          <Row label="Heading font">
+            <select className={input} value={t.headingFont} onChange={(e) => setTheme({ headingFont: e.target.value as Theme["headingFont"] })}>
+              <option value="sans">Clean</option>
+              <option value="serif">Classic</option>
+              <option value="mono">Typewriter</option>
+            </select>
+          </Row>
+          <Row label="Body font">
+            <select className={input} value={t.bodyFont} onChange={(e) => setTheme({ bodyFont: e.target.value as Theme["bodyFont"] })}>
+              <option value="sans">Clean</option>
+              <option value="serif">Classic</option>
+              <option value="mono">Typewriter</option>
+            </select>
+          </Row>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ---------- panel -------------------------------------------------------------
+
+type Tab = "content" | "style" | "unlock";
+
+export function Settings({ funnel, step, block, dispatch }: { funnel: Funnel; step: Step; block: Block | null; dispatch: Dispatch<Action> }) {
+  const [tab, setTab] = useState<Tab>("content");
+  if (!block) return <PagePanel funnel={funnel} step={step} dispatch={dispatch} />;
+  const def = REGISTRY[block.type];
+  const Icon = def.icon;
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "content", label: "Content" },
+    { id: "style", label: "Style" },
+    { id: "unlock", label: block.unlock?.when.length ? "Unlock ●" : "Unlock" },
+  ];
+  return (
+    <div>
+      <div className="mb-4 flex items-center gap-2">
+        <Icon className="size-4 text-zinc-500" />
+        <h3 className="text-sm font-bold text-zinc-900">{def.label}</h3>
+      </div>
+      <div className="mb-5 grid grid-cols-3 gap-1 rounded-md bg-zinc-100 p-1" role="tablist">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`rounded px-2 py-1.5 text-sm ${tab === t.id ? "bg-white font-semibold text-zinc-900 shadow-sm" : "text-zinc-600 hover:text-zinc-900"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "content" && <ContentTab block={block} funnel={funnel} step={step} dispatch={dispatch} />}
+      {tab === "style" && <StyleTab block={block} dispatch={dispatch} />}
+      {tab === "unlock" && <UnlockTab block={block} step={step} dispatch={dispatch} />}
+    </div>
+  );
+}

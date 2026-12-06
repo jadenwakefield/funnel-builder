@@ -1,0 +1,93 @@
+import { Lock, MousePointerClick as Icon } from "lucide-react";
+import { useRuntime, formatSeconds } from "@/runtime/context";
+import type { BlockDef } from "../types";
+import { bool, buttonShape, str, themedButton } from "../shared";
+
+const ACTIONS = [
+  { value: "next", label: "Go to the next step" },
+  { value: "step", label: "Go to a step" },
+  { value: "url", label: "Open a link" },
+  { value: "scroll", label: "Scroll to a block" },
+  { value: "form", label: "Open an email form (pop-up)" },
+];
+
+export const button: BlockDef = {
+  type: "button",
+  label: "Button",
+  icon: Icon,
+  group: "Action",
+  handlesLock: true,
+  styleDefaults: { align: "center" },
+  defaults: () => ({ label: "Continue", action: "next", step: "", url: "", newTab: false, target: "", form: "", fullWidth: true }),
+  fields: [
+    { key: "label", label: "Label", kind: "text" },
+    { key: "action", label: "When pressed", kind: "select", options: ACTIONS },
+    { key: "step", label: "Step", kind: "step", showIf: (p) => p.action === "step" },
+    { key: "url", label: "Link", kind: "url", placeholder: "https://...", showIf: (p) => p.action === "url" },
+    { key: "newTab", label: "Open in a new tab", kind: "toggle", showIf: (p) => p.action === "url" },
+    { key: "target", label: "Block to scroll to", kind: "block", types: [], showIf: (p) => p.action === "scroll" },
+    { key: "form", label: "Email form to open", kind: "block", types: ["form"], showIf: (p) => p.action === "form" },
+    { key: "fullWidth", label: "Full width", kind: "toggle" },
+  ],
+  summary: (p) => str(p.label),
+  Render: function ButtonRender({ block, lock }) {
+    const rt = useRuntime();
+    const p = block.props;
+    const width = bool(p.fullWidth) ? "w-full" : "";
+
+    if (!lock.unlocked) {
+      const progress = lock.total > 0 && lock.remaining !== null ? 1 - lock.remaining / lock.total : 0;
+      const label = block.unlock?.lockedLabel || str(p.label);
+      return (
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className={`${buttonShape} ${width} relative overflow-hidden bg-[color-mix(in_srgb,var(--fb-text)_14%,var(--fb-bg))] text-[var(--fb-text)]`}
+        >
+          {/* The bar fills as the timer runs down. */}
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 bg-[color-mix(in_srgb,var(--fb-accent)_45%,transparent)] transition-[width] duration-300 ease-linear"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+          <span className="relative flex items-center gap-2">
+            <Lock className="size-4" aria-hidden />
+            {label}
+            {lock.remaining !== null && lock.remaining > 0 && (
+              <span className="tabular-nums opacity-80">{formatSeconds(lock.remaining)}</span>
+            )}
+          </span>
+        </button>
+      );
+    }
+
+    const onClick = () => {
+      if (rt.mode !== "live") return;
+      rt.click(block.id);
+      switch (p.action) {
+        case "next":
+          return rt.nextStep();
+        case "step":
+          return str(p.step) && rt.goToStep(str(p.step));
+        case "url": {
+          const url = str(p.url);
+          if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) return;
+          if (bool(p.newTab)) window.open(url, "_blank", "noopener,noreferrer");
+          else window.location.href = url;
+          return;
+        }
+        case "scroll":
+          return document.getElementById(`fb-${str(p.target)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        case "form":
+          return str(p.form) && rt.openForm(str(p.form));
+      }
+    };
+
+    return (
+      <button type="button" onClick={onClick} className={`${themedButton} ${width} fb-unlock-in`}>
+        {str(p.label, "Continue")}
+      </button>
+    );
+  },
+};

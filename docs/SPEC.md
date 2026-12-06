@@ -175,14 +175,28 @@ Later: OR groups, device rules, URL/UTM rules ("came from an Instagram ad").
 src/blocks/
   registry.ts            ← one line per block
   heading/
-    index.ts             ← label, icon, defaults, settings field list
-    Render.tsx           ← used by the canvas AND the public page
+    index.tsx            ← label, icon, defaults, settings field list and Render
+                           (Render is used by the canvas AND the public page)
   ...
 src/editor/              ← canvas, panels, drag and drop, undo, autosave
-src/runtime/             ← public page: locks engine, embed players, forms
+src/runtime/             ← page renderer, locks engine, embed players
+src/lib/                 ← types, block tree helpers, embed parsing, safe Markdown
 ```
 
 Adding a block = new folder + one registry line. The settings panel is built from each block's field list, so a new option is usually one line.
+
+### What we took from the GHL help docs
+
+Only the structure, never the design, copy, code or assets:
+
+- A funnel is an ordered list of steps; each step is one page with its own path.
+- A page is built from sections, rows (our Columns) and elements (our blocks). We kept one level of nesting: Section holds blocks or Columns, Columns hold blocks.
+- Left panel to add things, canvas in the middle, settings on the right, a device toggle and a preview.
+- Forms can sit on the page or open as a pop-up from a button.
+- Countdowns come in fixed-date and evergreen (per visitor) types.
+- Order bumps and one-click upsells sit on checkout and upsell steps (version 2).
+
+What we do differently: unlocks are a setting on every block (GHL has nothing like the listen-to-unlock button), locked buttons show a timer instead of appearing from nowhere, and phone is the default editing width.
 
 ---
 
@@ -290,7 +304,9 @@ Functions: `get_published_step(funnel_slug, step_slug)` (public, published JSON 
 
 ## 9. Order of work
 
-1. **1a (now):** app scaffold; editor on local data (add, reorder, edit, duplicate, delete blocks; steps; phone/tablet/desktop preview); all v1 blocks render; lock settings and locked-button look in the editor.
+1. **1a (done, 6 Dec):** app scaffold; editor on local data (add, reorder, edit, duplicate, delete blocks; steps; phone/tablet/desktop preview); all v1 blocks render; lock settings and locked-button look in the editor.
+   - Built: all 12 v1 blocks; drag to reorder (mouse, touch, keyboard) plus up/down buttons; nesting into Section and Columns; undo/redo; autosave to this browser; preview page with locks, timers, the pop-up form and step links working (nothing is sent).
+   - Not yet: dragging from the block panel onto the canvas (adding is a click: under the selected block, or "Add a block here" in an empty spot); exact listening time for Spotify, SoundCloud and YouTube (the timer starts on the first tap until 1c); Publish is a disabled button until 1b.
 2. **1b:** Supabase (local in Docker to start), magic-link sign-in, save and load, autosave, publish, public pages, uploads.
 3. **1c:** locks working on public pages (Spotify, SoundCloud, YouTube, uploaded audio listening time), email form end to end with double opt-in, gift delivery, unsubscribe, contacts and CSV, RLS tests, 375px check.
 4. **2:** products, Stripe checkout, order bump, one-click upsell, orders.

@@ -1,0 +1,40 @@
+// Every block the builder knows. Add a block here and it shows up in the
+// editor's "Add a block" list, gets a settings panel and renders on pages.
+
+import type { Block, BlockStyle, BlockType } from "@/lib/types";
+import { newId } from "@/lib/tree";
+import type { BlockDef } from "./types";
+import { heading } from "./heading";
+import { text } from "./text";
+import { image } from "./image";
+import { video } from "./video";
+import { music } from "./music";
+import { button } from "./button";
+import { form } from "./form";
+import { countdown } from "./countdown";
+import { offer } from "./offer";
+import { spacer } from "./spacer";
+import { columns } from "./columns";
+import { section } from "./section";
+
+export const BLOCKS: BlockDef[] = [heading, text, image, video, music, button, form, countdown, offer, spacer, columns, section];
+
+export const REGISTRY = Object.fromEntries(BLOCKS.map((b) => [b.type, b])) as Record<BlockType, BlockDef>;
+
+export const DEFAULT_STYLE: BlockStyle = {
+  align: "left",
+  spaceAbove: "s",
+  spaceBelow: "s",
+  width: "normal",
+  textColour: "text",
+  hideOnPhone: false,
+  hideOnDesktop: false,
+};
+
+export function newBlock(type: BlockType): Block {
+  const def = REGISTRY[type];
+  const props = def.defaults();
+  const block: Block = { id: newId(), type, props, style: { ...DEFAULT_STYLE, ...def.styleDefaults } };
+  if (def.lists) block.children = Array.from({ length: def.lists(props) }, () => []);
+  return block;
+}

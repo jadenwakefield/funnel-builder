@@ -1,0 +1,82 @@
+// The shape of a funnel. This JSON is what the editor saves as a step's draft
+// and what public pages render. Keep it plain data (no functions, no classes).
+
+export type BlockType =
+  | "heading"
+  | "text"
+  | "image"
+  | "video"
+  | "music"
+  | "button"
+  | "form"
+  | "countdown"
+  | "offer"
+  | "spacer"
+  | "columns"
+  | "section";
+
+export type Spacing = "none" | "s" | "m" | "l";
+
+export type BlockStyle = {
+  align: "left" | "center";
+  spaceAbove: Spacing;
+  spaceBelow: Spacing;
+  width: "narrow" | "normal" | "full";
+  textColour: "text" | "muted" | "accent";
+  hideOnPhone: boolean;
+  hideOnDesktop: boolean;
+};
+
+// Locks and unlocks (SPEC section 4).
+export type Trigger =
+  | { kind: "listened"; blockId: string; seconds: number }
+  | { kind: "time_on_page"; seconds: number }
+  | { kind: "joined" }
+  | { kind: "countdown_ended"; blockId: string }
+  | { kind: "clicked"; blockId: string };
+
+export type Unlock = {
+  when: Trigger[]; // all must be true
+  whileLocked: "show_locked" | "hide";
+  lockedLabel: string;
+};
+
+export type Props = Record<string, unknown>;
+
+export type Block = {
+  id: string;
+  type: BlockType;
+  props: Props;
+  style: BlockStyle;
+  unlock?: Unlock;
+  // Columns: one list per column. Section: a single list.
+  children?: Block[][];
+};
+
+export type Step = {
+  id: string;
+  name: string;
+  slug: string;
+  type: "page"; // later: "checkout" | "upsell"
+  blocks: Block[];
+};
+
+export type Theme = {
+  background: string;
+  surface: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentText: string;
+  radius: "none" | "s" | "m" | "l";
+  headingFont: "sans" | "serif" | "mono";
+  bodyFont: "sans" | "serif" | "mono";
+};
+
+export type Funnel = {
+  id: string;
+  name: string;
+  slug: string;
+  theme: Theme;
+  steps: Step[];
+};
