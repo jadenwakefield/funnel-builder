@@ -13,7 +13,7 @@ npx supabase status -o env   # copy the values into .env.local (see .env.example
 npm run dev -- --port 3100
 ```
 
-Open http://localhost:3100 and sign in with any email. The sign-in link doesn't go to a real inbox: open the local mail catcher at http://127.0.0.1:54324 and click it there.
+Open http://localhost:3100, type any email and press **Sign in without email** (only there under `npm run dev` with the local database). Emails sent locally never reach a real inbox: they land in the test mailbox at http://127.0.0.1:54324.
 
 - `/` your funnels · `/edit/{id}` the editor (autosaves) · **Preview** shows the draft with locks and forms working · **Publish** puts it live at `/f/{funnel}`.
 - `npm run db:reset` wipes the local database and re-runs the migrations. `npm run db:stop` stops it.
