@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { loadPublished } from "@/lib/funnels";
+import { PublicFunnel } from "./PublicFunnel";
+
+// A live funnel: /f/{funnel} opens the first page, /f/{funnel}/{page} any other.
+// Reads only the published snapshot (get_published_funnel), never the draft.
+
+type Props = PageProps<"/f/[slug]/[[...step]]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug, step } = await params;
+  const funnel = await loadPublished(slug);
+  const page = funnel?.steps.find((s) => s.slug === step?.[0]) ?? funnel?.steps[0];
+  return { title: funnel ? (page && page !== funnel.steps[0] ? `${page.name} · ${funnel.name}` : funnel.name) : "Not found" };
+}
+
+export default function PublicPage({ params }: Props) {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-zinc-950" />}>
+      <PublicLoader params={params} />
+    </Suspense>
+  );
+}
+
+async function PublicLoader({ params }: { params: Props["params"] }) {
+  const { slug, step } = await params;
+  if (step && step.length > 1) notFound();
+  const funnel = await loadPublished(slug);
+  if (!funnel) notFound();
+  const page = step ? funnel.steps.find((s) => s.slug === step[0]) : funnel.steps[0];
+  if (!page) notFound();
+  return <PublicFunnel funnel={funnel} stepId={page.id} />;
+}

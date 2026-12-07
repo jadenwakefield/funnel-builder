@@ -1,0 +1,27 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback } from "react";
+import type { Funnel } from "@/lib/types";
+import { LiveRuntime } from "@/runtime/context";
+import { BlockList, PageRoot } from "@/runtime/RenderPage";
+
+export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: string }) {
+  const router = useRouter();
+  const step = funnel.steps.find((s) => s.id === stepId) ?? funnel.steps[0];
+  // Blocks link to steps by id; the address uses the step's slug.
+  const goToStep = useCallback(
+    (id: string) => {
+      const to = funnel.steps.find((s) => s.id === id);
+      if (to) router.push(to === funnel.steps[0] ? `/f/${funnel.slug}` : `/f/${funnel.slug}/${to.slug}`);
+    },
+    [funnel, router],
+  );
+  return (
+    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false}>
+      <PageRoot theme={funnel.theme} className="min-h-dvh">
+        <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
+      </PageRoot>
+    </LiveRuntime>
+  );
+}

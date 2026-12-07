@@ -20,6 +20,8 @@ export type RuntimeState = {
 
 export type Runtime = {
   mode: "editor" | "live";
+  // Live mode only: true on the artist's draft preview, false on the public page.
+  isPreview: boolean;
   previewUnlocked: boolean;
   funnel: Funnel;
   step: Step;
@@ -68,6 +70,7 @@ export function EditorRuntime({
   const value = useMemo<Runtime>(
     () => ({
       mode: "editor",
+      isPreview: true,
       previewUnlocked,
       funnel,
       step,
@@ -91,11 +94,13 @@ export function LiveRuntime({
   funnel,
   step,
   onGoToStep,
+  isPreview,
   children,
 }: {
   funnel: Funnel;
   step: Step;
   onGoToStep: (stepId: string) => void;
+  isPreview: boolean;
   children: ReactNode;
 }) {
   const joinedKey = `fb:joined:${funnel.id}`;
@@ -144,6 +149,7 @@ export function LiveRuntime({
   const value = useMemo<Runtime>(
     () => ({
       mode: "live",
+      isPreview,
       previewUnlocked: false,
       funnel,
       step,
@@ -158,7 +164,7 @@ export function LiveRuntime({
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, step, state, openFormId, addListened, startApproxListen, click, join, endCountdown, onGoToStep, nextStep],
+    [funnel, step, isPreview, state, openFormId, addListened, startApproxListen, click, join, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

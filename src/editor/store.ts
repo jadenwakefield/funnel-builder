@@ -1,8 +1,10 @@
 // Editor state: the funnel being edited, what's selected, and undo/redo.
-// Version 1a keeps the funnel in this browser (localStorage). Version 1b
-// swaps load/save for Supabase; nothing else here needs to change.
+// Loading and saving live in the editor page and server actions (Supabase);
+// this file is pure state.
 
 import { DEFAULT_STYLE, newBlock, REGISTRY } from "@/blocks/registry";
+import { DEFAULT_THEME } from "./theme";
+export { DEFAULT_THEME };
 import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock } from "@/lib/types";
 import {
   canContain,
@@ -14,13 +16,12 @@ import {
   mapBlocks,
   moveBlock,
   newId,
+  newStepId,
   parentType,
   removeBlock,
   ROOT,
   type Location,
 } from "@/lib/tree";
-
-export const STORAGE_KEY = "fb:funnel:v1";
 
 export type EditorState = {
   funnel: Funnel;
@@ -179,7 +180,7 @@ export function reducer(s: EditorState, a: Action): EditorState {
 
     case "addStep": {
       const slug = uniqueSlug("new-page", s.funnel.steps.map((st) => st.slug));
-      const newStep: Step = { id: newId(), name: "New page", slug, type: "page", blocks: [newBlock("heading")] };
+      const newStep: Step = { id: newStepId(), name: "New page", slug, type: "page", blocks: [newBlock("heading")] };
       return commit(s, { ...s.funnel, steps: [...s.funnel.steps, newStep] }, null, { stepId: newStep.id, selectedId: null });
     }
     case "updateStep": {
@@ -242,18 +243,6 @@ function fixSelection(s: EditorState): EditorState {
 
 // ---------- starter funnel -------------------------------------------------
 
-export const DEFAULT_THEME: Theme = {
-  background: "#0f0f12",
-  surface: "#1c1c22",
-  text: "#f4f4f5",
-  muted: "#a1a1aa",
-  accent: "#f5c542",
-  accentText: "#111111",
-  radius: "m",
-  headingFont: "sans",
-  bodyFont: "sans",
-};
-
 function make(type: BlockType, props: Props = {}, extra: Partial<Block> = {}): Block {
   const b = newBlock(type);
   return { ...b, props: { ...b.props, ...props }, ...extra };
@@ -263,8 +252,8 @@ const centred = (more: Partial<BlockStyle> = {}): BlockStyle => ({ ...DEFAULT_ST
 
 // "Song → inbox → merch": shows the main features. Anyone can change all of it.
 export function starterFunnel(): Funnel {
-  const inboxId = newId();
-  const merchId = newId();
+  const inboxId = newStepId();
+  const merchId = newStepId();
   const song = make("music", { title: "New single" });
   const form = make("form", {
     display: "popup",
@@ -288,7 +277,7 @@ export function starterFunnel(): Funnel {
     theme: DEFAULT_THEME,
     steps: [
       {
-        id: newId(),
+        id: newStepId(),
         name: "Listen",
         slug: "listen",
         type: "page",
@@ -324,21 +313,4 @@ export function starterFunnel(): Funnel {
       },
     ],
   };
-}
-
-export function loadFunnel(): Funnel {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const f = JSON.parse(raw) as Funnel;
-      if (f?.steps?.length) return f;
-    }
-  } catch {
-    // fall through to the starter funnel
-  }
-  return starterFunnel();
-}
-
-export function saveFunnel(f: Funnel) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(f));
 }

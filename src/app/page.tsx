@@ -1,8 +1,53 @@
 import type { Metadata } from "next";
-import { Editor } from "@/editor/Editor";
+import Link from "next/link";
+import { Suspense } from "react";
+import { signOut } from "@/app/actions/auth";
+import { listMyFunnels } from "@/lib/funnels";
+import { NewFunnelButton } from "./NewFunnelButton";
 
-export const metadata: Metadata = { title: "Editor · Funnel Builder" };
+export const metadata: Metadata = { title: "Your funnels · Funnel Builder" };
 
 export default function Home() {
-  return <Editor />;
+  return (
+    <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
+      <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
+        <h1 className="text-base font-semibold">Your funnels</h1>
+        <form action={signOut}>
+          <button type="submit" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100">
+            Sign out
+          </button>
+        </form>
+      </header>
+      <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <NewFunnelButton />
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading your funnels…</p>}>
+          <FunnelList />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+async function FunnelList() {
+  const funnels = await listMyFunnels();
+  if (funnels.length === 0) return <p className="text-sm text-zinc-600">No funnels yet. Make your first one above.</p>;
+  return (
+    <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+      {funnels.map((f) => (
+        <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+          <Link href={`/edit/${f.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+            {f.name}
+          </Link>
+          <span className={`rounded-full px-2 py-0.5 text-xs ${f.publishedAt ? "bg-green-100 text-green-900" : "bg-zinc-100 text-zinc-600"}`}>
+            {f.publishedAt ? "Live" : "Draft"}
+          </span>
+          {f.publishedAt && (
+            <a href={`/f/${f.slug}`} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
+              /f/{f.slug}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }

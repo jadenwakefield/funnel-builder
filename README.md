@@ -4,18 +4,26 @@ A page and funnel builder: a funnel is a list of steps, each step a page built f
 
 ## Run it
 
+Needs Docker Desktop running (the database runs locally in Docker).
+
 ```
 npm install
+npm run db:start          # local Supabase; first run downloads its images
+npx supabase status -o env   # copy the values into .env.local (see .env.example)
 npm run dev -- --port 3100
 ```
 
-Open http://localhost:3100 for the editor. The draft is saved in this browser (localStorage) until version 1b adds Supabase. Press **Preview** to see it as a visitor would, with locks and forms working (nothing is sent).
+Open http://localhost:3100 and sign in with any email. The sign-in link doesn't go to a real inbox: open the local mail catcher at http://127.0.0.1:54324 and click it there.
+
+- `/` your funnels · `/edit/{id}` the editor (autosaves) · **Preview** shows the draft with locks and forms working · **Publish** puts it live at `/f/{funnel}`.
+- `npm run db:reset` wipes the local database and re-runs the migrations. `npm run db:stop` stops it.
 
 ## Checks
 
 ```
 npx tsc --noEmit
 npm run lint
+npm run test:rls   # database rules, against the local Supabase only
 ```
 
 ## Adding a block

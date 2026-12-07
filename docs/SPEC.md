@@ -205,7 +205,7 @@ What we do differently: unlocks are a setting on every block (GHL has nothing li
 ### Publish
 
 1. The editor saves to the step's **draft**.
-2. **Publish** checks the funnel (slugs set, buttons and forms point at real steps, locks point at blocks that exist), copies each draft to `published`, and keeps a snapshot in `funnel_step_versions`.
+2. **Publish** checks the funnel (slugs set, buttons and forms point at real steps, locks point at blocks that exist), copies the whole draft (name, theme, every step) into `funnels.published`, and keeps a copy in `funnel_versions`. Draft edits, including deleting a page, never touch the live funnel until the next publish.
 3. Visitors only see published content. Unpublish takes it offline.
 4. **URLs**: `/f/{funnel-slug}` and `/f/{funnel-slug}/{step-slug}`. Later: the owner's own domain.
 5. Public pages are server-rendered from the published JSON, with small client parts for embeds, locks, forms and countdowns.
@@ -261,12 +261,12 @@ funnels (
 funnel_steps (
   id, funnel_id → funnels cascade, artist_id,
   position, name, slug, type check in ('page','checkout','upsell'),
-  draft jsonb, published jsonb, seo jsonb,
+  draft jsonb, seo jsonb,          -- the live copy lives in funnels.published
   config jsonb,   -- checkout: { bump: {product_id, label} , shipping }; upsell: { product_id, accept_step, decline_step }
   updated_at, unique (funnel_id, slug)
 )
 
-funnel_step_versions (id, step_id, artist_id, content jsonb, published_at)
+funnel_versions (id, funnel_id, artist_id, content jsonb, published_at)   -- one row per publish
 
 assets (id, artist_id, kind check in ('image','audio','video','file'), bucket, path, name, mime, size_bytes, created_at)
 -- buckets: funnel-media (public), funnel-gifts (private, signed links only)
@@ -291,7 +291,7 @@ order_items (id, order_id, artist_id, product_id, variant_id, kind check in ('ma
 stripe_events (id text pk, type, received_at)   -- webhook idempotency
 ```
 
-Functions: `get_published_step(funnel_slug, step_slug)` (public, published JSON and theme only), `funnel_signup(...)` (service role only), `fan_confirm(token)`, `fan_unsubscribe(token)`, `publish_funnel(funnel_id)`.
+Functions: `get_published_funnel(slug)` (public, the published copy only, with the gift link stripped), `save_funnel_draft(funnel_id, doc)` (runs as the artist, one transaction), `funnel_signup(...)` (service role only), `fan_confirm(token)`, `fan_unsubscribe(token)`, `publish_funnel(funnel_id)`.
 
 ### Merging into Artist OS
 
@@ -307,7 +307,9 @@ Functions: `get_published_step(funnel_slug, step_slug)` (public, published JSON 
 1. **1a (done, 6 Dec):** app scaffold; editor on local data (add, reorder, edit, duplicate, delete blocks; steps; phone/tablet/desktop preview); all v1 blocks render; lock settings and locked-button look in the editor.
    - Built: all 12 v1 blocks; drag to reorder (mouse, touch, keyboard) plus up/down buttons; nesting into Section and Columns; undo/redo; autosave to this browser; preview page with locks, timers, the pop-up form and step links working (nothing is sent).
    - Not yet: dragging from the block panel onto the canvas (adding is a click: under the selected block, or "Add a block here" in an empty spot); exact listening time for Spotify, SoundCloud and YouTube (the timer starts on the first tap until 1c); Publish is a disabled button until 1b.
-2. **1b:** Supabase (local in Docker to start), magic-link sign-in, save and load, autosave, publish, public pages, uploads.
+2. **1b (done, 7 Dec, except uploads):** Supabase (local in Docker), magic-link sign-in, save and load, autosave, publish, public pages.
+   - Built: migration `0001_funnels.sql` (profiles stand-in, funnels with a `published` copy, funnel_steps, funnel_versions; RLS on all; `save_funnel_draft`, `publish_funnel`, `get_published_funnel`); sign-in at `/login`; funnel list at `/`; editor at `/edit/{id}` autosaving to the database; draft preview at `/edit/{id}/preview/{step}` following edits live; live funnels at `/f/{funnel}` and `/f/{funnel}/{page}`. `npm run test:rls`: 30 checks pass.
+   - Not yet: uploads (images, audio, gifts) move to 1c with the gift flow; publish doesn't yet check for broken links between blocks and pages; the email form on a live page says sign-up isn't switched on (1c); a made-up `/f/` address shows the 404 page but with status 200, because the page streams.
 3. **1c:** locks working on public pages (Spotify, SoundCloud, YouTube, uploaded audio listening time), email form end to end with double opt-in, gift delivery, unsubscribe, contacts and CSV, RLS tests, 375px check.
 4. **2:** products, Stripe checkout, order bump, one-click upsell, orders.
 5. **Later:** templates, email sequences, Meta Pixel, own domains, A/B tests, version restore, more blocks, OR and UTM rules.

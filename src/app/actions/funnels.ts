@@ -1,0 +1,94 @@
+"use server";
+
+// Funnel writes. Every call acts as the signed-in user (RLS applies), and the
+// artist id is never taken from the browser: the database fills it from the
+// session (auth.uid()).
+
+import { createClient } from "@/lib/supabase/server";
+import type { Funnel } from "@/lib/types";
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_BYTES = 1_000_000; // a whole draft, as JSON
+
+type Doc = { name: string; slug: string; theme: object; steps: { id: string; name: string; slug: string; type: "page"; blocks: unknown[] }[] };
+
+// Checks the shape the database expects and returns only those fields, so
+// nothing extra from the browser is stored.
+function cleanDoc(f: Funnel): { doc: Doc } | { error: string } {
+  if (!f || typeof f !== "object" || !Array.isArray(f.steps)) return { error: "That draft didn't look right." };
+  const name = String(f.name ?? "").trim();
+  if (!name || name.length > 120) return { error: "Give the funnel a name (up to 120 characters)." };
+  if (!SLUG.test(f.slug ?? "") || f.slug.length < 2 || f.slug.length > 60) {
+    return { error: "The funnel's web address can only use a to z, 0 to 9 and dashes." };
+  }
+  if (f.steps.length === 0 || f.steps.length > 50) return { error: "A funnel needs between 1 and 50 pages." };
+  const seen = new Set<string>();
+  const steps: Doc["steps"] = [];
+  for (const s of f.steps) {
+    if (!UUID.test(s.id ?? "")) return { error: "A page is missing its id. Reload the editor." };
+    const stepName = String(s.name ?? "").trim();
+    if (!stepName || stepName.length > 120) return { error: "Every page needs a name." };
+    if (!SLUG.test(s.slug ?? "") || s.slug.length > 60) return { error: `The address of "${stepName}" can only use a to z, 0 to 9 and dashes.` };
+    if (seen.has(s.slug)) return { error: `Two pages use the address "${s.slug}". Change one of them.` };
+    seen.add(s.slug);
+    if (!Array.isArray(s.blocks)) return { error: "A page's blocks didn't look right." };
+    steps.push({ id: s.id, name: stepName, slug: s.slug, type: "page", blocks: s.blocks });
+  }
+  const doc: Doc = { name, slug: f.slug, theme: f.theme ?? {}, steps };
+  if (JSON.stringify(doc).length > MAX_BYTES) return { error: "This funnel is too big to save. Remove some blocks." };
+  return { doc };
+}
+
+function friendly(e: { code?: string } | null): string {
+  if (e?.code === "23505") return "That web address is taken. Pick another one in Page settings.";
+  if (e?.code === "28000") return "You're signed out. Sign in again to keep saving.";
+  if (e?.code === "P0002") return "This funnel wasn't found.";
+  return "Couldn't save. Check your connection and try again.";
+}
+
+export async function createFunnel(draft: Funnel): Promise<Result<{ id: string }>> {
+  const checked = cleanDoc(draft);
+  if ("error" in checked) return { ok: false, error: checked.error };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "You're signed out. Sign in again." };
+
+  // Web addresses are unique across everyone, so add a short ending if taken.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const slug = attempt === 0 ? checked.doc.slug : `${checked.doc.slug.slice(0, 52)}-${Math.random().toString(36).slice(2, 7)}`;
+    const { data, error } = await supabase.from("funnels").insert({ name: checked.doc.name, slug }).select("id").single();
+    if (error?.code === "23505") continue;
+    if (error || !data) return { ok: false, error: friendly(error) };
+    const save = await supabase.rpc("save_funnel_draft", { p_funnel_id: data.id, p_doc: { ...checked.doc, slug } });
+    if (save.error) {
+      await supabase.from("funnels").delete().eq("id", data.id);
+      return { ok: false, error: friendly(save.error) };
+    }
+    return { ok: true, id: data.id };
+  }
+  return { ok: false, error: "Couldn't find a free web address. Try again." };
+}
+
+export async function saveDraft(funnelId: string, draft: Funnel): Promise<Result> {
+  if (!UUID.test(funnelId)) return { ok: false, error: "This funnel wasn't found." };
+  const checked = cleanDoc(draft);
+  if ("error" in checked) return { ok: false, error: checked.error };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_funnel_draft", { p_funnel_id: funnelId, p_doc: checked.doc });
+  return error ? { ok: false, error: friendly(error) } : { ok: true };
+}
+
+export async function publishFunnel(funnelId: string, draft: Funnel): Promise<Result<{ slug: string; publishedAt: string }>> {
+  // Save first, so what goes live is exactly what's on screen.
+  const saved = await saveDraft(funnelId, draft);
+  if (!saved.ok) return saved;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("publish_funnel", { p_funnel_id: funnelId });
+  if (error) return { ok: false, error: error.code === "P0002" ? "This funnel wasn't found." : "Couldn't publish. Try again." };
+  return { ok: true, slug: draft.slug, publishedAt: String(data) };
+}

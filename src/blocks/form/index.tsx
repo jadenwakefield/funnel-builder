@@ -75,7 +75,11 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
       <button type="submit" className={`${themedButton} w-full`}>
         {str(p.buttonLabel, "Send it to me")}
       </button>
-      {rt.mode === "live" && <p className="text-center text-xs text-[var(--fb-muted)]">Preview: nothing is sent yet.</p>}
+      {rt.mode === "live" && (
+        <p className="text-center text-xs text-[var(--fb-muted)]">
+          {rt.isPreview ? "Preview: nothing is sent yet." : "Email sign-up isn't switched on yet, so nothing is sent."}
+        </p>
+      )}
     </form>
   );
 }

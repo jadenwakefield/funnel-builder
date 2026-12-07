@@ -19,7 +19,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
-import { createContext, useContext, useMemo, type Dispatch, type ReactNode } from "react";
+import { createContext, useContext, useId, useMemo, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Block, Funnel, Step } from "@/lib/types";
 import { getList, listKey, locate, parseListKey, type ListRef } from "@/lib/tree";
@@ -64,6 +64,8 @@ export function Canvas({
   setInsertTarget: (ref: ListRef | null) => void;
   dispatch: Dispatch<Action>;
 }) {
+  // Same id on the server and in the browser, so dnd-kit's aria ids match after hydration.
+  const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -106,7 +108,7 @@ export function Canvas({
         <Ctx.Provider value={ctx}>
           <EditorRuntime funnel={funnel} step={step} previewUnlocked={previewUnlocked}>
             <ShellContext.Provider value={shell}>
-              <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
+              <DndContext id={dndId} sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
                 <PageRoot theme={funnel.theme} className="min-h-[70vh]">
                   <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
                 </PageRoot>

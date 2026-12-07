@@ -5,6 +5,7 @@
 
 import {
   ArrowDown,
+  ChevronLeft,
   ArrowUp,
   Eye,
   ExternalLink,
@@ -22,47 +23,79 @@ import {
   Unlock,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useReducer, useState, type Dispatch, type ReactNode } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
+import { publishFunnel, saveDraft } from "@/app/actions/funnels";
 import { BLOCKS } from "@/blocks/registry";
 import type { BlockType, Funnel } from "@/lib/types";
 import { findBlock, type ListRef } from "@/lib/tree";
 import { Canvas, type Device } from "./Canvas";
 import { Settings } from "./Settings";
-import { initState, loadFunnel, reducer, saveFunnel, starterFunnel, type Action, type EditorState } from "./store";
+import { draftChannel } from "./channel";
+import { initState, reducer, starterFunnel, type Action, type EditorState } from "./store";
 
-export function Editor() {
-  // localStorage only exists in the browser, so load after the first render.
-  const [initial, setInitial] = useState<Funnel | null>(null);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from localStorage on the client
-    setInitial(loadFunnel());
-  }, []);
-  if (!initial) return <div className="grid h-dvh place-items-center text-sm text-zinc-500">Loading the editor…</div>;
-  return <EditorInner initial={initial} />;
-}
+export type SaveStatus = { kind: "saved" } | { kind: "saving" } | { kind: "error"; message: string };
 
-function EditorInner({ initial }: { initial: Funnel }) {
+export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt: string | null }) {
   const [state, dispatch] = useReducer(reducer, initial, initState);
   const [device, setDevice] = useState<Device>("phone");
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [insertTarget, setInsertTarget] = useState<ListRef | null>(null);
   const [sheet, setSheet] = useState<"left" | "right" | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [save, setSave] = useState<SaveStatus>({ kind: "saved" });
+  const funnelId = initial.id;
 
   const { funnel } = state;
   const step = funnel.steps.find((s) => s.id === state.stepId) ?? funnel.steps[0];
   const selected = state.selectedId ? findBlock(step.blocks, state.selectedId) : null;
 
-  // Autosave (this browser only until the database arrives in version 1b).
+  // Autosave to the database, one save at a time. Every edit also goes to
+  // open preview tabs straight away.
+  const seen = useRef(funnel); // the funnel as last saved or queued: unchanged means nothing to save
+  const latest = useRef(funnel);
+  const busy = useRef(false);
+  const again = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
+    setSave({ kind: "saving" });
+    // Edits made while a save was running get saved straight after it.
+    let res;
+    do {
+      again.current = false;
+      res = await saveDraft(funnelId, latest.current);
+    } while (again.current);
+    busy.current = false;
+    setSave(res.ok ? { kind: "saved" } : { kind: "error", message: res.error });
+  }, [funnelId]);
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- show "Saving…" until the debounce fires
-    setSaved(false);
-    const t = setTimeout(() => {
-      saveFunnel(funnel);
-      setSaved(true);
-    }, 400);
-    return () => clearTimeout(t);
-  }, [funnel]);
+    if (funnel === seen.current) return;
+    seen.current = funnel;
+    latest.current = funnel;
+    const ch = draftChannel(funnelId);
+    ch?.postMessage(funnel);
+    ch?.close();
+    setSave({ kind: "saving" });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 800);
+  }, [funnel, funnelId, flush]);
+
+  // Warn before leaving with changes that haven't reached the database.
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (save.kind !== "saved") e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [save.kind]);
 
   // Keyboard: undo/redo, delete, escape. Not while typing in a field.
   useEffect(() => {
@@ -102,7 +135,9 @@ function EditorInner({ initial }: { initial: Funnel }) {
       <TopBar
         state={state}
         dispatch={dispatch}
-        saved={saved}
+        save={save}
+        funnelId={funnelId}
+        initialPublishedAt={publishedAt}
         device={device}
         setDevice={setDevice}
         previewUnlocked={previewUnlocked}
@@ -152,7 +187,9 @@ function EditorInner({ initial }: { initial: Funnel }) {
 function TopBar({
   state,
   dispatch,
-  saved,
+  save,
+  funnelId,
+  initialPublishedAt,
   device,
   setDevice,
   previewUnlocked,
@@ -161,7 +198,9 @@ function TopBar({
 }: {
   state: EditorState;
   dispatch: Dispatch<Action>;
-  saved: boolean;
+  save: SaveStatus;
+  funnelId: string;
+  initialPublishedAt: string | null;
   device: Device;
   setDevice: (d: Device) => void;
   previewUnlocked: boolean;
@@ -174,17 +213,38 @@ function TopBar({
     { id: "desktop", label: "Desktop", icon: Monitor },
   ];
   const iconBtn = "rounded-md p-2 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent";
+  const [publishing, startPublish] = useTransition();
+  const [published, setPublished] = useState<{ at: string | null; slug: string; error?: string }>({ at: initialPublishedAt, slug: state.funnel.slug });
+  const publish = () =>
+    startPublish(async () => {
+      const res = await publishFunnel(funnelId, state.funnel);
+      setPublished(res.ok ? { at: res.publishedAt, slug: res.slug } : { ...published, error: res.error });
+    });
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-3 py-2">
+      <Link href="/" className={iconBtn} title="Your funnels" aria-label="Your funnels">
+        <ChevronLeft className="size-4" />
+      </Link>
       <input
         aria-label="Funnel name"
         value={state.funnel.name}
         onChange={(e) => dispatch({ type: "updateFunnel", patch: { name: e.target.value } })}
         className="w-40 min-w-0 rounded-md px-2 py-1.5 text-sm font-semibold hover:bg-zinc-100 focus:bg-white focus:ring-2 focus:ring-blue-500/30 focus:outline-none sm:w-56"
       />
-      <span className="text-xs text-zinc-500" aria-live="polite">
-        {saved ? "Saved in this browser" : "Saving…"}
+      <span className={`text-xs ${save.kind === "error" ? "text-red-700" : "text-zinc-500"}`} aria-live="polite">
+        {save.kind === "saved" ? "Saved" : save.kind === "saving" ? "Saving…" : save.message}
       </span>
+      {published.error ? (
+        <span className="text-xs text-red-700" role="alert">
+          {published.error}
+        </span>
+      ) : (
+        published.at && (
+          <a href={`/f/${published.slug}`} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
+            Live at /f/{published.slug}
+          </a>
+        )
+      )}
 
       <div className="ml-auto flex items-center gap-1">
         <button type="button" className={iconBtn} title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!state.past.length} onClick={() => dispatch({ type: "undo" })}>
@@ -227,8 +287,9 @@ function TopBar({
           aria-label="Start again"
           className={iconBtn}
           onClick={() => {
-            if (window.confirm("Start again with the example funnel? This replaces everything you've built in this browser.")) {
-              dispatch({ type: "replace", funnel: starterFunnel() });
+            if (window.confirm("Start again with the example funnel? This replaces every page of this draft. The live funnel stays as it is until you publish.")) {
+              const { id, name, slug } = state.funnel;
+              dispatch({ type: "replace", funnel: { ...starterFunnel(), id, name, slug } });
             }
           }}
         >
@@ -236,7 +297,7 @@ function TopBar({
         </button>
 
         <a
-          href={`/preview/${stepId}`}
+          href={`/edit/${funnelId}/preview/${stepId}`}
           target="_blank"
           rel="noopener"
           className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"
@@ -246,11 +307,12 @@ function TopBar({
         </a>
         <button
           type="button"
-          disabled
-          title="Publishing comes with the database (version 1b)"
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+          disabled={publishing}
+          onClick={publish}
+          title="Put this draft live at its web address"
+          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
         >
-          Publish
+          {publishing ? "Publishing…" : published.at ? "Publish changes" : "Publish"}
         </button>
       </div>
     </header>

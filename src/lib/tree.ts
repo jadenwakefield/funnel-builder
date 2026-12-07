@@ -20,8 +20,14 @@ export function parseListKey(key: string): ListRef | null {
   return { parentId: m[1] === "root" ? null : m[1], col: Number(m[2]) };
 }
 
+// Block ids: short, only need to be unique within a funnel.
 export function newId() {
   return Math.random().toString(36).slice(2, 10);
+}
+
+// Step ids are database ids (funnel_steps.id), so they're UUIDs.
+export function newStepId() {
+  return crypto.randomUUID();
 }
 
 // Nesting rule (SPEC section 2): Section can hold Columns; nothing else nests.
