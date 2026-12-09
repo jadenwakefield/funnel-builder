@@ -117,7 +117,7 @@ export const reward: BlockDef = {
               // A tilted print, like a photo handed over.
               <span className="w-[38%] shrink-0 -rotate-3 bg-white p-1.5 pb-5 shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks */}
-                <img src={image} alt="" aria-hidden onError={onCoverError} className="aspect-square w-full object-cover grayscale-[40%]" />
+                <img src={image} alt="" aria-hidden onError={onCoverError} className="aspect-square w-full object-cover" />
               </span>
             )}
             {items.length > 0 && (

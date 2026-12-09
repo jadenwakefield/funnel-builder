@@ -32,7 +32,9 @@ export function onCoverError(e: React.SyntheticEvent<HTMLImageElement>) {
   if (img.src.includes("/maxresdefault.jpg")) img.src = img.src.replace("/maxresdefault.jpg", "/mqdefault.jpg");
 }
 
-const isUrl = (v: string) => /^https:\/\//.test(v);
+// A full https link, or a file in this app's public/media folder ("/media/photo.jpg").
+// Media uploads will replace the folder later.
+const isUrl = (v: string) => /^https:\/\//.test(v) || /^\/media\/[\w.-]+$/.test(v);
 export const imageOr = (v: unknown, fallback: string) => (isUrl(str(v)) ? str(v) : fallback);
 
 // Shape only (no colour), so the locked button can use its own colours.
