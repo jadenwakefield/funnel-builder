@@ -30,7 +30,9 @@ function Field({ icon: I, children }: { icon: typeof Mail; children: ReactNode }
   );
 }
 
-function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
+// inCard: drawn inside the Reward card. Sending it stays on the page and the
+// card shows "You're in" (onDone), so the video above keeps playing.
+export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () => void; inCard?: boolean }) {
   const rt = useRuntime();
   const p = block.props;
   const [error, setError] = useState("");
@@ -55,7 +57,9 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
     setHint(null);
     // Version 1c sends this to the server (double opt-in email). The preview sends nothing.
     rt.join({ email: typed, name: str(data.get("name") as string).trim() });
-    if (p.after === "step" && str(p.afterStep)) {
+    if (inCard) {
+      onDone?.();
+    } else if (p.after === "step" && str(p.afterStep)) {
       onDone?.();
       rt.goToStep(str(p.afterStep));
     } else {
@@ -261,6 +265,7 @@ export const form: BlockDef = {
       options: [
         { value: "inline", label: "On the page" },
         { value: "popup", label: "As a pop-up (opened by a button)" },
+        { value: "card", label: "Inside the Reward card (the page never changes)" },
       ],
     },
     {
@@ -282,21 +287,25 @@ export const form: BlockDef = {
       help: "Sent once they confirm their email. File uploads come in version 1b.",
     },
   ],
-  summary: (p) => (p.display === "popup" ? "Pop-up form" : str(p.heading) || "Email form"),
+  summary: (p) => (p.display === "popup" ? "Pop-up form" : p.display === "card" ? "Form in the Reward card" : str(p.heading) || "Email form"),
   Render: function FormRender({ block }) {
     const rt = useRuntime();
     const { openForm } = rt;
-    if (block.props.display !== "popup") return <FormBody block={block} />;
+    const display = block.props.display;
+    if (display !== "popup" && display !== "card") return <FormBody block={block} />;
 
     if (rt.mode === "editor") {
       return (
         <div className="rounded-[var(--fb-radius)] border-2 border-dashed border-[color-mix(in_srgb,var(--fb-text)_25%,transparent)] p-4">
-          <p className="mb-3 text-xs font-semibold tracking-wide text-[var(--fb-muted)] uppercase">Pop-up form · opens from a button</p>
+          <p className="mb-3 text-xs font-semibold tracking-wide text-[var(--fb-muted)] uppercase">
+            {display === "card" ? "Form · shows inside the Reward card when its button is pressed" : "Pop-up form · opens from a button"}
+          </p>
           <FormBody block={block} />
         </div>
       );
     }
-    if (rt.openFormId !== block.id) return null;
+    // The Reward card draws this form itself.
+    if (display === "card" || rt.openFormId !== block.id) return null;
     return (
       <Sheet onClose={() => openForm(null)}>
         <FormBody block={block} onDone={() => openForm(null)} />

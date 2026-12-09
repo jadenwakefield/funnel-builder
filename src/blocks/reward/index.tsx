@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, Check, Gift as Icon, Lock, LockOpen, PartyPopper } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, Check, Gift as Icon, Lock, LockOpen, Mail, PartyPopper } from "lucide-react";
 import { formatSeconds, useRuntime, type LockStatus, type Runtime } from "@/runtime/context";
 import type { Block } from "@/lib/types";
 import type { BlockDef } from "../types";
 import { actionFields, joinedSkipTo, runAction } from "../button";
+import { FormBody } from "../form";
+import { inbox, InboxView } from "../inbox";
+import { findBlock } from "@/lib/tree";
 import { bool, imageOr, onCoverError, premiumButton, shineClass, str, videoThumbnail } from "../shared";
 
 // A card that shows a progress bar while locked, then opens into the reward:
@@ -226,6 +229,29 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
   const celebrate = live && !rt.state.remembered[block.id];
   const card = useRef<HTMLDivElement>(null);
   const skip = joinedSkipTo(rt, p);
+
+  // A form set to "Inside the Reward card" opens here instead of a pop-up or
+  // a new page: reward → email boxes → "You're in". Only this card changes,
+  // so the video above keeps playing.
+  const form = p.action === "form" ? findBlock(rt.step.blocks, str(p.form)) : null;
+  const inCard = live && form?.props.display === "card";
+  const [stage, setStage] = useState<"reward" | "form" | "done">("reward");
+  const [moved, setMoved] = useState(false);
+  const go = (next: "reward" | "form" | "done") => {
+    setStage(next);
+    setMoved(true);
+    // Keep the card in view as its height changes (and above a phone keyboard).
+    requestAnimationFrame(() => card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
+  const press = () => {
+    if (!inCard) return runAction(rt, block.id, p);
+    rt.click(block.id);
+    go(rt.state.joined && rt.state.fan ? "done" : "form");
+  };
+  const sparkle = celebrate && !moved;
+  // "You're in" uses the settings of the inbox block on the form's next page, if there is one.
+  const afterStep = form?.props.after === "step" ? rt.funnel.steps.find((st) => st.id === form.props.afterStep) : undefined;
+  const inboxProps = afterStep?.blocks.find((b) => b.type === "inbox")?.props ?? inbox.defaults();
   const cover = videoThumbnail(rt.step.blocks);
   const back = cover && cover !== photo ? cover : "";
   const items = str(p.items)
@@ -238,10 +264,33 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
     {/* Outside the card: its entrance animation would pin a fixed note to it. */}
     {celebrate && <OffscreenNote target={card} label={`${str(p.teaserTitle) || "Reward"} unlocked`} />}
     <Frame glow ref={card} className={celebrate ? "fb-reveal" : ""}>
-      {celebrate && <Haptic />}
+      {sparkle && <Haptic />}
+      {stage === "form" && form && (
+        <div key="form" className="fb-fade">
+          <button
+            type="button"
+            onClick={() => go("reward")}
+            className="absolute top-4 left-4 flex items-center gap-1 rounded-full px-2 py-1 text-sm text-[var(--fb-muted)] transition hover:text-[var(--fb-text)]"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Back
+          </button>
+          <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--fb-accent)_70%,transparent)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--fb-accent)_18%,transparent),transparent_70%)] text-[var(--fb-accent)] shadow-[0_0_24px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)]">
+            <Mail className="size-6" strokeWidth={1.6} aria-hidden />
+          </span>
+          <FormBody block={form} inCard onDone={() => go("done")} />
+        </div>
+      )}
+      {stage === "done" && (
+        <div key="done" className="fb-fade">
+          <InboxView p={inboxProps} live fan={rt.state.fan} compact onChangeEmail={() => go("form")} onExtra={() => rt.click(block.id)} />
+        </div>
+      )}
+      {stage === "reward" && (
+      <div key="reward" className={moved ? "fb-fade" : ""}>
       <div className="relative">
-        <Badge open live={celebrate} />
-        {celebrate && (
+        <Badge open live={sparkle} />
+        {sparkle && (
           <span aria-hidden className="pointer-events-none absolute top-8 left-1/2">
             {SPARKS.map((s, i) => (
               <span
@@ -294,7 +343,7 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
       {str(p.label) && (
         <button
           type="button"
-          onClick={() => runAction(rt, block.id, p)}
+          onClick={press}
           className={`${premiumButton} mt-7`}
         >
           {live && (
@@ -303,6 +352,8 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
           <span className="relative">{skip ? "You're in. See what's next" : str(p.label)}</span>
           <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
         </button>
+      )}
+      </div>
       )}
     </Frame>
     </>
