@@ -1,15 +1,49 @@
 import { Lock, MousePointerClick as Icon } from "lucide-react";
-import { useRuntime, formatSeconds } from "@/runtime/context";
+import { useRuntime, formatSeconds, type Runtime } from "@/runtime/context";
+import type { Props } from "@/lib/types";
+import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
 
-const ACTIONS = [
+export const ACTIONS = [
   { value: "next", label: "Go to the next step" },
   { value: "step", label: "Go to a step" },
   { value: "url", label: "Open a link" },
   { value: "scroll", label: "Scroll to a block" },
   { value: "form", label: "Open an email form (pop-up)" },
 ];
+
+// What a button does when pressed. The Reward card's button uses the same list.
+export const actionFields: Field[] = [
+  { key: "action", label: "When pressed", kind: "select", options: ACTIONS },
+  { key: "step", label: "Step", kind: "step", showIf: (p) => p.action === "step" },
+  { key: "url", label: "Link", kind: "url", placeholder: "https://...", showIf: (p) => p.action === "url" },
+  { key: "newTab", label: "Open in a new tab", kind: "toggle", showIf: (p) => p.action === "url" },
+  { key: "target", label: "Block to scroll to", kind: "block", types: [], showIf: (p) => p.action === "scroll" },
+  { key: "form", label: "Email form to open", kind: "block", types: ["form"], showIf: (p) => p.action === "form" },
+];
+
+export function runAction(rt: Runtime, blockId: string, p: Props) {
+  if (rt.mode !== "live") return;
+  rt.click(blockId);
+  switch (p.action) {
+    case "next":
+      return rt.nextStep();
+    case "step":
+      return str(p.step) && rt.goToStep(str(p.step));
+    case "url": {
+      const url = str(p.url);
+      if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) return;
+      if (bool(p.newTab)) window.open(url, "_blank", "noopener,noreferrer");
+      else window.location.href = url;
+      return;
+    }
+    case "scroll":
+      return document.getElementById(`fb-${str(p.target)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    case "form":
+      return str(p.form) && rt.openForm(str(p.form));
+  }
+}
 
 export const button: BlockDef = {
   type: "button",
@@ -21,12 +55,7 @@ export const button: BlockDef = {
   defaults: () => ({ label: "Continue", action: "next", step: "", url: "", newTab: false, target: "", form: "", fullWidth: true }),
   fields: [
     { key: "label", label: "Label", kind: "text" },
-    { key: "action", label: "When pressed", kind: "select", options: ACTIONS },
-    { key: "step", label: "Step", kind: "step", showIf: (p) => p.action === "step" },
-    { key: "url", label: "Link", kind: "url", placeholder: "https://...", showIf: (p) => p.action === "url" },
-    { key: "newTab", label: "Open in a new tab", kind: "toggle", showIf: (p) => p.action === "url" },
-    { key: "target", label: "Block to scroll to", kind: "block", types: [], showIf: (p) => p.action === "scroll" },
-    { key: "form", label: "Email form to open", kind: "block", types: ["form"], showIf: (p) => p.action === "form" },
+    ...actionFields,
     { key: "fullWidth", label: "Full width", kind: "toggle" },
   ],
   summary: (p) => str(p.label),
@@ -62,27 +91,7 @@ export const button: BlockDef = {
       );
     }
 
-    const onClick = () => {
-      if (rt.mode !== "live") return;
-      rt.click(block.id);
-      switch (p.action) {
-        case "next":
-          return rt.nextStep();
-        case "step":
-          return str(p.step) && rt.goToStep(str(p.step));
-        case "url": {
-          const url = str(p.url);
-          if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) return;
-          if (bool(p.newTab)) window.open(url, "_blank", "noopener,noreferrer");
-          else window.location.href = url;
-          return;
-        }
-        case "scroll":
-          return document.getElementById(`fb-${str(p.target)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-        case "form":
-          return str(p.form) && rt.openForm(str(p.form));
-      }
-    };
+    const onClick = () => runAction(rt, block.id, p);
 
     return (
       <button type="button" onClick={onClick} className={`${themedButton} ${width} fb-unlock-in`}>

@@ -16,8 +16,10 @@ import { offer } from "./offer";
 import { spacer } from "./spacer";
 import { columns } from "./columns";
 import { section } from "./section";
+import { hero } from "./hero";
+import { reward } from "./reward";
 
-export const BLOCKS: BlockDef[] = [heading, text, image, video, music, button, form, countdown, offer, spacer, columns, section];
+export const BLOCKS: BlockDef[] = [hero, heading, text, image, video, music, button, form, countdown, offer, spacer, columns, section, reward];
 
 export const REGISTRY = Object.fromEntries(BLOCKS.map((b) => [b.type, b])) as Record<BlockType, BlockDef>;
 

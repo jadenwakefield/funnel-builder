@@ -4,7 +4,36 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type React from "react";
 import { useRuntime } from "@/runtime/context";
+import { parseEmbed } from "@/lib/embeds";
+import type { Block } from "@/lib/types";
+
+// The cover image of the first YouTube video on a page, so a Hero or Reward
+// card looks finished before the artist adds their own photo.
+export function videoThumbnail(blocks: Block[]): string {
+  for (const b of blocks) {
+    if (b.type === "video") {
+      const m = /youtube-nocookie\.com\/embed\/([\w-]+)/.exec(parseEmbed(str(b.props.url))?.src ?? "");
+      if (m) return `https://i.ytimg.com/vi/${m[1]}/maxresdefault.jpg`;
+    }
+    for (const list of b.children ?? []) {
+      const t = videoThumbnail(list);
+      if (t) return t;
+    }
+  }
+  return "";
+}
+
+// Not every video has the full-size cover: drop to the smaller widescreen one.
+// (The standard "hqdefault" cover has black bars baked in, so it's skipped.)
+export function onCoverError(e: React.SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget;
+  if (img.src.includes("/maxresdefault.jpg")) img.src = img.src.replace("/maxresdefault.jpg", "/mqdefault.jpg");
+}
+
+const isUrl = (v: string) => /^https:\/\//.test(v);
+export const imageOr = (v: unknown, fallback: string) => (isUrl(str(v)) ? str(v) : fallback);
 
 // Shape only (no colour), so the locked button can use its own colours.
 export const buttonShape =

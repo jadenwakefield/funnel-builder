@@ -260,7 +260,7 @@ export function starterFunnel(kind: StarterKind = "song"): Funnel {
   const song = kind === "video" ? make("video", { title: "Music video" }) : make("music", { title: "New single" });
   const form = make("form", {
     display: "popup",
-    heading: "Where should we send your free download?",
+    heading: kind === "video" ? "Where should we send your fan pack?" : "Where should we send your free download?",
     after: "step",
     afterStep: inboxId,
   });
@@ -272,7 +272,7 @@ export function starterFunnel(kind: StarterKind = "song"): Funnel {
       unlock: {
         when: [{ kind: "listened", blockId: song.id, seconds: 30 }],
         whileLocked: "show_locked",
-        lockedLabel: kind === "video" ? "Keep watching to unlock" : "Keep listening to unlock",
+        lockedLabel: "Keep listening to unlock",
       },
     },
   );
@@ -288,17 +288,25 @@ export function starterFunnel(kind: StarterKind = "song"): Funnel {
         name: kind === "video" ? "Watch" : "Listen",
         slug: kind === "video" ? "watch" : "listen",
         type: "page",
-        blocks: [
-          make("heading", { text: kind === "video" ? "The new video is here" : "New single out now", size: "big" }, { style: centred() }),
-          make(
-            "text",
-            { text: kind === "video" ? "Press play. Watch for 30 seconds and the free download unlocks." : "Press play. Listen for 30 seconds and the free download unlocks." },
-            { style: centred({ textColour: "muted" }) },
-          ),
-          song,
-          giftButton,
-          form,
-        ],
+        blocks:
+          kind === "video"
+            ? [
+                make("hero", { title: "Song title", eyebrow: "Watch the official music video" }),
+                song,
+                make(
+                  "reward",
+                  { label: "Get the fan pack", action: "form", form: form.id },
+                  { unlock: { when: [{ kind: "listened", blockId: song.id, seconds: 30 }], whileLocked: "show_locked", lockedLabel: "" } },
+                ),
+                form,
+              ]
+            : [
+                make("heading", { text: "New single out now", size: "big" }, { style: centred() }),
+                make("text", { text: "Press play. Listen for 30 seconds and the free download unlocks." }, { style: centred({ textColour: "muted" }) }),
+                song,
+                giftButton,
+                form,
+              ],
       },
       {
         id: inboxId,

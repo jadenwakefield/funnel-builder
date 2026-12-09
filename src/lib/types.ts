@@ -13,7 +13,9 @@ export type BlockType =
   | "offer"
   | "spacer"
   | "columns"
-  | "section";
+  | "section"
+  | "hero"
+  | "reward";
 
 export type Spacing = "none" | "s" | "m" | "l";
 

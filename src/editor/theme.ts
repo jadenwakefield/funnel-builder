@@ -3,12 +3,13 @@
 import type { Theme } from "@/lib/types";
 
 export const DEFAULT_THEME: Theme = {
-  background: "#0f0f12",
-  surface: "#1c1c22",
-  text: "#f4f4f5",
-  muted: "#a1a1aa",
-  accent: "#f5c542",
-  accentText: "#111111",
+  // Artist OS brand (sosa-portal docs/DESIGN.md, dark theme): near-black, warm off-white, gold.
+  background: "#0b0b0c",
+  surface: "#141415",
+  text: "#f7f5f0",
+  muted: "#a3a09a",
+  accent: "#e2b84b",
+  accentText: "#0b0b0c",
   radius: "m",
   headingFont: "sans",
   bodyFont: "sans",

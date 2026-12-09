@@ -112,7 +112,11 @@ export function EmbedPlayer({ blockId, embed, title }: { blockId: string; embed:
 
   const isVideo = embed.height === 0;
   return (
-    <div className={`relative w-full overflow-hidden rounded-[var(--fb-radius)] ${isVideo ? "aspect-video" : ""}`}>
+    <div
+      className={`relative w-full overflow-hidden rounded-[var(--fb-radius)] ${
+        isVideo ? "aspect-video bg-black ring-1 ring-[color-mix(in_srgb,var(--fb-text)_12%,transparent)]" : ""
+      }`}
+    >
       <iframe
         ref={iframeRef}
         src={embed.src}
