@@ -250,11 +250,14 @@ function make(type: BlockType, props: Props = {}, extra: Partial<Block> = {}): B
 
 const centred = (more: Partial<BlockStyle> = {}): BlockStyle => ({ ...DEFAULT_STYLE, align: "center", ...more });
 
-// "Song → inbox → merch": shows the main features. Anyone can change all of it.
-export function starterFunnel(): Funnel {
+export type StarterKind = "song" | "video";
+
+// "Song or music video → inbox → merch": shows the main features. Anyone can
+// change all of it. The video one is for fans sent a link to a music video.
+export function starterFunnel(kind: StarterKind = "song"): Funnel {
   const inboxId = newStepId();
   const merchId = newStepId();
-  const song = make("music", { title: "New single" });
+  const song = kind === "video" ? make("video", { title: "Music video" }) : make("music", { title: "New single" });
   const form = make("form", {
     display: "popup",
     heading: "Where should we send your free download?",
@@ -266,24 +269,32 @@ export function starterFunnel(): Funnel {
     { label: "Get the free download", action: "form", form: form.id },
     {
       style: centred(),
-      unlock: { when: [{ kind: "listened", blockId: song.id, seconds: 30 }], whileLocked: "show_locked", lockedLabel: "Keep listening to unlock" },
+      unlock: {
+        when: [{ kind: "listened", blockId: song.id, seconds: 30 }],
+        whileLocked: "show_locked",
+        lockedLabel: kind === "video" ? "Keep watching to unlock" : "Keep listening to unlock",
+      },
     },
   );
 
   return {
     id: newId(),
-    name: "My first funnel",
-    slug: "my-first-funnel",
+    name: kind === "video" ? "Music video" : "New single",
+    slug: kind === "video" ? "music-video" : "new-single",
     theme: DEFAULT_THEME,
     steps: [
       {
         id: newStepId(),
-        name: "Listen",
-        slug: "listen",
+        name: kind === "video" ? "Watch" : "Listen",
+        slug: kind === "video" ? "watch" : "listen",
         type: "page",
         blocks: [
-          make("heading", { text: "New single out now", size: "big" }, { style: centred() }),
-          make("text", { text: "Press play. Listen for 30 seconds and the free download unlocks." }, { style: centred({ textColour: "muted" }) }),
+          make("heading", { text: kind === "video" ? "The new video is here" : "New single out now", size: "big" }, { style: centred() }),
+          make(
+            "text",
+            { text: kind === "video" ? "Press play. Watch for 30 seconds and the free download unlocks." : "Press play. Listen for 30 seconds and the free download unlocks." },
+            { style: centred({ textColour: "muted" }) },
+          ),
           song,
           giftButton,
           form,

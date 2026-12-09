@@ -85,7 +85,9 @@ export function parseEmbed(input: string): Embed | null {
 
   const yt = youtubeId(u);
   if (yt && /^[\w-]{6,20}$/.test(yt)) {
-    return { provider: "youtube", src: `https://www.youtube-nocookie.com/embed/${yt}`, height: 0, exactTiming: true };
+    // enablejsapi: lets us read watching time. playsinline: plays in the page on
+    // iPhones instead of jumping to full screen. rel=0: suggestions from the same channel only.
+    return { provider: "youtube", src: `https://www.youtube-nocookie.com/embed/${yt}?enablejsapi=1&playsinline=1&rel=0`, height: 0, exactTiming: true };
   }
 
   if (host === "vimeo.com" || host === "player.vimeo.com") {

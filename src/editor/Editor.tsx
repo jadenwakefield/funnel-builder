@@ -67,12 +67,18 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
     busy.current = true;
     setSave({ kind: "saving" });
     // Edits made while a save was running get saved straight after it.
-    let res;
-    do {
-      again.current = false;
-      res = await saveDraft(funnelId, latest.current);
-    } while (again.current);
-    busy.current = false;
+    let res: Awaited<ReturnType<typeof saveDraft>>;
+    try {
+      do {
+        again.current = false;
+        res = await saveDraft(funnelId, latest.current);
+      } while (again.current);
+    } catch {
+      // Network drop or server error: say so, and let the next edit try again.
+      res = { ok: false, error: "Couldn't save. Check your connection; it'll try again when you next make a change." };
+    } finally {
+      busy.current = false;
+    }
     setSave(res.ok ? { kind: "saved" } : { kind: "error", message: res.error });
   }, [funnelId]);
 
@@ -217,8 +223,12 @@ function TopBar({
   const [published, setPublished] = useState<{ at: string | null; slug: string; error?: string }>({ at: initialPublishedAt, slug: state.funnel.slug });
   const publish = () =>
     startPublish(async () => {
-      const res = await publishFunnel(funnelId, state.funnel);
-      setPublished(res.ok ? { at: res.publishedAt, slug: res.slug } : { ...published, error: res.error });
+      try {
+        const res = await publishFunnel(funnelId, state.funnel);
+        setPublished(res.ok ? { at: res.publishedAt, slug: res.slug } : { ...published, error: res.error });
+      } catch {
+        setPublished({ ...published, error: "Couldn't publish. Check your connection and try again." });
+      }
     });
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-3 py-2">

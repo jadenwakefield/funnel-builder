@@ -2,13 +2,16 @@
 
 // Draws a music or video embed and reports listening time for unlocks.
 // - Uploaded audio/video files: exact seconds played (pausing and skipping don't count).
-// - Spotify, SoundCloud, YouTube, Vimeo: version 1c reads their player APIs for
-//   exact time. Until then, and for services without an API (Apple Music,
-//   Bandcamp), the timer starts when the visitor first taps the player.
+// - YouTube: exact seconds watched, read from YouTube's player API.
+// - Spotify, SoundCloud, Vimeo: version 1c reads their player APIs. Until then,
+//   and for services without an API (Apple Music, Bandcamp), the timer starts
+//   when the visitor first taps the player. YouTube falls back to that too if
+//   its API can't load.
 
 import { useEffect, useRef } from "react";
 import type { Embed } from "@/lib/embeds";
 import { useRuntime } from "./context";
+import { loadYouTubeApi, YT_PLAYING } from "./youtube";
 
 export function EmbedPlayer({ blockId, embed, title }: { blockId: string; embed: Embed; title: string }) {
   const rt = useRuntime();
@@ -16,6 +19,8 @@ export function EmbedPlayer({ blockId, embed, title }: { blockId: string; embed:
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastTime = useRef<number | null>(null);
   const { startApproxListen, addListened } = rt;
+  // True once YouTube's API reports real time; the first-tap guess then stops.
+  const exact = useRef(false);
 
   // Tap on a cross-site iframe: the page loses focus to it. That's the only
   // signal we get from embeds we can't read.
@@ -23,12 +28,46 @@ export function EmbedPlayer({ blockId, embed, title }: { blockId: string; embed:
     if (!live || !iframeRef.current) return;
     const onBlur = () => {
       setTimeout(() => {
-        if (document.activeElement === iframeRef.current) startApproxListen(blockId);
+        if (!exact.current && document.activeElement === iframeRef.current) startApproxListen(blockId);
       }, 0);
     };
     window.addEventListener("blur", onBlur);
     return () => window.removeEventListener("blur", onBlur);
   }, [live, blockId, startApproxListen]);
+
+  // YouTube: read the player every quarter second and count only small forward
+  // steps while it's playing (pausing stops the count, skipping ahead doesn't count).
+  const isYouTube = embed.provider === "youtube";
+  useEffect(() => {
+    if (!live || !isYouTube || !iframeRef.current) return;
+    const el = iframeRef.current;
+    let stopped = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    loadYouTubeApi()
+      .then((YT) => {
+        if (stopped) return;
+        const player = new YT.Player(el, {});
+        exact.current = true;
+        let last: number | null = null;
+        timer = setInterval(() => {
+          const state = player.getPlayerState?.();
+          const t = player.getCurrentTime?.();
+          if (state !== YT_PLAYING || typeof t !== "number") {
+            last = null;
+            return;
+          }
+          if (last !== null && t > last && t - last < 1.5) addListened(blockId, t - last);
+          last = t;
+        }, 250);
+      })
+      .catch(() => {
+        exact.current = false; // the first-tap timer takes over
+      });
+    return () => {
+      stopped = true;
+      if (timer) clearInterval(timer);
+    };
+  }, [live, isYouTube, blockId, addListened]);
 
   const onTimeUpdate = (e: React.SyntheticEvent<HTMLMediaElement>) => {
     const t = e.currentTarget.currentTime;

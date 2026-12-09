@@ -327,11 +327,11 @@ function UnlockTab({ block, step, dispatch }: { block: Block; step: Step; dispat
             )}
             {t.kind === "listened" && (
               <p className="text-xs leading-snug text-zinc-500">
-                {embed && (embed.provider === "audio" || embed.provider === "mp4")
+                {embed && (embed.provider === "audio" || embed.provider === "mp4" || embed.provider === "youtube")
                   ? "Counts real playing time. Pausing stops it and skipping ahead doesn't count."
                   : embed && !embed.exactTiming
                     ? "This service doesn't share playing time, so the timer starts when they first tap the player."
-                    : "Exact playing time for Spotify, SoundCloud and YouTube comes in the next version. For now the timer starts when they first tap the player."}
+                    : "Exact playing time for Spotify, SoundCloud and Vimeo comes in the next version. For now the timer starts when they first tap the player."}
               </p>
             )}
           </div>
