@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 const display = Playfair_Display({
   variable: "--font-display",
   subsets: ["latin"],
-  style: ["italic"],
+  style: ["italic", "normal"],
   weight: ["500"],
 });
 

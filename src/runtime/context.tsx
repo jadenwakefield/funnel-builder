@@ -12,6 +12,7 @@ export type RuntimeState = {
   startedAt: number;
   now: number;
   listened: Record<string, number>; // exact seconds played (our players / service APIs)
+  lastListenAt: Record<string, number>; // when each player last reported playing (for "playing" vs "paused")
   listenStartedAt: Record<string, number>; // approximate: first tap on an embed we can't read
   clicked: Record<string, true>;
   joined: boolean;
@@ -50,6 +51,7 @@ const EMPTY_STATE: RuntimeState = {
   startedAt: 0,
   now: 0,
   listened: {},
+  lastListenAt: {},
   listenStartedAt: {},
   clicked: {},
   joined: false,
@@ -123,7 +125,11 @@ export function LiveRuntime({
   }, [joinedKey, step.id]);
 
   const addListened = useCallback((blockId: string, seconds: number) => {
-    setState((s) => ({ ...s, listened: { ...s.listened, [blockId]: (s.listened[blockId] ?? 0) + seconds } }));
+    setState((s) => ({
+      ...s,
+      listened: { ...s.listened, [blockId]: (s.listened[blockId] ?? 0) + seconds },
+      lastListenAt: { ...s.lastListenAt, [blockId]: Date.now() },
+    }));
   }, []);
   const startApproxListen = useCallback((blockId: string) => {
     setState((s) =>

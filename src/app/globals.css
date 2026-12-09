@@ -29,3 +29,57 @@ body {
     animation: none;
   }
 }
+
+/* ---------- premium details for funnel pages ---------- */
+
+/* Film grain over photos. */
+.fb-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: 0.18;
+}
+
+/* Light running along the progress bar while it fills. */
+@keyframes fb-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.fb-shimmer { animation: fb-shimmer 1.6s ease-in-out infinite; }
+
+/* The lock breathes while the video plays. */
+@keyframes fb-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fb-accent) 0%, transparent), 0 0 18px color-mix(in srgb, var(--fb-accent) 25%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--fb-accent) 12%, transparent), 0 0 30px color-mix(in srgb, var(--fb-accent) 45%, transparent); }
+}
+.fb-breathe { animation: fb-breathe 2s ease-in-out infinite; }
+
+/* Unlock: the icon pops, sparks fly out, the button catches the light. */
+@keyframes fb-pop {
+  0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.15) rotate(4deg); opacity: 1; }
+  100% { transform: none; }
+}
+.fb-pop { animation: fb-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+
+@keyframes fb-spark {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(0.2); opacity: 0; }
+}
+.fb-spark { animation: fb-spark 0.9s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+
+@keyframes fb-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.fb-reveal { animation: fb-reveal 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes fb-shine {
+  0%, 60% { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(220%) skewX(-20deg); }
+}
+.fb-shine { animation: fb-shine 3.6s ease-in-out 1s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-shimmer, .fb-breathe, .fb-pop, .fb-spark, .fb-reveal, .fb-shine { animation: none; }
+  .fb-spark { display: none; }
+}

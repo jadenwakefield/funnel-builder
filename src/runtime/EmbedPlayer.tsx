@@ -114,7 +114,9 @@ export function EmbedPlayer({ blockId, embed, title }: { blockId: string; embed:
   return (
     <div
       className={`relative w-full overflow-hidden rounded-[var(--fb-radius)] ${
-        isVideo ? "aspect-video bg-black ring-1 ring-[color-mix(in_srgb,var(--fb-text)_12%,transparent)]" : ""
+        isVideo
+          ? "aspect-video bg-black ring-1 ring-[color-mix(in_srgb,var(--fb-text)_14%,transparent)] shadow-[0_24px_60px_-24px_color-mix(in_srgb,var(--fb-accent)_45%,transparent)]"
+          : ""
       }`}
     >
       <iframe

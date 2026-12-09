@@ -1,8 +1,10 @@
-import { Check, Gift as Icon, Lock, LockOpen, ArrowRight } from "lucide-react";
-import { formatSeconds, useRuntime } from "@/runtime/context";
+import { useEffect } from "react";
+import { ArrowRight, Check, Gift as Icon, Lock, LockOpen, PartyPopper } from "lucide-react";
+import { formatSeconds, useRuntime, type LockStatus, type Runtime } from "@/runtime/context";
+import type { Block } from "@/lib/types";
 import type { BlockDef } from "../types";
 import { actionFields, runAction } from "../button";
-import { bool, imageOr, onCoverError, str, themedButton, videoThumbnail } from "../shared";
+import { bool, imageOr, onCoverError, str, videoThumbnail } from "../shared";
 
 // A card that shows a progress bar while locked, then opens into the reward:
 // a photo, what's inside, and a button. Set what unlocks it in the Unlock tab.
@@ -43,101 +45,213 @@ export const reward: BlockDef = {
   summary: (p) => str(p.title) || "Reward card",
   Render: function RewardRender({ block, lock }) {
     const rt = useRuntime();
-    const p = block.props;
-    const card = "rounded-[calc(var(--fb-radius)*1.5)] border px-5 py-6 text-center";
-
-    if (!lock.unlocked) {
-      const total = lock.total;
-      const remaining = lock.remaining;
-      const done = total > 0 && remaining !== null ? Math.min(total, total - remaining) : 0;
-      return (
-        <div className="space-y-3">
-          <div
-            className={`${card} border-[color-mix(in_srgb,var(--fb-text)_10%,transparent)] bg-[var(--fb-surface)]`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="mx-auto flex size-14 items-center justify-center rounded-full border-2 border-[var(--fb-accent)] text-[var(--fb-accent)]">
-              <Lock className="size-6" aria-hidden />
-            </span>
-            <p className="mx-auto mt-4 max-w-xs text-lg leading-snug text-balance">{str(p.lockedText)}</p>
-            {total > 0 && (
-              <>
-                <div
-                  className="mt-5 h-3 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--fb-text)_12%,transparent)]"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={total}
-                  aria-valuenow={Math.floor(done)}
-                  aria-label="Unlock progress"
-                >
-                  <div
-                    className="h-full rounded-full bg-[var(--fb-accent)] transition-[width] duration-300 ease-linear"
-                    style={{ width: `${Math.round((done / total) * 100)}%` }}
-                  />
-                </div>
-                <p className="mt-3 text-sm text-[var(--fb-muted)] tabular-nums">
-                  {formatSeconds(done)} / {formatSeconds(total)}
-                </p>
-              </>
-            )}
-          </div>
-          {bool(p.teaser) && (
-            <div className="flex items-center gap-4 rounded-[var(--fb-radius)] bg-[var(--fb-surface)] p-3 text-left opacity-80">
-              <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-[var(--fb-radius)] bg-[color-mix(in_srgb,var(--fb-text)_10%,transparent)] text-[var(--fb-muted)]">
-                <Lock className="size-5" aria-hidden />
-              </span>
-              <span>
-                <span className="block font-semibold">{str(p.teaserTitle)}</span>
-                {total > 0 && <span className="block text-sm text-[var(--fb-muted)]">Unlocks after {formatSeconds(total)}</span>}
-              </span>
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    const image = imageOr(p.image, videoThumbnail(rt.step.blocks));
-    const items = str(p.items)
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return (
-      <div
-        className={`${card} border-[color-mix(in_srgb,var(--fb-accent)_60%,transparent)] bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--fb-accent)_12%,var(--fb-surface)),var(--fb-surface))] shadow-[0_0_40px_color-mix(in_srgb,var(--fb-accent)_22%,transparent)] ${rt.mode === "live" ? "fb-unlock-in" : ""}`}
-      >
-        <span className="mx-auto flex size-14 items-center justify-center rounded-full border-2 border-[var(--fb-accent)] text-[var(--fb-accent)]">
-          <LockOpen className="size-6" aria-hidden />
-        </span>
-        <p className="mt-3 text-3xl font-bold">{str(p.title)}</p>
-        {str(p.subtitle) && <p className="mt-1 text-lg">{str(p.subtitle)}</p>}
-        {(image || items.length > 0) && (
-          <div className="mt-5 flex items-center gap-4 text-left">
-            {image && (
-              // A tilted print, like a photo handed over.
-              <span className="w-[38%] shrink-0 -rotate-3 bg-white p-1.5 pb-5 shadow-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks */}
-                <img src={image} alt="" aria-hidden onError={onCoverError} className="aspect-square w-full object-cover" />
-              </span>
-            )}
-            {items.length > 0 && (
-              <ul className="space-y-2.5">
-                {items.map((it, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--fb-accent)]" aria-hidden />
-                    <span className="leading-snug">{it}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        {str(p.label) && (
-          <button type="button" onClick={() => runAction(rt, block.id, p)} className={`${themedButton} mt-6 w-full rounded-full`}>
-            {str(p.label)} <ArrowRight className="size-5" aria-hidden />
-          </button>
-        )}
-      </div>
-    );
+    const photo = imageOr(block.props.image, videoThumbnail(rt.step.blocks));
+    return lock.unlocked ? <Unlocked block={block} rt={rt} photo={photo} /> : <Locked block={block} rt={rt} lock={lock} photo={photo} />;
   },
 };
+
+// ---------- shared look --------------------------------------------------------
+
+// A thin gradient edge (gold fading out) around a softly lit panel.
+function Frame({ glow, className = "", children }: { glow?: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={`relative rounded-[1.75rem] p-px ${
+        glow
+          ? "bg-[linear-gradient(160deg,var(--fb-accent),color-mix(in_srgb,var(--fb-accent)_25%,transparent)_45%,color-mix(in_srgb,var(--fb-accent)_70%,transparent))] shadow-[0_0_50px_-6px_color-mix(in_srgb,var(--fb-accent)_40%,transparent)]"
+          : "bg-[linear-gradient(160deg,color-mix(in_srgb,var(--fb-accent)_45%,transparent),color-mix(in_srgb,var(--fb-text)_8%,transparent)_40%,color-mix(in_srgb,var(--fb-text)_4%,transparent))]"
+      } ${className}`}
+    >
+      <div
+        className={`relative overflow-hidden rounded-[calc(1.75rem-1px)] px-6 py-7 text-center ${
+          glow
+            ? "bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--fb-accent)_16%,var(--fb-surface)),var(--fb-surface)_70%)]"
+            : "bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--fb-accent)_6%,var(--fb-surface)),var(--fb-surface)_70%)]"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Badge({ open, live }: { open: boolean; live: boolean }) {
+  const I = open ? LockOpen : Lock;
+  return (
+    <span
+      className={`mx-auto flex size-16 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--fb-accent)_70%,transparent)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--fb-accent)_18%,transparent),transparent_70%)] text-[var(--fb-accent)] shadow-[0_0_24px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)] ${
+        live ? (open ? "fb-pop" : "fb-breathe") : ""
+      }`}
+    >
+      <I className="size-7" strokeWidth={1.6} aria-hidden />
+    </span>
+  );
+}
+
+// ---------- locked -------------------------------------------------------------
+
+function Locked({ block, rt, lock, photo }: { block: Block; rt: Runtime; lock: LockStatus; photo: string }) {
+  const p = block.props;
+  const total = lock.total;
+  const done = total > 0 && lock.remaining !== null ? Math.min(total, Math.max(0, total - lock.remaining)) : 0;
+  const pct = total > 0 ? (done / total) * 100 : 0;
+
+  // Playing right now? Only for "listened" unlocks, from the player's last report.
+  const listen = block.unlock?.when.find((t) => t.kind === "listened");
+  const last = listen && listen.kind === "listened" ? rt.state.lastListenAt[listen.blockId] : undefined;
+  const playing = rt.mode === "live" && last !== undefined && rt.state.now - last < 1500;
+  const status = !listen || rt.mode !== "live" ? null : playing ? "Keep watching…" : done > 0 ? "Paused. Press play to keep going." : "Press play to start.";
+
+  return (
+    <div className="space-y-3">
+      <Frame>
+        <Badge open={false} live={playing} />
+        <p className="mx-auto mt-5 max-w-[17rem] text-[19px] leading-snug font-medium text-balance">{str(p.lockedText)}</p>
+        {total > 0 && (
+          <>
+            <div
+              className="relative mt-6 h-2.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--fb-text)_10%,transparent)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={Math.floor(done)}
+              aria-label="Unlock progress"
+            >
+              <div
+                className="relative h-full overflow-hidden rounded-full bg-[linear-gradient(90deg,color-mix(in_srgb,var(--fb-accent)_70%,black),var(--fb-accent)_70%,color-mix(in_srgb,var(--fb-accent)_60%,white))] shadow-[0_0_14px_color-mix(in_srgb,var(--fb-accent)_70%,transparent)] transition-[width] duration-300 ease-linear"
+                style={{ width: `${pct}%` }}
+              >
+                {playing && <span aria-hidden className="fb-shimmer absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.55),transparent)]" />}
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+              <span className="text-left text-[var(--fb-muted)]" aria-live="polite">
+                {status}
+              </span>
+              <span className="shrink-0 font-medium tabular-nums">
+                {formatSeconds(done)} <span className="text-[var(--fb-muted)]">/ {formatSeconds(total)}</span>
+              </span>
+            </div>
+          </>
+        )}
+      </Frame>
+      {bool(p.teaser) && (
+        <div className="flex items-center gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--fb-text)_7%,transparent)] bg-[color-mix(in_srgb,var(--fb-surface)_80%,transparent)] p-2.5 text-left">
+          <span className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--fb-text)_8%,transparent)]">
+            {photo && (
+              // eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks
+              <img src={photo} alt="" aria-hidden onError={onCoverError} className="size-full scale-110 object-cover blur-[6px] brightness-50" />
+            )}
+            <span className="absolute inset-0 flex items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[rgb(0_0_0/0.45)] text-[var(--fb-text)] backdrop-blur-sm">
+                <Lock className="size-4" aria-hidden />
+              </span>
+            </span>
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">{str(p.teaserTitle)}</span>
+            {total > 0 && <span className="block text-sm text-[var(--fb-muted)]">Unlocks after {formatSeconds(total)}</span>}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- unlocked -----------------------------------------------------------
+
+const SPARKS = Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2;
+  const d = 70 + (i % 3) * 22;
+  return { x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d), big: i % 2 === 0 };
+});
+
+// A short buzz on phones that support it, the moment the reward opens.
+function Haptic() {
+  useEffect(() => {
+    navigator.vibrate?.([18, 40, 28]);
+  }, []);
+  return null;
+}
+
+function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: string }) {
+  const p = block.props;
+  const live = rt.mode === "live";
+  const cover = videoThumbnail(rt.step.blocks);
+  const back = cover && cover !== photo ? cover : "";
+  const items = str(p.items)
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return (
+    <Frame glow className={live ? "fb-reveal" : ""}>
+      {live && <Haptic />}
+      <div className="relative">
+        <Badge open live={live} />
+        {live && (
+          <span aria-hidden className="pointer-events-none absolute top-8 left-1/2">
+            {SPARKS.map((s, i) => (
+              <span
+                key={i}
+                className={`fb-spark absolute rounded-full ${s.big ? "size-2 bg-[var(--fb-accent)]" : "size-1.5 bg-[var(--fb-text)]"}`}
+                style={{ "--x": `${s.x}px`, "--y": `${s.y}px`, animationDelay: `${(i % 4) * 30}ms` } as React.CSSProperties}
+              />
+            ))}
+          </span>
+        )}
+      </div>
+      <p className="mt-4 flex items-center justify-center gap-2 text-[2rem] leading-none font-bold tracking-tight">
+        {str(p.title)}
+        <PartyPopper className="size-7 text-[var(--fb-accent)]" strokeWidth={1.8} aria-hidden />
+      </p>
+      {str(p.subtitle) && <p className="mt-2 text-lg text-[color-mix(in_srgb,var(--fb-text)_85%,transparent)]">{str(p.subtitle)}</p>}
+
+      {(photo || items.length > 0) && (
+        <div className="mt-6 flex items-center gap-4 text-left">
+          {photo && (
+            // Two prints, one tucked behind the other, like photos handed over.
+            <span className="relative block w-[44%] shrink-0 pt-2 pl-1" aria-hidden>
+              {back && (
+                <span className="absolute top-0 right-0 block w-[82%] rotate-[7deg] bg-[#f4f1ea] p-1.5 pb-5 shadow-[0_10px_25px_rgb(0_0_0/0.5)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- as below */}
+                  <img src={back} alt="" onError={onCoverError} className="aspect-square w-full object-cover" />
+                </span>
+              )}
+              <span className={`relative block -rotate-[5deg] bg-[#f4f1ea] p-1.5 pb-6 shadow-[0_14px_30px_rgb(0_0_0/0.6)] ${back ? "w-[86%]" : "w-full"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks */}
+                <img src={photo} alt="" onError={onCoverError} className="aspect-square w-full object-cover" />
+              </span>
+            </span>
+          )}
+          {items.length > 0 && (
+            <ul className="min-w-0 space-y-3">
+              {items.map((it, i) => (
+                <li key={i} className="flex items-start gap-2.5 text-[15px] leading-snug">
+                  <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--fb-accent)_18%,transparent)] text-[var(--fb-accent)]">
+                    <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
+                  </span>
+                  {it}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {str(p.label) && (
+        <button
+          type="button"
+          onClick={() => runAction(rt, block.id, p)}
+          className="group relative mt-7 inline-flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[linear-gradient(180deg,color-mix(in_srgb,var(--fb-accent)_80%,white),var(--fb-accent)_55%,color-mix(in_srgb,var(--fb-accent)_85%,black))] px-6 text-[17px] font-semibold text-[var(--fb-accent-text)] shadow-[0_10px_30px_-8px_color-mix(in_srgb,var(--fb-accent)_80%,transparent),inset_0_1px_0_rgb(255_255_255/0.4)] transition hover:brightness-105 active:scale-[0.98]"
+        >
+          {live && (
+            <span aria-hidden className="fb-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.5),transparent)]" />
+          )}
+          <span className="relative">{str(p.label)}</span>
+          <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
+        </button>
+      )}
+    </Frame>
+  );
+}

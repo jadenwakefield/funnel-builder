@@ -46,7 +46,7 @@ export const hero: BlockDef = {
     return (
       <header
         className={`relative -mx-5 overflow-hidden @xl:-mx-8 ${first ? "-mt-8 @xl:-mt-12" : ""} ${
-          p.height === "short" ? "min-h-72" : "min-h-[26rem] @xl:min-h-[30rem]"
+          p.height === "short" ? "min-h-72" : "min-h-[28rem] @xl:min-h-[32rem]"
         } flex flex-col items-center justify-between text-center`}
       >
         {image && (
@@ -58,18 +58,28 @@ export const hero: BlockDef = {
           aria-hidden
           className="absolute inset-0 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--fb-bg)_70%,transparent)_0%,color-mix(in_srgb,var(--fb-bg)_15%,transparent)_35%,color-mix(in_srgb,var(--fb-bg)_55%,transparent)_65%,var(--fb-bg)_100%)]"
         />
+        <div aria-hidden className="fb-grain pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black_55%,transparent_95%)]" />
         <div className="relative flex flex-col items-center gap-3 px-5 pt-10">
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element -- as above
             <img src={logo} alt="" aria-hidden className="h-10 w-auto" />
           )}
           {str(p.artist) && (
-            <p className="text-sm font-medium tracking-[0.35em] uppercase drop-shadow">{str(p.artist)}</p>
+            <>
+              <p className="pl-[0.4em] font-[family-name:var(--font-display),Georgia,serif] text-[15px] tracking-[0.4em] uppercase drop-shadow-[0_1px_8px_rgb(0_0_0/0.6)]">
+                {str(p.artist)}
+              </p>
+              <span aria-hidden className="h-px w-10 bg-[linear-gradient(90deg,transparent,var(--fb-accent),transparent)]" />
+            </>
           )}
         </div>
         <div className="relative px-5 pb-4">
-          {str(p.eyebrow) && <p className="text-base drop-shadow @xl:text-lg">{str(p.eyebrow)}</p>}
-          <h1 className="mt-1 font-[family-name:var(--font-display),Georgia,serif] text-5xl leading-tight font-medium text-balance italic drop-shadow-lg @xl:text-6xl">
+          {str(p.eyebrow) && (
+            <p className="text-[15px] tracking-wide text-[color-mix(in_srgb,var(--fb-text)_88%,transparent)] drop-shadow-[0_1px_8px_rgb(0_0_0/0.7)] @xl:text-lg">
+              {str(p.eyebrow)}
+            </p>
+          )}
+          <h1 className="mt-1 font-[family-name:var(--font-display),Georgia,serif] text-[3.25rem] leading-[1.05] font-medium tracking-tight text-balance italic [text-shadow:0_2px_24px_rgb(0_0_0/0.6),0_0_40px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)] @xl:text-7xl">
             {str(p.title)}
           </h1>
         </div>

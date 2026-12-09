@@ -14,7 +14,7 @@ import { formatSeconds, lockStatus, useRuntime } from "./context";
 // ---------- theme ------------------------------------------------------------
 
 const FONTS = {
-  sans: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  sans: 'var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   serif: 'Georgia, "Times New Roman", serif',
   mono: "ui-monospace, Menlo, Consolas, monospace",
 };
