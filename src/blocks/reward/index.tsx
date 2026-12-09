@@ -4,7 +4,7 @@ import { formatSeconds, useRuntime, type LockStatus, type Runtime } from "@/runt
 import type { Block } from "@/lib/types";
 import type { BlockDef } from "../types";
 import { actionFields, runAction } from "../button";
-import { bool, imageOr, onCoverError, str, videoThumbnail } from "../shared";
+import { bool, imageOr, onCoverError, premiumButton, shineClass, str, videoThumbnail } from "../shared";
 
 // A card that shows a progress bar while locked, then opens into the reward:
 // a photo, what's inside, and a button. Set what unlocks it in the Unlock tab.
@@ -243,10 +243,10 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
         <button
           type="button"
           onClick={() => runAction(rt, block.id, p)}
-          className="group relative mt-7 inline-flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[linear-gradient(180deg,color-mix(in_srgb,var(--fb-accent)_80%,white),var(--fb-accent)_55%,color-mix(in_srgb,var(--fb-accent)_85%,black))] px-6 text-[17px] font-semibold text-[var(--fb-accent-text)] shadow-[0_10px_30px_-8px_color-mix(in_srgb,var(--fb-accent)_80%,transparent),inset_0_1px_0_rgb(255_255_255/0.4)] transition hover:brightness-105 active:scale-[0.98]"
+          className={`${premiumButton} mt-7`}
         >
           {live && (
-            <span aria-hidden className="fb-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.5),transparent)]" />
+            <span aria-hidden className={shineClass} />
           )}
           <span className="relative">{str(p.label)}</span>
           <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />

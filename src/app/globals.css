@@ -79,7 +79,17 @@ body {
 }
 .fb-shine { animation: fb-shine 3.6s ease-in-out 1s infinite; }
 
+/* Pop-up: the backdrop fades, the sheet rises. */
+@keyframes fb-fade { from { opacity: 0; } to { opacity: 1; } }
+.fb-fade { animation: fb-fade 0.3s ease-out both; }
+@keyframes fb-sheet {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.fb-sheet { animation: fb-sheet 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
+  .fb-fade, .fb-sheet { animation: none; }
   .fb-shimmer, .fb-breathe, .fb-pop, .fb-spark, .fb-reveal, .fb-shine { animation: none; }
   .fb-spark { display: none; }
 }

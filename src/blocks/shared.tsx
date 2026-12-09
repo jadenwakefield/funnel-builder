@@ -43,6 +43,13 @@ export const buttonShape =
 
 export const themedButton = `${buttonShape} bg-[var(--fb-accent)] text-[var(--fb-accent-text)] hover:brightness-110 active:brightness-95`;
 
+// The premium gold button: gradient, glow, a light that sweeps across (add
+// <span className={shineClass} /> inside), and an arrow that nudges on hover.
+export const premiumButton =
+  "group relative inline-flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[linear-gradient(180deg,color-mix(in_srgb,var(--fb-accent)_80%,white),var(--fb-accent)_55%,color-mix(in_srgb,var(--fb-accent)_85%,black))] px-6 text-[17px] font-semibold text-[var(--fb-accent-text)] shadow-[0_10px_30px_-8px_color-mix(in_srgb,var(--fb-accent)_80%,transparent),inset_0_1px_0_rgb(255_255_255/0.4)] transition hover:brightness-105 active:scale-[0.98] disabled:opacity-70";
+export const shineClass =
+  "fb-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.5),transparent)]";
+
 export const themedInput =
   "w-full min-h-12 rounded-[var(--fb-radius)] border border-[color-mix(in_srgb,var(--fb-text)_25%,transparent)] bg-[var(--fb-bg)] px-4 py-3 text-base text-[var(--fb-text)] placeholder:text-[var(--fb-muted)] outline-none focus:border-[var(--fb-accent)]";
 
