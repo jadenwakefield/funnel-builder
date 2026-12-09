@@ -314,9 +314,8 @@ export function starterFunnel(kind: StarterKind = "song"): Funnel {
         slug: "inbox",
         type: "page",
         blocks: [
-          make("heading", { text: "Check your inbox", size: "big" }, { style: centred() }),
-          make("text", { text: "We've sent you an email. Press the button in it to confirm, and your download starts straight away." }, { style: centred() }),
-          make("button", { label: "While you wait: grab the shirt", action: "step", step: merchId }, { style: centred({ spaceAbove: "m" }) }),
+          make("inbox", {}),
+          make("button", { label: "While you wait: grab the shirt", action: "step", step: merchId }, { style: centred({ width: "narrow", spaceAbove: "l" }) }),
         ],
       },
       {

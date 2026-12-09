@@ -17,7 +17,15 @@ export type RuntimeState = {
   clicked: Record<string, true>;
   joined: boolean;
   ended: Record<string, true>;
+  // Unlocks this fan earned on an earlier visit (public page only), so they
+  // never have to watch the same 30 seconds twice. Read once per page.
+  remembered: Record<string, true>;
+  // What they typed into the form, kept on their own device for this visit so
+  // the next page can say where the email went. Never sent anywhere.
+  fan: Fan | null;
 };
+
+export type Fan = { email: string; name: string };
 
 export type Runtime = {
   mode: "editor" | "live";
@@ -31,7 +39,10 @@ export type Runtime = {
   addListened: (blockId: string, seconds: number) => void;
   startApproxListen: (blockId: string) => void;
   click: (blockId: string) => void;
-  join: () => void;
+  join: (fan?: Fan) => void;
+  rememberUnlock: (blockId: string) => void;
+  // Go to a step and open a pop-up form there ("Wrong email? Change it").
+  reopenForm: (formId: string, stepId: string) => void;
   endCountdown: (blockId: string) => void;
   openForm: (blockId: string | null) => void;
   goToStep: (stepId: string) => void;
@@ -56,6 +67,8 @@ const EMPTY_STATE: RuntimeState = {
   clicked: {},
   joined: false,
   ended: {},
+  remembered: {},
+  fan: null,
 };
 
 export function EditorRuntime({
@@ -82,6 +95,8 @@ export function EditorRuntime({
       startApproxListen: noop,
       click: noop,
       join: noop,
+      rememberUnlock: noop,
+      reopenForm: noop,
       endCountdown: noop,
       openForm: noop,
       goToStep: noop,
@@ -106,6 +121,9 @@ export function LiveRuntime({
   children: ReactNode;
 }) {
   const joinedKey = `fb:joined:${funnel.id}`;
+  const unlockedKey = `fb:unlocked:${funnel.id}`;
+  const fanKey = `fb:fan:${funnel.id}`;
+  const openKey = `fb:open:${funnel.id}`;
   const [state, setState] = useState<RuntimeState>(EMPTY_STATE);
   const [openFormId, setOpenFormId] = useState<string | null>(null);
   const stepRef = useRef(step);
@@ -117,12 +135,25 @@ export function LiveRuntime({
   // A new step starts a new page: timers and listening reset, "joined" stays.
   useEffect(() => {
     const start = Date.now();
-    const joined = sessionStorage.getItem(joinedKey) === "1";
+    // The public page remembers a fan across visits; the artist's preview
+    // forgets when the tab closes, so they can keep testing it as a new fan.
+    // Add ?fresh to the link to see the public page as a new fan.
+    const keep = isPreview ? sessionStorage : localStorage;
+    if (new URLSearchParams(window.location.search).has("fresh")) {
+      for (const k of [joinedKey, unlockedKey]) keep.removeItem(k);
+      sessionStorage.removeItem(fanKey);
+    }
+    const joined = keep.getItem(joinedKey) === "1";
+    const remembered = isPreview ? {} : readJson<Record<string, true>>(keep, unlockedKey) ?? {};
+    const fan = readJson<Fan>(sessionStorage, fanKey);
+    const reopen = sessionStorage.getItem(openKey);
+    sessionStorage.removeItem(openKey);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock must start on the client
-    setState({ ...EMPTY_STATE, startedAt: start, now: start, joined });
+    setState({ ...EMPTY_STATE, startedAt: start, now: start, joined, remembered, fan });
+    setOpenFormId(reopen && stepRef.current.blocks.some((b) => b.id === reopen) ? reopen : null);
     const t = setInterval(() => setState((s) => ({ ...s, now: Date.now() })), 250);
     return () => clearInterval(t);
-  }, [joinedKey, step.id]);
+  }, [joinedKey, unlockedKey, fanKey, openKey, isPreview, step.id]);
 
   const addListened = useCallback((blockId: string, seconds: number) => {
     setState((s) => ({
@@ -139,10 +170,31 @@ export function LiveRuntime({
   const click = useCallback((blockId: string) => {
     setState((s) => ({ ...s, clicked: { ...s.clicked, [blockId]: true } }));
   }, []);
-  const join = useCallback(() => {
-    sessionStorage.setItem(joinedKey, "1");
-    setState((s) => ({ ...s, joined: true }));
-  }, [joinedKey]);
+  const join = useCallback(
+    (fan?: Fan) => {
+      (isPreview ? sessionStorage : localStorage).setItem(joinedKey, "1");
+      if (fan) sessionStorage.setItem(fanKey, JSON.stringify(fan));
+      setState((s) => ({ ...s, joined: true, fan: fan ?? s.fan }));
+    },
+    [joinedKey, fanKey, isPreview],
+  );
+  const rememberUnlock = useCallback(
+    (blockId: string) => {
+      if (isPreview) return;
+      const all = readJson<Record<string, true>>(localStorage, unlockedKey) ?? {};
+      if (all[blockId]) return;
+      localStorage.setItem(unlockedKey, JSON.stringify({ ...all, [blockId]: true }));
+    },
+    [unlockedKey, isPreview],
+  );
+  const reopenForm = useCallback(
+    (formId: string, stepId: string) => {
+      if (stepId === stepRef.current.id) return setOpenFormId(formId);
+      sessionStorage.setItem(openKey, formId);
+      onGoToStep(stepId);
+    },
+    [openKey, onGoToStep],
+  );
   const endCountdown = useCallback((blockId: string) => {
     setState((s) => (s.ended[blockId] ? s : { ...s, ended: { ...s.ended, [blockId]: true } }));
   }, []);
@@ -165,14 +217,25 @@ export function LiveRuntime({
       startApproxListen,
       click,
       join,
+      rememberUnlock,
+      reopenForm,
       endCountdown,
       openForm: setOpenFormId,
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, step, isPreview, state, openFormId, addListened, startApproxListen, click, join, endCountdown, onGoToStep, nextStep],
+    [funnel, step, isPreview, state, openFormId, addListened, startApproxListen, click, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+function readJson<T>(store: Storage, key: string): T | null {
+  try {
+    const v = store.getItem(key);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------- locks -----------------------------------------------------------
@@ -206,6 +269,7 @@ export function lockStatus(block: Block, rt: Runtime): LockStatus {
   }
 
   const s = rt.state;
+  if (s.remembered[block.id]) return { unlocked: true, remaining: 0, total };
   if (!s.startedAt) return { unlocked: false, remaining: total > 0 ? total : null, total };
   let remaining = 0;
   let waitingOnAction = false;

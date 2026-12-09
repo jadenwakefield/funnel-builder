@@ -1,9 +1,9 @@
-import { useEffect } from "react";
-import { ArrowRight, Check, Gift as Icon, Lock, LockOpen, PartyPopper } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowRight, Check, Gift as Icon, Lock, LockOpen, PartyPopper } from "lucide-react";
 import { formatSeconds, useRuntime, type LockStatus, type Runtime } from "@/runtime/context";
 import type { Block } from "@/lib/types";
 import type { BlockDef } from "../types";
-import { actionFields, runAction } from "../button";
+import { actionFields, joinedSkipTo, runAction } from "../button";
 import { bool, imageOr, onCoverError, premiumButton, shineClass, str, videoThumbnail } from "../shared";
 
 // A card that shows a progress bar while locked, then opens into the reward:
@@ -53,9 +53,20 @@ export const reward: BlockDef = {
 // ---------- shared look --------------------------------------------------------
 
 // A thin gradient edge (gold fading out) around a softly lit panel.
-function Frame({ glow, className = "", children }: { glow?: boolean; className?: string; children: React.ReactNode }) {
+function Frame({
+  glow,
+  className = "",
+  ref,
+  children,
+}: {
+  glow?: boolean;
+  className?: string;
+  ref?: React.Ref<HTMLDivElement>;
+  children: React.ReactNode;
+}) {
   return (
     <div
+      ref={ref}
       className={`relative rounded-[1.75rem] p-px ${
         glow
           ? "bg-[linear-gradient(160deg,var(--fb-accent),color-mix(in_srgb,var(--fb-accent)_25%,transparent)_45%,color-mix(in_srgb,var(--fb-accent)_70%,transparent))] shadow-[0_0_50px_-6px_color-mix(in_srgb,var(--fb-accent)_40%,transparent)]"
@@ -174,9 +185,47 @@ function Haptic() {
   return null;
 }
 
+// If the card opens while it's off screen (the fan is watching the video above
+// it), a small note rises from the bottom. Tap it to jump to the reward. It
+// goes away once the card is on screen.
+function OffscreenNote({ target, label }: { target: React.RefObject<HTMLDivElement | null>; label: string }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = target.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let first = true;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) setShow(false);
+        else if (first) setShow(true);
+        first = false;
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [target]);
+  if (!show) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => target.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+      className="fb-sheet fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max max-w-[calc(100%-2rem)] items-center gap-2 rounded-full bg-[var(--fb-accent)] py-3 pr-5 pl-4 text-[15px] font-semibold text-[var(--fb-accent-text)] shadow-[0_10px_30px_-6px_color-mix(in_srgb,var(--fb-accent)_70%,transparent)]"
+    >
+      <LockOpen className="size-4.5" aria-hidden />
+      {label}
+      <ArrowDown className="size-4.5" aria-hidden />
+    </button>
+  );
+}
+
 function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: string }) {
   const p = block.props;
   const live = rt.mode === "live";
+  // Celebrate only the moment it's earned, not on a return visit.
+  const celebrate = live && !rt.state.remembered[block.id];
+  const card = useRef<HTMLDivElement>(null);
+  const skip = joinedSkipTo(rt, p);
   const cover = videoThumbnail(rt.step.blocks);
   const back = cover && cover !== photo ? cover : "";
   const items = str(p.items)
@@ -185,11 +234,14 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
     .filter(Boolean);
 
   return (
-    <Frame glow className={live ? "fb-reveal" : ""}>
-      {live && <Haptic />}
+    <>
+    {/* Outside the card: its entrance animation would pin a fixed note to it. */}
+    {celebrate && <OffscreenNote target={card} label={`${str(p.teaserTitle) || "Reward"} unlocked`} />}
+    <Frame glow ref={card} className={celebrate ? "fb-reveal" : ""}>
+      {celebrate && <Haptic />}
       <div className="relative">
-        <Badge open live={live} />
-        {live && (
+        <Badge open live={celebrate} />
+        {celebrate && (
           <span aria-hidden className="pointer-events-none absolute top-8 left-1/2">
             {SPARKS.map((s, i) => (
               <span
@@ -248,10 +300,11 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
           {live && (
             <span aria-hidden className={shineClass} />
           )}
-          <span className="relative">{str(p.label)}</span>
+          <span className="relative">{skip ? "You're in. See what's next" : str(p.label)}</span>
           <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
         </button>
       )}
     </Frame>
+    </>
   );
 }

@@ -315,3 +315,12 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
    - **9 Dec, polish:** YouTube videos play inside the funnel (inline on iPhones) and the unlock counts real seconds watched through YouTube's player API: pausing stops it, skipping ahead doesn't count, and it falls back to the first-tap timer if YouTube's script can't load. New funnels can start from a music video or a song. A failed save now says so instead of showing "Saving…" forever.
    - **9 Dec, music video layout:** two new blocks. **Hero**: full-width photo header (logo, artist name, small line, big italic title in Playfair Display, fade into the page); with no photo it uses the page's YouTube video cover. **Reward card**: while locked, a lock, a line of text, a progress bar and "0:08 / 0:30", plus an optional locked preview row; when unlocked, a glowing card with a tilted photo, a checklist and a button (same actions as Button). The music video starter uses Hero, Video and Reward card. The default theme is now the Artist OS brand (#0b0b0c, #141415, #f7f5f0, #a3a09a, gold #e2b84b).
 5. **Later:** templates, email sequences, Meta Pixel, own domains, A/B tests, version restore, more blocks, OR and UTM rules.
+
+### 9 Dec, a seamless fan flow
+
+- **Unlocks stick.** On the public page an earned unlock is saved on the fan's device, so a fan who comes back never re-watches the 30 seconds. The celebration only plays the moment it's earned. The artist's preview forgets when the tab closes. Add `?fresh` to a public link to see it as a new fan.
+- **Off-screen unlock.** If the reward opens while it's below the screen, a gold "… unlocked ↓" note rises from the bottom. Tap it to jump there.
+- **Already joined.** A fan who filled in the form sees "You're in. See what's next" and skips straight to the page the form leads to. "Joined" is kept on their device (public page).
+- **Email typos.** The pop-up suggests a fix for slips in common domains ("gmial.com"). One tap accepts it; pressing the button again keeps what they typed.
+- **Check your inbox block** (`inbox`). Shows "You're in, Name", the address the email went to, two steps, an "Open Gmail/Outlook/Yahoo/iCloud" button for those providers, a spam tip, "Wrong email? Change it" (goes back and reopens the form with their details filled in; the consent box is ticked again by them), and an optional extra link. The fan's name and email stay in this tab only and are never sent.
+- Pages fade in between steps.

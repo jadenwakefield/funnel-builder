@@ -20,7 +20,10 @@ export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: strin
   return (
     <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false}>
       <PageRoot theme={funnel.theme} className="min-h-dvh">
-        <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
+        {/* Each page fades in, so moving between steps feels like one flow. */}
+        <div key={step.id} className="fb-fade">
+          <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
+        </div>
       </PageRoot>
     </LiveRuntime>
   );

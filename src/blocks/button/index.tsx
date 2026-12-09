@@ -4,6 +4,7 @@ import type { Props } from "@/lib/types";
 import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
+import { findBlock } from "@/lib/tree";
 
 export const ACTIONS = [
   { value: "next", label: "Go to the next step" },
@@ -23,6 +24,14 @@ export const actionFields: Field[] = [
   { key: "form", label: "Email form to open", kind: "block", types: ["form"], showIf: (p) => p.action === "form" },
 ];
 
+// A fan who already filled in this button's form skips it and goes straight
+// to the page the form leads to. Returns that step, or "" if there isn't one.
+export function joinedSkipTo(rt: Runtime, p: Props): string {
+  if (p.action !== "form" || !rt.state.joined) return "";
+  const f = findBlock(rt.step.blocks, str(p.form));
+  return f && f.props.after === "step" ? str(f.props.afterStep) : "";
+}
+
 export function runAction(rt: Runtime, blockId: string, p: Props) {
   if (rt.mode !== "live") return;
   rt.click(blockId);
@@ -40,8 +49,11 @@ export function runAction(rt: Runtime, blockId: string, p: Props) {
     }
     case "scroll":
       return document.getElementById(`fb-${str(p.target)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    case "form":
+    case "form": {
+      const skip = joinedSkipTo(rt, p);
+      if (skip) return rt.goToStep(skip);
       return str(p.form) && rt.openForm(str(p.form));
+    }
   }
 }
 

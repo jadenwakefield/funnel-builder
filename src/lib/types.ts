@@ -15,7 +15,8 @@ export type BlockType =
   | "columns"
   | "section"
   | "hero"
-  | "reward";
+  | "reward"
+  | "inbox";
 
 export type Spacing = "none" | "s" | "m" | "l";
 

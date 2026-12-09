@@ -5,6 +5,7 @@ import { useRuntime } from "@/runtime/context";
 import type { BlockDef } from "../types";
 import { bool, premiumButton, shineClass, str } from "../shared";
 import type { Block } from "@/lib/types";
+import { suggestEmail } from "@/lib/email";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -27,18 +28,27 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
   const id = useId();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  // A likely typo in the email ("gmial.com"). Shown once; sending again keeps theirs.
+  const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
+  const email = useRef<HTMLInputElement>(null);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (rt.mode !== "live") return;
     const data = new FormData(e.currentTarget);
     if (str(data.get("company") as string)) return; // honeypot: bots fill hidden fields
-    const email = str(data.get("email") as string).trim();
-    if (!EMAIL.test(email)) return setError("Enter a real email address.");
+    const typed = str(data.get("email") as string).trim();
+    if (!EMAIL.test(typed)) return setError("Enter a real email address.");
+    const fix = suggestEmail(typed);
+    if (fix && hint?.from !== typed) {
+      setError("");
+      return setHint({ from: typed, to: fix });
+    }
     if (data.get("consent") !== "on") return setError("Tick the box to say you want emails.");
     setError("");
+    setHint(null);
     // Version 1c sends this to the server (double opt-in email). The preview sends nothing.
-    rt.join();
+    rt.join({ email: typed, name: str(data.get("name") as string).trim() });
     if (p.after === "step" && str(p.afterStep)) {
       onDone?.();
       rt.goToStep(str(p.afterStep));
@@ -68,12 +78,53 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
       )}
       {bool(p.askName) && (
         <Field icon={User}>
-          <input name="name" autoComplete="given-name" placeholder="First name" aria-label="First name" className={field} />
+          <input
+            name="name"
+            autoComplete="given-name"
+            autoCapitalize="words"
+            enterKeyHint="next"
+            defaultValue={rt.state.fan?.name}
+            placeholder="First name"
+            aria-label="First name"
+            className={field}
+          />
         </Field>
       )}
       <Field icon={Mail}>
-        <input name="email" type="email" inputMode="email" autoComplete="email" required placeholder="Email" aria-label="Email" className={field} />
+        <input
+          ref={email}
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          required
+          defaultValue={rt.state.fan?.email}
+          onChange={() => hint && setHint(null)}
+          placeholder="Email"
+          aria-label="Email"
+          className={field}
+        />
       </Field>
+      {hint && (
+        <p role="alert" className="-mt-1 px-1 text-sm text-[color-mix(in_srgb,var(--fb-text)_80%,transparent)]">
+          Did you mean{" "}
+          <button
+            type="button"
+            onClick={() => {
+              if (email.current) email.current.value = hint.to;
+              setHint(null);
+            }}
+            className="font-semibold text-[var(--fb-accent)] underline underline-offset-2"
+          >
+            {hint.to}
+          </button>
+          ? If not, press the button again.
+        </p>
+      )}
       {bool(p.askPhone) && (
         <Field icon={Phone}>
           <input name="phone" type="tel" autoComplete="tel" placeholder="Mobile" aria-label="Mobile" className={field} />

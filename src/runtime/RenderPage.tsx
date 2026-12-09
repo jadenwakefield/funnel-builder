@@ -4,7 +4,7 @@
 // use this, so what you see in the editor is what visitors get.
 // The editor adds its own selection and drag handles through ShellContext.
 
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Block, BlockStyle, Theme } from "@/lib/types";
@@ -95,10 +95,16 @@ function BlockView({ block, listRef, index }: { block: Block; listRef: ListRef; 
   const rt = useRuntime();
   const shell = useContext(ShellContext);
   const def = REGISTRY[block.type];
-  if (!def) return null;
   const editor = rt.mode === "editor";
   const lock = lockStatus(block, rt);
   const hiddenUntilUnlocked = !lock.unlocked && block.unlock?.whileLocked === "hide";
+  const hasLock = !!block.unlock?.when.length;
+  const { rememberUnlock } = rt;
+  // Once earned, an unlock stays earned for this fan (see RuntimeState.remembered).
+  useEffect(() => {
+    if (!editor && hasLock && lock.unlocked) rememberUnlock(block.id);
+  }, [editor, hasLock, lock.unlocked, rememberUnlock, block.id]);
+  if (!def) return null;
 
   if (hiddenUntilUnlocked && !editor) return null;
 
