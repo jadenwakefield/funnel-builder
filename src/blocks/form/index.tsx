@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Mail as Icon, Mail, MapPin, Phone, User, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Markdown } from "@/lib/markdown";
 import { useRuntime } from "@/runtime/context";
 import type { BlockDef } from "../types";
@@ -8,6 +8,14 @@ import type { Block } from "@/lib/types";
 import { suggestEmail } from "@/lib/email";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+const CONSENT = "By joining, you agree to get emails from us. You can unsubscribe any time.";
+// Forms made when there was a tick box have its wording ("Yes, email me…"),
+// which reads wrong under a button, so they get the new line.
+function consentLine(v: unknown): string {
+  const t = str(v).trim();
+  return !t || /^yes\b/i.test(t) ? CONSENT : t;
+}
 
 // Tall, soft fields with an icon; the edge turns gold and glows on focus.
 const field =
@@ -25,7 +33,6 @@ function Field({ icon: I, children }: { icon: typeof Mail; children: ReactNode }
 function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
   const rt = useRuntime();
   const p = block.props;
-  const id = useId();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   // A likely typo in the email ("gmial.com"). Shown once; sending again keeps theirs.
@@ -44,8 +51,6 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
       setError("");
       return setHint({ from: typed, to: fix });
     }
-    // "notice" mode: the line under the button says pressing it means yes to emails.
-    if (p.consentMode !== "notice" && data.get("consent") !== "on") return setError("Tick the box to say you want emails.");
     setError("");
     setHint(null);
     // Version 1c sends this to the server (double opt-in email). The preview sends nothing.
@@ -138,21 +143,6 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
       )}
       {/* Honeypot: hidden from people, filled by bots. */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-      {p.consentMode !== "notice" && (
-      <label htmlFor={`${id}-consent`} className="mt-1 flex cursor-pointer items-start gap-3 text-sm leading-snug text-[color-mix(in_srgb,var(--fb-text)_75%,transparent)]">
-        {/* Never pre-ticked (Spam Act 2003). */}
-        <span className="relative mt-px flex size-5 shrink-0">
-          <input
-            id={`${id}-consent`}
-            name="consent"
-            type="checkbox"
-            className="peer size-5 cursor-pointer appearance-none rounded-md border border-[color-mix(in_srgb,var(--fb-text)_35%,transparent)] transition checked:border-[var(--fb-accent)] checked:bg-[var(--fb-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fb-accent)]"
-          />
-          <Check className="pointer-events-none absolute inset-0 m-auto size-3.5 text-[var(--fb-accent-text)] opacity-0 peer-checked:opacity-100" strokeWidth={3} aria-hidden />
-        </span>
-        <span>{str(p.consentText)}</span>
-      </label>
-      )}
       {error && (
         <p role="alert" className="rounded-xl bg-[rgb(248_113_113/0.12)] px-3 py-2 text-sm font-medium text-[#fca5a5]">
           {error}
@@ -163,10 +153,10 @@ function FormBody({ block, onDone }: { block: Block; onDone?: () => void }) {
         <span className="relative">{str(p.buttonLabel, "Send it to me")}</span>
         <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
       </button>
-      {/* Right under the button, so they read it before pressing (Spam Act: clear, express consent). */}
-      {p.consentMode === "notice" && (
-        <p className="px-2 text-center text-[13px] leading-snug text-[color-mix(in_srgb,var(--fb-text)_70%,transparent)]">{str(p.consentText)}</p>
-      )}
+      {/* No tick box: pressing the button is the yes. This line sits right under
+          it, so they read it before pressing (Spam Act 2003: clear, express consent).
+          The double opt-in email confirms it again. */}
+      <p className="px-2 text-center text-[13px] leading-snug text-[color-mix(in_srgb,var(--fb-text)_70%,transparent)]">{consentLine(p.consentText)}</p>
       {rt.mode === "live" && (
         <p className="text-center text-xs text-[var(--fb-muted)]">
           {rt.isPreview ? "Preview: nothing is sent yet." : "Email sign-up isn't switched on yet, so nothing is sent."}
@@ -243,8 +233,7 @@ export const form: BlockDef = {
     askPhone: false,
     askCity: false,
     buttonLabel: "Send it to me",
-    consentMode: "checkbox",
-    consentText: "Yes, email me. I can unsubscribe any time.",
+    consentText: CONSENT,
     display: "inline",
     after: "message",
     successMessage: "Nearly there. Check your inbox and press the button in our email to confirm.",
@@ -259,20 +248,11 @@ export const form: BlockDef = {
     { key: "askCity", label: "Ask for city", kind: "toggle" },
     { key: "buttonLabel", label: "Button label", kind: "text" },
     {
-      key: "consentMode",
-      label: "How they say yes to emails",
-      kind: "select",
-      options: [
-        { value: "checkbox", label: "A tick box they tick" },
-        { value: "notice", label: "Pressing the button (one less step)" },
-      ],
-    },
-    {
       key: "consentText",
       label: "Consent text",
       kind: "textarea",
       rows: 2,
-      help: "Say who will email them and that they can unsubscribe. With \"pressing the button\", it shows right under the button, so say that joining means emails: \"By joining, you agree to get emails from …\". A tick box is never ticked for them.",
+      help: "Shows right under the button. Say that joining means emails, who they're from, and that they can unsubscribe.",
     },
     {
       key: "display",
