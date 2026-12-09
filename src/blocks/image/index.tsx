@@ -9,7 +9,7 @@ export const image: BlockDef = {
   group: "Media",
   defaults: () => ({ src: "", alt: "", link: "", rounded: "yes" }),
   fields: [
-    { key: "src", label: "Image link", kind: "url", placeholder: "https://...", help: "Uploads come with the database (version 1b)." },
+    { key: "src", label: "Photo", kind: "image" },
     { key: "alt", label: "Describe the image", kind: "text", help: "Read out by screen readers." },
     { key: "link", label: "Opens a link when tapped (optional)", kind: "url", placeholder: "https://..." },
     {
@@ -25,7 +25,7 @@ export const image: BlockDef = {
   summary: (p) => str(p.alt) || "Image",
   Render: ({ block }) => {
     const src = str(block.props.src);
-    if (!/^https?:\/\//.test(src)) return <Placeholder>Add an image link in the settings.</Placeholder>;
+    if (!/^https?:\/\//.test(src)) return <Placeholder>Upload a photo in the settings.</Placeholder>;
     const img = (
       // eslint-disable-next-line @next/next/no-img-element -- images come from any host the user picks
       <img

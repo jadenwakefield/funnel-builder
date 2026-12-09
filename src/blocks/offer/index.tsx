@@ -15,7 +15,7 @@ export const offer: BlockDef = {
     { key: "name", label: "Product name", kind: "text" },
     { key: "price", label: "Price", kind: "text", placeholder: "$35" },
     { key: "description", label: "Short description", kind: "textarea", rows: 3 },
-    { key: "image", label: "Picture link", kind: "url", placeholder: "https://..." },
+    { key: "image", label: "Picture", kind: "image" },
     { key: "buttonLabel", label: "Button label", kind: "text" },
     { key: "link", label: "Button opens", kind: "url", placeholder: "https://...", help: "For now a link. With Stripe (part 2) it adds the product to checkout." },
   ],

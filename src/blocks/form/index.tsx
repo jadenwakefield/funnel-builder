@@ -148,7 +148,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       {/* Honeypot: hidden from people, filled by bots. */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       {error && (
-        <p role="alert" className="rounded-xl bg-[rgb(248_113_113/0.12)] px-3 py-2 text-sm font-medium text-[#fca5a5]">
+        <p role="alert" className="rounded-xl bg-[rgb(248_113_113/0.12)] px-3 py-2 text-sm font-medium text-[color-mix(in_srgb,#ef4444_60%,var(--fb-text))]">
           {error}
         </p>
       )}

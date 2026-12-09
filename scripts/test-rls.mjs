@@ -142,7 +142,27 @@ try {
   check("bad web addresses are refused", !!bad.error);
   const empty = await a.client.rpc("save_funnel_draft", { p_funnel_id: fA, p_doc: { name: "x", slug: slugA, theme: {}, steps: [] } });
   check("a funnel with no pages is refused", !!empty.error);
+
+  // Photo uploads (0002): own folder only, images only, public to read.
+  const png = new Blob([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0))], { type: "image/png" });
+  const own = await a.client.storage.from("media").upload(`${a.id}/test-${run}.png`, png, { contentType: "image/png" });
+  check("artist can upload a photo to their own folder", !own.error, own.error?.message);
+  const other = await a.client.storage.from("media").upload(`${b.id}/sneak-${run}.png`, png, { contentType: "image/png" });
+  check("artist can't upload into another artist's folder", !!other.error);
+  const root = await a.client.storage.from("media").upload(`loose-${run}.png`, png, { contentType: "image/png" });
+  check("uploads outside an artist folder are refused", !!root.error);
+  const anonUp = await anon.storage.from("media").upload(`${a.id}/anon-${run}.png`, png, { contentType: "image/png" });
+  check("visitors can't upload", !!anonUp.error);
+  const notImage = await a.client.storage.from("media").upload(`${a.id}/x-${run}.html`, new Blob(["<script>"], { type: "text/html" }), { contentType: "text/html" });
+  check("only images can be uploaded", !!notImage.error);
+  const bDelPhoto = await b.client.storage.from("media").remove([`${a.id}/test-${run}.png`]);
+  const still = await admin.storage.from("media").list(a.id);
+  check("other artist can't delete the photo", (bDelPhoto.data?.length ?? 0) === 0 && still.data?.some((f) => f.name === `test-${run}.png`));
+  const pubUrl = a.client.storage.from("media").getPublicUrl(`${a.id}/test-${run}.png`).data.publicUrl;
+  const fetched = await fetch(pubUrl);
+  check("fans can see an uploaded photo by its link", fetched.ok);
 } finally {
+  await admin.storage.from("media").remove([`${a.id}/test-${run}.png`]).catch(() => {});
   await admin.auth.admin.deleteUser(a.id);
   await admin.auth.admin.deleteUser(b.id);
 }

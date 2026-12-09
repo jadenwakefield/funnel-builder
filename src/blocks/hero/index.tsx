@@ -20,8 +20,8 @@ export const hero: BlockDef = {
     height: "tall",
   }),
   fields: [
-    { key: "image", label: "Background photo link", kind: "url", placeholder: "https://...", help: "Leave empty to use the cover of the video on this page." },
-    { key: "logo", label: "Logo link (optional)", kind: "url", placeholder: "https://..." },
+    { key: "image", label: "Background photo", kind: "image", help: "Leave empty to use the cover of the video on this page." },
+    { key: "logo", label: "Logo (optional)", kind: "image", help: "A PNG with a see-through background looks best." },
     { key: "artist", label: "Artist name", kind: "text" },
     { key: "eyebrow", label: "Small line above the title", kind: "text" },
     { key: "title", label: "Title", kind: "text" },

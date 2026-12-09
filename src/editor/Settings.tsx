@@ -3,14 +3,16 @@
 // The right-hand panel. With a block selected: Content / Style / Unlock tabs,
 // built from each block's field list. With nothing selected: page and theme.
 
-import { Plus, Trash2 } from "lucide-react";
-import { useState, type Dispatch, type ReactNode } from "react";
+import { ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
+import { useRef, useState, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Field } from "@/blocks/types";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
 import type { Block, BlockStyle, Funnel, Step, Theme, Trigger, Unlock } from "@/lib/types";
 import type { Action } from "./store";
+import { contrastWarnings, LOOKS, textOn, themeFrom } from "./colour";
+import { shrinkImage } from "./shrink";
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -40,6 +42,109 @@ function blockLabel(b: Block) {
   return summary ? `${def.label}: ${summary.slice(0, 40)}` : def.label;
 }
 
+// ---------- photo field ----------------------------------------------------------
+// Upload a photo (shrunk in the browser first), drop one on the box, or paste a link.
+
+function ImageField({ label, help, value, onChange }: { label: string; help?: string; value: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function upload(file: File) {
+    if (!file.type.startsWith("image/")) return setError("Photos only: JPG, PNG, WebP or GIF.");
+    setBusy(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", await shrinkImage(file));
+      const res = await fetch("/api/media", { method: "POST", body });
+      const json = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+      if (!res.ok || !json?.url) throw new Error(json?.error ?? "Couldn't upload that photo. Try again.");
+      onChange(json.url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't upload that photo. Try again.");
+    } finally {
+      setBusy(false);
+      if (picker.current) picker.current.value = "";
+    }
+  }
+
+  return (
+    <div
+      className="space-y-1.5"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) void upload(f);
+      }}
+    >
+      <span className="block text-xs font-semibold text-zinc-700">{label}</span>
+      {value ? (
+        <div className={`flex items-center gap-3 rounded-md border p-2 ${over ? "border-blue-500 bg-blue-50" : "border-zinc-200"}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- any host the artist picks */}
+          <img src={value} alt="" className="size-14 shrink-0 rounded bg-zinc-100 object-cover" />
+          <div className="flex flex-1 flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ImageUp className="size-3.5" aria-hidden />}
+              {busy ? "Uploading…" : "Replace"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => onChange("")} className="rounded-md px-2 py-1.5 text-xs font-medium text-zinc-500 hover:text-red-600">
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+          className={`flex w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed py-4 text-sm font-semibold transition ${
+            over ? "border-blue-500 bg-blue-50 text-blue-700" : "border-zinc-300 text-zinc-700 hover:border-blue-400 hover:text-blue-700"
+          } disabled:opacity-60`}
+        >
+          <span className="inline-flex items-center gap-2">
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ImageUp className="size-4" aria-hidden />}
+            {busy ? "Uploading…" : "Upload a photo"}
+          </span>
+          {!busy && <span className="text-xs font-normal text-zinc-500">or drop one here</span>}
+        </button>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void upload(f);
+        }}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-red-600">
+          {error}
+        </p>
+      )}
+      {help && <p className="text-xs leading-snug text-zinc-500">{help}</p>}
+      <details>
+        <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-800">Or paste a link</summary>
+        <input type="url" className={`${input} mt-1.5`} value={value} placeholder="https://..." onChange={(e) => onChange(e.target.value)} />
+      </details>
+    </div>
+  );
+}
+
 // ---------- one field ------------------------------------------------------------
 
 function FieldInput({ field, value, onChange, funnel, step, self }: {
@@ -59,6 +164,8 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
           <input type={field.kind === "url" ? "url" : "text"} className={input} value={String(v)} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
         </Row>
       );
+    case "image":
+      return <ImageField label={field.label} help={field.help} value={String(v)} onChange={onChange} />;
     case "datetime":
       return (
         <Row label={field.label} help={field.help}>
@@ -394,13 +501,66 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>
-        <div className="grid grid-cols-2 gap-3">
-          {colours.map((c) => (
-            <Row key={c.key} label={c.label}>
-              <input type="color" className="h-9 w-full cursor-pointer rounded-md border border-zinc-300" value={String(t[c.key])} onChange={(e) => setTheme({ [c.key]: e.target.value })} />
-            </Row>
-          ))}
+        <div>
+          <span className="block text-xs font-semibold text-zinc-700">Start from a look</span>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {LOOKS.map((l) => {
+              const on = t.background.toLowerCase() === l.background && t.accent.toLowerCase() === l.accent;
+              return (
+                <button
+                  key={l.name}
+                  type="button"
+                  onClick={() => setTheme(themeFrom(l.background, l.accent))}
+                  aria-pressed={on}
+                  className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[11px] font-medium text-zinc-700 ${
+                    on ? "border-blue-500 ring-2 ring-blue-500/20" : "border-zinc-200 hover:border-zinc-400"
+                  }`}
+                >
+                  <span className="flex h-8 w-full items-center justify-center rounded-md border border-black/5" style={{ background: l.background }}>
+                    <span className="h-3 w-6 rounded-full" style={{ background: l.accent }} />
+                  </span>
+                  {l.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Row label="Brand colour" help="Buttons, progress bar and glow.">
+            <input
+              type="color"
+              className="h-9 w-full cursor-pointer rounded-md border border-zinc-300"
+              value={t.accent}
+              onChange={(e) => setTheme({ accent: e.target.value, accentText: textOn(e.target.value) })}
+            />
+          </Row>
+          <Row label="Background" help="Text colours follow it.">
+            <input
+              type="color"
+              className="h-9 w-full cursor-pointer rounded-md border border-zinc-300"
+              value={t.background}
+              onChange={(e) => setTheme(themeFrom(e.target.value, t.accent))}
+            />
+          </Row>
+        </div>
+        {contrastWarnings(t).map((w) => (
+          <div key={w.message} role="alert" className="flex items-start gap-3 rounded-md bg-amber-50 px-3 py-2.5 text-xs leading-snug text-amber-900">
+            <span className="flex-1">{w.message}</span>
+            <button type="button" onClick={() => setTheme(w.fix)} className="shrink-0 font-semibold underline underline-offset-2">
+              Fix it
+            </button>
+          </div>
+        ))}
+        <details>
+          <summary className="cursor-pointer text-xs font-semibold text-zinc-600 hover:text-zinc-900">Fine-tune each colour</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {colours.map((c) => (
+              <Row key={c.key} label={c.label}>
+                <input type="color" className="h-9 w-full cursor-pointer rounded-md border border-zinc-300" value={String(t[c.key])} onChange={(e) => setTheme({ [c.key]: e.target.value })} />
+              </Row>
+            ))}
+          </div>
+        </details>
         <Row label="Corners">
           <select className={input} value={t.radius} onChange={(e) => setTheme({ radius: e.target.value as Theme["radius"] })}>
             <option value="none">Square</option>

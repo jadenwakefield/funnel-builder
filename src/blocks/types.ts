@@ -17,6 +17,7 @@ type FieldBase = {
 export type Field = FieldBase &
   (
     | { kind: "text" | "url" | "datetime"; placeholder?: string }
+    | { kind: "image"; placeholder?: string } // a photo: upload one, or paste a link
     | { kind: "textarea"; placeholder?: string; rows?: number }
     | { kind: "number"; min?: number; max?: number; step?: number; suffix?: string }
     | { kind: "select"; options: { value: string; label: string }[] }

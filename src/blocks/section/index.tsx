@@ -25,7 +25,7 @@ export const section: BlockDef = {
       ],
     },
     { key: "colour", label: "Colour", kind: "colour", showIf: (p) => p.background === "colour" },
-    { key: "image", label: "Image link", kind: "url", placeholder: "https://...", showIf: (p) => p.background === "image" },
+    { key: "image", label: "Background photo", kind: "image", showIf: (p) => p.background === "image" },
     {
       key: "padding",
       label: "Inside spacing",

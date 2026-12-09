@@ -40,7 +40,7 @@ export const reward: BlockDef = {
     { key: "teaserTitle", label: "Preview row text", kind: "text", showIf: (p) => p.teaser === true },
     { key: "title", label: "Unlocked title", kind: "text" },
     { key: "subtitle", label: "Unlocked subtitle", kind: "text" },
-    { key: "image", label: "Photo link (optional)", kind: "url", placeholder: "https://...", help: "Leave empty to use the cover of the video on this page." },
+    { key: "image", label: "Photo (optional)", kind: "image", help: "Leave empty to use the cover of the video on this page." },
     { key: "items", label: "What's inside (one per line)", kind: "textarea", rows: 4 },
     { key: "label", label: "Button label", kind: "text" },
     ...actionFields,
