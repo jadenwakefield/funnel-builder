@@ -19,7 +19,7 @@ Go High Level's funnel builder is the reference for **structure and features onl
 3. **Phones first.** Published pages are opened on phones. Every block must work at 375px wide. The editor is for a laptop, but must not break on a phone.
 4. **Same stack as Artist OS** so the merge is a copy, not a rewrite: Next.js 16 App Router, Tailwind 4, Supabase (Postgres, RLS on every table, magic-link auth, storage), TypeScript, Stripe, Resend.
 5. **The owner owns every row.** Every table has `artist_id` (named that so it merges straight into Artist OS; in this app it just means "the account that owns it"). The server takes it from the session, never from the browser.
-6. **Spam Act 2003.** Opt-in only, double opt-in, consent box never pre-ticked, a working unsubscribe link in every email, unsubscribes respected. Same rules as Artist OS `fan_contacts` (migrations 0005, 0017, 0018).
+6. **Spam Act 2003.** Opt-in only, double opt-in, a clear consent line right under the form's button (no tick box: pressing the button is the yes), a working unsubscribe link in every email, unsubscribes respected. Same rules as Artist OS `fan_contacts` (migrations 0005, 0017, 0018).
 7. **Easy to tweak.** One folder per block. Adding or changing a block touches that folder and one line in a registry, nothing else.
 8. **What you see is what visitors get.** The editor canvas and the public page use the same renderer.
 9. **Copy:** Australian spelling, plain short sentences, no hype.
@@ -82,7 +82,7 @@ type Block = {
 | **Video** | YouTube or Vimeo link, or an uploaded MP4 | YouTube via `youtube-nocookie.com`. Reports watch time for unlocks |
 | **Music embed** | Paste a link or embed code from Spotify, SoundCloud, YouTube, Apple Music, Bandcamp and others | Optional, goes anywhere on the page. Reports listening time where the service allows it (section 4) |
 | **Button** | Label, what it does (below), locked until… (section 4) | |
-| **Email form** | Fields (email always; name, phone, city optional), button label, consent text, what happens after (section 6) | Consent box required, never pre-ticked. Hidden honeypot against bots |
+| **Email form** | Fields (email always; name, phone, city optional), button label, consent text, what happens after (section 6) | Consent line under the button (no tick box). Hidden honeypot against bots |
 | **Countdown** | Fixed date and time, or "N minutes from this visitor's first visit"; what happens at zero (hide, show a message, go to a step) | Shows in the visitor's own time zone |
 | **Offer card** | Pick a product the user sells; show picture, name, price, short text; button "Buy" or "Add to order" | Goes to the funnel's checkout step with that product |
 | **Spacer / divider** | Height, or a line | |
@@ -216,7 +216,7 @@ What we do differently: unlocks are a setting on every block (GHL has nothing li
 What happens after a form is sent is a setting: go to a step, show a message, and optionally **send a gift**. The gift is a file the user uploads or a link, attached to the form (not a block).
 
 ```
-Visitor presses the unlocked button → email form pops up (consent ticked by them)
+Visitor presses the unlocked button → email form pops up (pressing its button is their consent)
   → server calls funnel_signup() with the service key (never from the browser)
   → email: "Confirm your email to get your gift" (Resend; logged only when EMAIL_DRY_RUN=1)
   → visitor sees "Check your inbox" (message or step, the user's choice)
@@ -322,6 +322,6 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - **Off-screen unlock.** If the reward opens while it's below the screen, a gold "… unlocked ↓" note rises from the bottom. Tap it to jump there.
 - **Already joined.** A fan who filled in the form sees "You're in. See what's next" and skips straight to the page the form leads to. "Joined" is kept on their device (public page).
 - **Email typos.** The pop-up suggests a fix for slips in common domains ("gmial.com"). One tap accepts it; pressing the button again keeps what they typed.
-- **Check your inbox block** (`inbox`). Shows "You're in, Name", the address the email went to, two steps, an "Open Gmail/Outlook/Yahoo/iCloud" button for those providers, a spam tip, "Wrong email? Change it" (goes back and reopens the form with their details filled in; the consent box is ticked again by them), and an optional extra link. The fan's name and email stay in this tab only and are never sent.
+- **Check your inbox block** (`inbox`). Shows "You're in, Name", the address the email went to, two steps, an "Open Gmail/Outlook/Yahoo/iCloud" button for those providers, a spam tip, "Wrong email? Change it" (goes back and reopens the form with their details filled in), and an optional extra link. The fan's name and email stay in this tab only and are never sent.
 - Pages fade in between steps.
 - **No tick box on email forms** (Jaden, 9 Dec: every extra step loses fans). Pressing the button is the yes. The consent line sits right under the button, so they read it before pressing: "By joining, you agree to get emails from …". Allowed under the Spam Act 2003 when the wording is clear; the double opt-in email (1c) confirms it again. Forms saved with the old tick-box wording ("Yes, email me…") show the new default line.
