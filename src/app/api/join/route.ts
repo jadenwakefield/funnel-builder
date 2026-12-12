@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { SITE_URL } from "@/lib/site";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Block, Funnel } from "@/lib/types";
@@ -10,7 +11,24 @@ import type { Block, Funnel } from "@/lib/types";
 // the browser, and the consent saved is the line this server works out from
 // the published form, not anything the browser sends.
 
-const fail = (error: string, status = 400) => Response.json({ error }, { status });
+// The page is shown through the artist's own site (SITE_URL), so the sign-up
+// comes from there: allow that one site to post here, nothing else.
+function cors(request: Request): Record<string, string> {
+  const origin = request.headers.get("origin") ?? "";
+  if (!SITE_URL) return {};
+  const site = new URL(SITE_URL);
+  const allowed = [site.origin, `${site.protocol}//www.${site.host.replace(/^www\./, "")}`, `${site.protocol}//${site.host.replace(/^www\./, "")}`];
+  return allowed.includes(origin) ? { "access-control-allow-origin": origin, vary: "Origin" } : {};
+}
+
+export function OPTIONS(request: Request) {
+  const h = cors(request);
+  if (!h["access-control-allow-origin"]) return new Response(null, { status: 403 });
+  return new Response(null, {
+    status: 204,
+    headers: { ...h, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" },
+  });
+}
 
 function findForm(blocks: Block[], id: string): Block | null {
   for (const b of blocks) {
@@ -26,9 +44,11 @@ function findForm(blocks: Block[], id: string): Block | null {
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(request: Request) {
+  const headers = cors(request);
+  const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return fail("That didn't come through. Try again.");
-  if (text(body.company, 200)) return Response.json({ ok: true }); // honeypot: pretend it worked
+  if (text(body.company, 200)) return Response.json({ ok: true }, { headers }); // honeypot: pretend it worked
 
   const slug = text(body.slug, 60);
   const stepId = text(body.stepId, 36);
@@ -70,5 +90,5 @@ export async function POST(request: Request) {
     return fail("Couldn't save that. Try again.", 500);
   }
   const out = data as { token: string; gift: string | null };
-  return Response.json({ ok: true, token: out.token, gift: out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null });
+  return Response.json({ ok: true, token: out.token, gift: out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null }, { headers });
 }

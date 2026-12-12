@@ -7,6 +7,7 @@ import { bool, premiumButton, shineClass, str } from "../shared";
 import type { Block } from "@/lib/types";
 import { suggestEmail } from "@/lib/email";
 import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
+import { appUrl } from "@/lib/site";
 
 const THANKS = "You're in. Thanks for joining.";
 // Forms made before single opt-in say "check your inbox to confirm".
@@ -72,7 +73,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
     if (!rt.isPreview) {
       setSending(true);
       try {
-        const res = await fetch("/api/join", {
+        const res = await fetch(appUrl("/api/join"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({

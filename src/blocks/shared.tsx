@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type React from "react";
 import { useRuntime } from "@/runtime/context";
 import { parseEmbed } from "@/lib/embeds";
+import { appUrl } from "@/lib/site";
 import type { Block } from "@/lib/types";
 
 // The cover image of the first YouTube video on a page, so a Hero or Reward
@@ -36,7 +37,8 @@ export function onCoverError(e: React.SyntheticEvent<HTMLImageElement>) {
 // http on a local computer), or a file in public/media ("/media/photo.jpg").
 const STORAGE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/media/`;
 const isUrl = (v: string) => /^https:\/\//.test(v) || (STORAGE.length > 40 && v.startsWith(STORAGE)) || /^\/media\/[\w.-]+$/.test(v);
-export const imageOr = (v: unknown, fallback: string) => (isUrl(str(v)) ? str(v) : fallback);
+// public/media photos come from the builder, so they also load through the artist's site.
+export const imageOr = (v: unknown, fallback: string) => (isUrl(str(v)) ? (str(v).startsWith("/media/") ? appUrl(str(v)) : str(v)) : fallback);
 
 // Shape only (no colour), so the locked button can use its own colours.
 export const buttonShape =

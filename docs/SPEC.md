@@ -342,3 +342,10 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - **Fans** (`/fans`, linked from the funnel list): everyone who joined, with mobile, funnel and date, and "Download as a spreadsheet" (CSV with the consent line each fan agreed to; cells can't run as formulas).
 - Fixed: photos in `public/media` with a capital extension (".JPG") sent signed-out visitors to the sign-in page, so the hero photo was broken on the live page.
 - `test:rls`: 52 checks, including fans (server-only saving, own fans only, no hand-added fans, unsubscribe asks first).
+
+### 12 Dec, going live plan and the artist's own address
+
+- **Where it runs.** The builder runs on its own Supabase project (decided 12 Dec; it moves into the Artist OS project when the funnel becomes a section there) and on Vercel at `go.jadenwakefield.com`. Fans see the funnel at **jadenwakefield.com/music-video**: the Netlify site passes `/music-video` and `/music-video/*` through to the builder's `/f/music-video` (a 200 rewrite). The funnel's web address is its "Funnel web address" setting.
+- **Code** (`src/lib/site.ts`): with `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` set, links between pages use `/{funnel}/{page}`; scripts, styles, fonts and `/media` photos load from the builder (`assetPrefix`, plus a header allowing other sites for those files only); sign-ups post to the builder's `/api/join`, which accepts only the artist's site (CORS); "Live at" shows the artist's address. With neither set (this computer) nothing changes.
+- **Tested** with a production build and a stand-in for Netlify on this computer: the page, photo, fonts, sign-up and moving between pages all work through the artist's address, and another site's sign-up is refused.
+- **Copying a funnel online**: `npm run funnel:copy -- --slug music-video --to-env <file> --owner <email> [--write]` copies settings, pages, the live version and uploaded photos (new ids). Dry run by default. Fans aren't copied.

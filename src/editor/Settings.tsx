@@ -3,6 +3,7 @@
 // The right-hand panel. With a block selected: Content / Style / Unlock tabs,
 // built from each block's field list. With nothing selected: page and theme.
 
+import { funnelUrl } from "@/lib/site";
 import { ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
@@ -489,7 +490,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
         <Row label="Page name">
           <input className={input} value={step.name} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { name: e.target.value } })} />
         </Row>
-        <Row label="Web address" help={`/f/${funnel.slug}${isFirst ? " (the first page uses the funnel's address)" : `/${step.slug}`}`}>
+        <Row label="Web address" help={`${funnelUrl(funnel.slug).replace(/^https?:\/\//, "")}${isFirst ? " (the first page uses the funnel's address)" : `/${step.slug}`}`}>
           <input className={input} value={step.slug} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { slug: e.target.value } })} />
         </Row>
       </section>

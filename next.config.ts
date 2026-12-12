@@ -1,7 +1,22 @@
 import type { NextConfig } from "next";
 
+// Online, funnels are shown through the artist's own site (NEXT_PUBLIC_SITE_URL,
+// e.g. jadenwakefield.com/music-video), which passes the page through to the
+// builder (NEXT_PUBLIC_APP_URL). The page's scripts, styles, fonts and photos
+// then load straight from the builder, so they're allowed from other sites.
+const viaSite = !!process.env.NEXT_PUBLIC_SITE_URL && !!process.env.NEXT_PUBLIC_APP_URL;
+const shared = [{ key: "Access-Control-Allow-Origin", value: "*" }];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  assetPrefix: viaSite ? process.env.NEXT_PUBLIC_APP_URL : undefined,
+  async headers() {
+    return viaSite
+      ? [
+          { source: "/_next/static/:path*", headers: shared },
+          { source: "/media/:path*", headers: shared },
+        ]
+      : [];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

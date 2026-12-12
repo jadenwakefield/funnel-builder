@@ -3,6 +3,7 @@
 // The editor: steps and blocks on the left, the page in the middle, settings
 // on the right. On a phone the side panels open as sheets from the bottom bar.
 
+import { funnelUrl } from "@/lib/site";
 import {
   ArrowDown,
   ChevronLeft,
@@ -250,8 +251,8 @@ function TopBar({
         </span>
       ) : (
         published.at && (
-          <a href={`/f/${published.slug}`} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
-            Live at /f/{published.slug}
+          <a href={funnelUrl(published.slug)} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
+            Live at {funnelUrl(published.slug).replace(/^https?:\/\//, "")}
           </a>
         )
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { funnelPath } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import type { Funnel } from "@/lib/types";
@@ -13,7 +14,7 @@ export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: strin
   const goToStep = useCallback(
     (id: string) => {
       const to = funnel.steps.find((s) => s.id === id);
-      if (to) router.push(to === funnel.steps[0] ? `/f/${funnel.slug}` : `/f/${funnel.slug}/${to.slug}`);
+      if (to) router.push(to === funnel.steps[0] ? funnelPath(funnel.slug) : funnelPath(funnel.slug, to.slug));
     },
     [funnel, router],
   );

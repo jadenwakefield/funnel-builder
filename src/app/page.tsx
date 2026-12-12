@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels } from "@/lib/funnels";
+import { funnelUrl } from "@/lib/site";
 import { NewFunnelButton } from "./NewFunnelButton";
 
 export const metadata: Metadata = { title: "Your funnels · Funnel Builder" };
@@ -45,8 +46,8 @@ async function FunnelList() {
             {f.publishedAt ? "Live" : "Draft"}
           </span>
           {f.publishedAt && (
-            <a href={`/f/${f.slug}`} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
-              /f/{f.slug}
+            <a href={funnelUrl(f.slug)} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
+              {funnelUrl(f.slug).replace(/^https?:\/\//, "")}
             </a>
           )}
         </li>
