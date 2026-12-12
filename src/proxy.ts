@@ -3,8 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Runs before every page (Next 16 calls middleware "proxy"). Keeps the
 // Supabase session fresh and sends signed-out visitors to /login.
-// Public: sign-in, the magic-link callback and live funnels at /f/...
-const PUBLIC_PATHS = ["/login", "/auth", "/f"];
+// Public: sign-in, the magic-link callback, live funnels at /f/..., fan
+// sign-ups (/api/join) and unsubscribe links (/u/...).
+// /media: photos in public/media (any letter case, e.g. ".JPG").
+const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/media"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

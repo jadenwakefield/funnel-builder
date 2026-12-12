@@ -1,20 +1,27 @@
-import { ArrowRight, Check, Mail as Icon, Mail, MapPin, Phone, User, X } from "lucide-react";
+import { ArrowRight, Check, Download, Loader2, Mail as Icon, Mail, MapPin, Phone, User, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Markdown } from "@/lib/markdown";
-import { useRuntime } from "@/runtime/context";
+import { useRuntime, type Fan } from "@/runtime/context";
 import type { BlockDef } from "../types";
 import { bool, premiumButton, shineClass, str } from "../shared";
 import type { Block } from "@/lib/types";
 import { suggestEmail } from "@/lib/email";
+import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const THANKS = "You're in. Thanks for joining.";
+// Forms made before single opt-in say "check your inbox to confirm".
+const thanks = (v: unknown) => (!str(v).trim() || /inbox|confirm/i.test(str(v)) ? THANKS : str(v));
 
-const CONSENT = "By joining, you agree to get emails from us. You can unsubscribe any time.";
-// Forms made when there was a tick box have its wording ("Yes, email me…"),
-// which reads wrong under a button, so they get the new line.
-function consentLine(v: unknown): string {
-  const t = str(v).trim();
-  return !t || /^yes\b/i.test(t) ? CONSENT : t;
+// The form's download, shown once the fan has joined.
+export function GiftButton({ url }: { url?: string | null }) {
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={`${premiumButton} mt-6`}>
+      <span aria-hidden className={shineClass} />
+      <Download className="relative size-5" aria-hidden />
+      <span className="relative">Get your download</span>
+    </a>
+  );
 }
 
 // Tall, soft fields with an icon; the edge turns gold and glows on focus.
@@ -37,13 +44,14 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
   const p = block.props;
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [sending, setSending] = useState(false);
   // A likely typo in the email ("gmial.com"). Shown once; sending again keeps theirs.
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
   const email = useRef<HTMLInputElement>(null);
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (rt.mode !== "live") return;
+    if (rt.mode !== "live" || sending) return;
     const data = new FormData(e.currentTarget);
     if (str(data.get("company") as string)) return; // honeypot: bots fill hidden fields
     const typed = str(data.get("email") as string).trim();
@@ -53,10 +61,41 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       setError("");
       return setHint({ from: typed, to: fix });
     }
+    const phone = cleanPhone(str(data.get("phone") as string));
+    if (phone === null) return setError("Check your mobile number, or leave it empty.");
     setError("");
     setHint(null);
-    // Version 1c sends this to the server (double opt-in email). The preview sends nothing.
-    rt.join({ email: typed, name: str(data.get("name") as string).trim() });
+    const name = str(data.get("name") as string).trim();
+    // Single opt-in: pressing the button is the yes, so they're saved now.
+    // The artist's preview saves nothing.
+    let fan: Fan = { email: typed.toLowerCase(), name, phone };
+    if (!rt.isPreview) {
+      setSending(true);
+      try {
+        const res = await fetch("/api/join", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            slug: rt.funnel.slug,
+            stepId: rt.step.id,
+            formId: block.id,
+            email: typed,
+            name,
+            phone,
+            city: str(data.get("city") as string),
+            replaces: rt.state.fan?.token,
+          }),
+        });
+        const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; error?: string } | null;
+        if (!res.ok) throw new Error(json?.error ?? "Couldn't save that. Try again.");
+        fan = { ...fan, token: json?.token, gift: json?.gift };
+      } catch (err) {
+        setSending(false);
+        return setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "No connection. Check your internet and try again.");
+      }
+      setSending(false);
+    }
+    rt.join(fan);
     if (inCard) {
       onDone?.();
     } else if (p.after === "step" && str(p.afterStep)) {
@@ -73,7 +112,8 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
         <span className="fb-pop mx-auto flex size-16 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--fb-accent)_70%,transparent)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--fb-accent)_20%,transparent),transparent_70%)] text-[var(--fb-accent)] shadow-[0_0_24px_color-mix(in_srgb,var(--fb-accent)_30%,transparent)]">
           <Check className="size-8" strokeWidth={2} aria-hidden />
         </span>
-        <Markdown text={str(p.successMessage, "Check your inbox to confirm.")} className="mt-4 text-lg" />
+        <Markdown text={thanks(p.successMessage)} className="mt-4 text-lg" />
+        <GiftButton url={rt.state.fan?.gift} />
       </div>
     );
   }
@@ -137,7 +177,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       )}
       {bool(p.askPhone) && (
         <Field icon={Phone}>
-          <input name="phone" type="tel" autoComplete="tel" placeholder="Mobile" aria-label="Mobile" className={field} />
+          <input name="phone" type="tel" autoComplete="tel" inputMode="tel" defaultValue={rt.state.fan?.phone} placeholder="Mobile (optional)" aria-label="Mobile (optional)" className={field} />
         </Field>
       )}
       {bool(p.askCity) && (
@@ -152,20 +192,20 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
           {error}
         </p>
       )}
-      <button type="submit" className={`${premiumButton} mt-2`}>
-        {rt.mode === "live" && <span aria-hidden className={shineClass} />}
-        <span className="relative">{str(p.buttonLabel, "Send it to me")}</span>
-        <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
+      <button type="submit" disabled={sending} aria-busy={sending} className={`${premiumButton} mt-2 disabled:cursor-wait`}>
+        {rt.mode === "live" && !sending && <span aria-hidden className={shineClass} />}
+        <span className="relative">{sending ? "Joining…" : str(p.buttonLabel, "Send it to me")}</span>
+        {sending ? (
+          <Loader2 className="relative size-5 animate-spin" aria-hidden />
+        ) : (
+          <ArrowRight className="relative size-5 transition-transform group-hover:translate-x-1" aria-hidden />
+        )}
       </button>
       {/* No tick box: pressing the button is the yes. This line sits right under
           it, so they read it before pressing (Spam Act 2003: clear, express consent).
-          The double opt-in email confirms it again. */}
-      <p className="px-2 text-center text-[13px] leading-snug text-[color-mix(in_srgb,var(--fb-text)_70%,transparent)]">{consentLine(p.consentText)}</p>
-      {rt.mode === "live" && (
-        <p className="text-center text-xs text-[var(--fb-muted)]">
-          {rt.isPreview ? "Preview: nothing is sent yet." : "Email sign-up isn't switched on yet, so nothing is sent."}
-        </p>
-      )}
+          Single opt-in: no confirm email. The server saves this same line. */}
+      <p className="px-2 text-center text-[13px] leading-snug text-[color-mix(in_srgb,var(--fb-text)_70%,transparent)]">{consentLine(p)}</p>
+      {rt.mode === "live" && rt.isPreview && <p className="text-center text-xs text-[var(--fb-muted)]">Preview: nothing is saved.</p>}
     </form>
   );
 }
@@ -240,7 +280,7 @@ export const form: BlockDef = {
     consentText: CONSENT,
     display: "inline",
     after: "message",
-    successMessage: "Nearly there. Check your inbox and press the button in our email to confirm.",
+    successMessage: THANKS,
     afterStep: "",
     gift: "",
   }),
@@ -248,7 +288,7 @@ export const form: BlockDef = {
     { key: "heading", label: "Heading (optional)", kind: "text" },
     { key: "intro", label: "Line under the heading (optional)", kind: "textarea", rows: 2 },
     { key: "askName", label: "Ask for first name", kind: "toggle" },
-    { key: "askPhone", label: "Ask for mobile", kind: "toggle" },
+    { key: "askPhone", label: "Ask for mobile (optional for fans)", kind: "toggle", help: "Adds \"If you add your mobile, you agree to get texts too.\" to the consent line, unless yours already mentions texts." },
     { key: "askCity", label: "Ask for city", kind: "toggle" },
     { key: "buttonLabel", label: "Button label", kind: "text" },
     {
@@ -284,7 +324,7 @@ export const form: BlockDef = {
       label: "Gift to send (optional)",
       kind: "url",
       placeholder: "https://... (a file or link)",
-      help: "Sent once they confirm their email. File uploads come in version 1b.",
+      help: "Shown as a download button as soon as they join. It's kept off the page until then.",
     },
   ],
   summary: (p) => (p.display === "popup" ? "Pop-up form" : p.display === "card" ? "Form in the Reward card" : str(p.heading) || "Email form"),

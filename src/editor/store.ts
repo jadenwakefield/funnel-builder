@@ -310,12 +310,12 @@ export function starterFunnel(kind: StarterKind = "song"): Funnel {
       },
       {
         id: inboxId,
-        name: "Check your inbox",
-        slug: "inbox",
+        name: "You're in",
+        slug: "thanks",
         type: "page",
         blocks: [
           make("inbox", {}),
-          make("button", { label: "While you wait: grab the shirt", action: "step", step: merchId }, { style: centred({ width: "narrow", spaceAbove: "l" }) }),
+          make("button", { label: "Grab the shirt", action: "step", step: merchId }, { style: centred({ width: "narrow", spaceAbove: "l" }) }),
         ],
       },
       {

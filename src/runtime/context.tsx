@@ -25,7 +25,9 @@ export type RuntimeState = {
   fan: Fan | null;
 };
 
-export type Fan = { email: string; name: string };
+// The fan who joined on this device. token: their entry on the artist's list
+// (so a corrected email replaces it); gift: the form's download link, if any.
+export type Fan = { email: string; name: string; phone?: string; token?: string; gift?: string | null };
 
 export type Runtime = {
   mode: "editor" | "live";

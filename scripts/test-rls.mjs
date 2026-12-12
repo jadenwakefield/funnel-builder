@@ -161,6 +161,48 @@ try {
   const pubUrl = a.client.storage.from("media").getPublicUrl(`${a.id}/test-${run}.png`).data.publicUrl;
   const fetched = await fetch(pubUrl);
   check("fans can see an uploaded photo by its link", fetched.ok);
+
+  // Fans (0003): single opt-in through fan_join(), server only.
+  const join = (client, email, extra = {}) =>
+    client.rpc("fan_join", {
+      p_funnel_id: fA, p_step_id: stepA1, p_form_id: "f1", p_email: email, p_name: "Sam", p_phone: "",
+      p_city: "", p_consent: "By joining, you agree…", p_ip_hash: `t-${run}`, p_replaces: null, ...extra,
+    });
+  const join0 = () => join(admin, `early-${run}@example.com`);
+  const archived = await join0();
+  check("an archived funnel can't take sign-ups", !!archived.error);
+  await a.client.from("funnels").update({ status: "published" }).eq("id", fA);
+  const anonJoin = await join(anon, `anon-${run}@example.com`);
+  check("visitors can't call fan_join directly", !!anonJoin.error);
+  const bJoin = await join(b.client, `b-${run}@example.com`);
+  check("artists can't call fan_join directly", !!bJoin.error);
+  const ok = await join(admin, `Fan-${run}@Example.com`);
+  check("the server can save a fan to a live funnel", !ok.error && !!ok.data?.token, ok.error?.message);
+  check("the form's gift link comes back to the fan who joined", ok.data?.gift === "https://example.com/secret.zip");
+  const badForm = await join(admin, `x-${run}@example.com`, { p_form_id: "nope" });
+  check("a form that isn't on the live page is refused", !!badForm.error);
+  const again = await join(admin, `fan-${run}@example.com`, { p_name: "" });
+  const aFans = await a.client.from("fan_contacts").select("email, name, artist_id");
+  check(
+    "joining twice keeps one entry, lower-case, name kept",
+    !again.error && aFans.data?.length === 1 && aFans.data[0].email === `fan-${run}@example.com` && aFans.data[0].name === "Sam",
+  );
+  check("the fan belongs to the funnel's artist", aFans.data?.[0]?.artist_id === a.id);
+  const bFans = await b.client.from("fan_contacts").select("id");
+  check("other artists can't see your fans", (bFans.data?.length ?? 0) === 0);
+  const anonFans = await anon.from("fan_contacts").select("id");
+  check("visitors can't read fans", (anonFans.data?.length ?? 0) === 0);
+  const aIns = await a.client.from("fan_contacts").insert({ artist_id: a.id, email: `fake-${run}@example.com`, consent_text: "x" });
+  check("artists can't add fans by hand (no consent)", !!aIns.error);
+  const unsubAnon = await anon.rpc("fan_unsubscribe", { p_token: ok.data?.token, p_confirm: true });
+  check("visitors can't call fan_unsubscribe directly", !!unsubAnon.error);
+  const peek = await admin.rpc("fan_unsubscribe", { p_token: ok.data?.token, p_confirm: false });
+  check("opening the unsubscribe link alone doesn't unsubscribe", peek.data?.unsubscribed === false);
+  const unsub = await admin.rpc("fan_unsubscribe", { p_token: ok.data?.token, p_confirm: true });
+  check("the unsubscribe button unsubscribes", unsub.data?.unsubscribed === true);
+  await join(admin, `fan-${run}@example.com`);
+  const back = await admin.from("fan_contacts").select("unsubscribed_at").eq("artist_id", a.id).single();
+  check("joining again after unsubscribing is a fresh yes", back.data?.unsubscribed_at === null);
 } finally {
   await admin.storage.from("media").remove([`${a.id}/test-${run}.png`]).catch(() => {});
   await admin.auth.admin.deleteUser(a.id);
