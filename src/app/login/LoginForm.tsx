@@ -6,7 +6,10 @@ import { sendMagicLink, type SignInState } from "@/app/actions/auth";
 
 export function LoginForm({ devSignIn }: { devSignIn: boolean }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(sendMagicLink, {});
-  const devError = useSearchParams().get("dev_error");
+  const params = useSearchParams();
+  const devError =
+    params.get("dev_error") ??
+    (params.get("error") === "link" ? "That sign-in link didn't work. It may have been used already or be too old. Ask for a new one." : null);
   if (state.sent) {
     return (
       <p className="mt-5 rounded-md bg-green-50 p-3 text-sm text-green-900" role="status">
