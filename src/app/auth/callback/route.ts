@@ -2,25 +2,41 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-// The magic link lands here, in one of two ways:
-//   ?token_hash=…&type=email  the online email template (works on any device,
-//                             e.g. asked for on the computer, opened on a phone)
-//   ?code=…                   Supabase's default link (only works in the same
-//                             browser that asked for it; used on this computer)
-// Either way: swap it for a session, then go home.
+// The magic link lands here, in one of three ways:
+//   #access_token=…&refresh_token=…  our sign-in emails (works on any device).
+//                             The browser never sends the part after #, so we
+//                             send it on to /auth/finish, which keeps the #
+//                             and posts the tokens back here (POST below).
+//   ?token_hash=…&type=email  a custom email template, if one is set up later
+//   ?code=…                   Supabase's default kind of link
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const code = searchParams.get("code");
-  const supabase = await createClient();
 
   if (tokenHash && type) {
+    const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
-    if (!error) return NextResponse.redirect(`${origin}/`);
-  } else if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/`);
+    return NextResponse.redirect(error ? `${origin}/login?error=link` : `${origin}/`);
   }
-  return NextResponse.redirect(`${origin}/login?error=link`);
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    return NextResponse.redirect(error ? `${origin}/login?error=link` : `${origin}/`);
+  }
+  // Browsers keep the # part across this redirect.
+  return NextResponse.redirect(`${origin}/auth/finish`);
+}
+
+// /auth/finish posts the tokens from the link. setSession checks them with
+// Supabase before saving the sign-in cookies.
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { access_token?: unknown; refresh_token?: unknown } | null;
+  const access_token = typeof body?.access_token === "string" ? body.access_token : "";
+  const refresh_token = typeof body?.refresh_token === "string" ? body.refresh_token : "";
+  if (!access_token || !refresh_token) return new Response(null, { status: 400 });
+  const supabase = await createClient();
+  const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+  return new Response(null, { status: error ? 401 : 204 });
 }

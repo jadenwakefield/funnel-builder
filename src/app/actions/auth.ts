@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInState = { sent?: string; error?: string };
@@ -13,8 +14,14 @@ export async function sendMagicLink(_prev: SignInState, form: FormData): Promise
 
   const h = await headers();
   const origin = h.get("origin") ?? `http://${h.get("host")}`;
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/auth/callback` } });
+  // A link that works wherever it's opened (asked for on the computer, opened
+  // in the phone's Gmail app, and so on). The default kind only works in the
+  // browser that asked for it. The sign-in arrives after the # in the link,
+  // which /auth/callback passes on to /auth/finish to save.
+  const sender = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { error } = await sender.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/auth/callback` } });
   if (error) return { error: error.status === 429 ? "Too many tries. Wait a minute, then try again." : "Couldn't send the link. Try again." };
   return { sent: email };
 }
