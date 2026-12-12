@@ -1,6 +1,6 @@
 // Where things live once the builder is online.
 //
-//   NEXT_PUBLIC_APP_URL   the builder itself, e.g. https://go.jadenwakefield.com
+//   NEXT_PUBLIC_APP_URL   the builder itself, e.g. https://fans.jadenwakefield.com
 //   NEXT_PUBLIC_SITE_URL  the artist's own site that shows the funnels,
 //                         e.g. https://jadenwakefield.com
 //

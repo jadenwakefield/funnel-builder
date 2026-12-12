@@ -345,7 +345,13 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 
 ### 12 Dec, going live plan and the artist's own address
 
-- **Where it runs.** The builder runs on its own Supabase project (decided 12 Dec; it moves into the Artist OS project when the funnel becomes a section there) and on Vercel at `go.jadenwakefield.com`. Fans see the funnel at **jadenwakefield.com/music-video**: the Netlify site passes `/music-video` and `/music-video/*` through to the builder's `/f/music-video` (a 200 rewrite). The funnel's web address is its "Funnel web address" setting.
+- **Where it runs.** The builder runs on its own Supabase project (decided 12 Dec; it moves into the Artist OS project when the funnel becomes a section there) and on Vercel at `fans.jadenwakefield.com`. Fans see the funnel at **jadenwakefield.com/music-video**: the Netlify site passes `/music-video` and `/music-video/*` through to the builder's `/f/music-video` (a 200 rewrite). The funnel's web address is its "Funnel web address" setting.
 - **Code** (`src/lib/site.ts`): with `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` set, links between pages use `/{funnel}/{page}`; scripts, styles, fonts and `/media` photos load from the builder (`assetPrefix`, plus a header allowing other sites for those files only); sign-ups post to the builder's `/api/join`, which accepts only the artist's site (CORS); "Live at" shows the artist's address. With neither set (this computer) nothing changes.
 - **Tested** with a production build and a stand-in for Netlify on this computer: the page, photo, fonts, sign-up and moving between pages all work through the artist's address, and another site's sign-up is refused.
 - **Copying a funnel online**: `npm run funnel:copy -- --slug music-video --to-env <file> --owner <email> [--write]` copies settings, pages, the live version and uploaded photos (new ids). Dry run by default. Fans aren't copied.
+
+### 12 Dec, online setup so far
+
+- Builder address: **fans.jadenwakefield.com** (go.jadenwakefield.com is Jaden's GoHighLevel Inner Circle page and stays as it is). The only place fans see it is unsubscribe links.
+- Supabase project "Funnel Builder" (SoS Academy org, Sydney, free plan). Migrations 0001 to 0003 ran in the SQL editor and are recorded in `supabase_migrations.schema_migrations`, so `supabase db push` only adds new files. Auth: Site URL and the one allowed redirect are fans.jadenwakefield.com.
+- Jaden's site (`jadenwakefield-site`, Netlify, deployed from the CLI) has the two `/music-video` rules in `netlify.toml`, to publish once the builder is online. DNS for jadenwakefield.com is at GoDaddy: `fans` needs a CNAME to Vercel there.
