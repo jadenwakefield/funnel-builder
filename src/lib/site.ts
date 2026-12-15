@@ -27,6 +27,24 @@ export function funnelUrl(slug: string): string {
   return SITE_URL ? `${SITE_URL}/${slug}` : `/f/${slug}`;
 }
 
+// The artist's site sends every address it doesn't have itself to the builder
+// (one catch-all rule in its netlify.toml), so a funnel can use any address
+// except the site's own pages. Keep this in step with the site:
+// jadenwakefield-site/public (pages, folders) and its netlify.toml redirects.
+export const RESERVED_ADDRESSES = [
+  "home", "index", "404", "assets",
+  "terms", "terms-of-service", "privacy", "privacy-policy", "refunds", "refund-policy",
+  "list",
+];
+
+// Why a funnel address can't be used, or null if it's fine.
+export function addressProblem(slug: string): string | null {
+  if (slug.length < 2 || slug.length > 60) return "Use 2 to 60 characters.";
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return "Use only a to z, 0 to 9 and single dashes.";
+  if (RESERVED_ADDRESSES.includes(slug)) return `"${slug}" is a page on your website already. Pick another.`;
+  return null;
+}
+
 // The builder's own address for a path, so it still works through the artist's site.
 export function appUrl(path: string): string {
   return SITE_URL ? `${APP_URL}${path}` : path;

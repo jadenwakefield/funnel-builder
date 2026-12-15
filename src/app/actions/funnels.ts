@@ -4,7 +4,10 @@
 // artist id is never taken from the browser: the database fills it from the
 // session (auth.uid()).
 
+import { loadDraft } from "@/lib/funnels";
+import { RESERVED_ADDRESSES } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { newStepId } from "@/lib/tree";
 import type { Funnel } from "@/lib/types";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -24,6 +27,7 @@ function cleanDoc(f: Funnel): { doc: Doc } | { error: string } {
   if (!SLUG.test(f.slug ?? "") || f.slug.length < 2 || f.slug.length > 60) {
     return { error: "The funnel's web address can only use a to z, 0 to 9 and dashes." };
   }
+  if (RESERVED_ADDRESSES.includes(f.slug)) return { error: `"${f.slug}" is a page on your website already. Pick another web address.` };
   if (f.steps.length === 0 || f.steps.length > 50) return { error: "A funnel needs between 1 and 50 pages." };
   const seen = new Set<string>();
   const steps: Doc["steps"] = [];
@@ -72,6 +76,23 @@ export async function createFunnel(draft: Funnel): Promise<Result<{ id: string }
     return { ok: true, id: data.id };
   }
   return { ok: false, error: "Couldn't find a free web address. Try again." };
+}
+
+// A new draft funnel with the same pages, look and blocks, at a new address
+// ("{address}-copy", or with a short ending if that's taken). Nothing goes
+// live until it's published. Page ids are new (they're database keys); links
+// between pages are pointed at the new ids. Block ids stay as they are, so
+// unlock rules that name a block still work (they only need to be unique
+// within one funnel).
+export async function duplicateFunnel(funnelId: string): Promise<Result<{ id: string }>> {
+  if (!UUID.test(funnelId)) return { ok: false, error: "This funnel wasn't found." };
+  const found = await loadDraft(funnelId);
+  if (!found) return { ok: false, error: "This funnel wasn't found." };
+  const src = found.funnel;
+  let json = JSON.stringify(src.steps);
+  for (const s of src.steps) json = json.replaceAll(s.id, newStepId());
+  const base = `${src.slug.slice(0, 55)}-copy`;
+  return createFunnel({ ...src, name: `${src.name} (copy)`.slice(0, 120), slug: base, steps: JSON.parse(json) });
 }
 
 export async function saveDraft(funnelId: string, draft: Funnel): Promise<Result> {

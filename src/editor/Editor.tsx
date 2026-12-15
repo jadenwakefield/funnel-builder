@@ -251,8 +251,9 @@ function TopBar({
         </span>
       ) : (
         published.at && (
-          <a href={funnelUrl(published.slug)} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
-            Live at {funnelUrl(published.slug).replace(/^https?:\/\//, "")}
+          // The live link follows the funnel's address as soon as it's saved.
+          <a href={funnelUrl(state.funnel.slug)} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
+            Live at {funnelUrl(state.funnel.slug).replace(/^https?:\/\//, "")}
           </a>
         )
       )}

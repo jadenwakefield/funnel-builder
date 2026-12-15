@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels } from "@/lib/funnels";
 import { funnelUrl } from "@/lib/site";
+import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
 
 export const metadata: Metadata = { title: "Your funnels · Funnel Builder" };
@@ -50,6 +51,7 @@ async function FunnelList() {
               {funnelUrl(f.slug).replace(/^https?:\/\//, "")}
             </a>
           )}
+          <DuplicateButton funnelId={f.id} name={f.name} />
         </li>
       ))}
     </ul>

@@ -3,7 +3,7 @@
 // The right-hand panel. With a block selected: Content / Style / Unlock tabs,
 // built from each block's field list. With nothing selected: page and theme.
 
-import { funnelUrl } from "@/lib/site";
+import { addressProblem, funnelUrl } from "@/lib/site";
 import { ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
@@ -471,6 +471,62 @@ function UnlockTab({ block, step, dispatch }: { block: Block; step: Step; dispat
 
 // ---------- page and theme (nothing selected) ---------------------------------
 
+// The funnel's own address: jadenwakefield.com/{address}. Typed here, used only
+// when "Use this address" is pressed, because a live funnel moves to the new
+// link straight away (the old one stops working).
+function AddressField({ slug, onChange }: { slug: string; onChange: (slug: string) => void }) {
+  const [text, setText] = useState(slug);
+  const [copied, setCopied] = useState(false);
+  const clean = text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const problem = clean === slug ? null : addressProblem(clean);
+  const link = (s: string) => funnelUrl(s).replace(/^https?:\/\//, "");
+  const copy = () => {
+    const url = funnelUrl(slug);
+    navigator.clipboard?.writeText(url.startsWith("/") ? location.origin + url : url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="funnel-address" className="block text-xs font-semibold text-zinc-700">
+        Funnel web address
+      </label>
+      <div className="flex gap-2">
+        <input id="funnel-address" className={input} value={text} onChange={(e) => setText(e.target.value)} autoCapitalize="none" spellCheck={false} />
+        {clean !== slug && (
+          <button
+            type="button"
+            disabled={!!problem}
+            onClick={() => onChange(clean)}
+            className="shrink-0 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
+          >
+            Use this address
+          </button>
+        )}
+      </div>
+      {clean !== slug ? (
+        problem ? (
+          <p className="text-xs text-red-700" role="alert">{problem}</p>
+        ) : (
+          <p className="text-xs leading-snug text-zinc-600">
+            New link: <strong>{link(clean)}</strong>. If this funnel is live, it moves to the new link as soon as you press the button, and the old link stops working.
+          </p>
+        )
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+          <span>
+            Link: <strong className="text-zinc-800">{link(slug)}</strong>
+          </span>
+          <button type="button" onClick={copy} className="font-semibold text-blue-700 hover:underline">
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dispatch: Dispatch<Action> }) {
   const t = funnel.theme;
   const setTheme = (patch: Partial<Theme>) => dispatch({ type: "updateTheme", patch });
@@ -496,9 +552,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Funnel</h3>
-        <Row label="Funnel web address" help="Lowercase letters, numbers and dashes.">
-          <input className={input} value={funnel.slug} onChange={(e) => dispatch({ type: "updateFunnel", patch: { slug: e.target.value } })} />
-        </Row>
+        <AddressField key={funnel.slug} slug={funnel.slug} onChange={(slug) => dispatch({ type: "updateFunnel", patch: { slug } })} />
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>
