@@ -366,3 +366,11 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - **Jaden's site** deployed with the two `/music-video` rules (`npx netlify-cli deploy --prod --dir public` from `jadenwakefield-site`; backup `netlify.toml.before-funnel`).
 - **Tested** on a phone-sized window as a signed-out visitor: jadenwakefield.com/music-video plays, unlocks at 30 s, a test sign-up saved online with its consent line, the unsubscribe link worked, then the test fan was deleted.
 - The free-plan "Powered by Netlify" badge sits bottom right on both sites and covers part of the consent line under the button on a phone (the jadenwakefield.com site already had it).
+
+### 15 Dec, any funnel address from inside the app
+
+- **Jaden's site has one catch-all rule** (last in its `netlify.toml`): `/*` → `https://fans.jadenwakefield.com/f/:splat`, status 200, not forced. Real pages and files on the site, and the rules above it, always win; every other address goes to the builder. So a funnel's "Funnel web address" is live at jadenwakefield.com/{address} as soon as it's published, with no site deploy. Backup of the old two-rule version: `netlify.toml.before-catchall`. Tested on a preview deploy first: every page, file and old redirect unchanged.
+- **Reserved names** (`RESERVED_ADDRESSES` in `src/lib/site.ts`): the site's own pages (home, terms, privacy, refunds, the old GoHighLevel addresses, list, assets ...). The editor refuses them, and so does saving. Keep the list in step with the site if it gets new pages.
+- **Address field**: typed, then applied with "Use this address" (a live funnel moves to the new link at once and the old link stops working, so it isn't changed on every keystroke). Shows the full link with Copy. "Live at" follows the current address.
+- **Duplicate** on Your funnels: a new draft "{name} (copy)" at "{address}-copy" (short ending if taken), new page ids with page links pointed at them, block ids kept (unlock rules name blocks; ids only need to be unique within a funnel).
+- **Not found**: an address the builder doesn't have shows "This page isn't here" with a link to the artist's homepage. It returns 200, not 404 (it streams inside Suspense). The site's own 404.html is no longer reached.
