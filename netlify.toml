@@ -1,0 +1,16 @@
+# Netlify (fans.jadenwakefield.com). Netlify works out the Next.js build by
+# itself; this file only adds headers.
+#
+# Funnels are shown through the artist's own site (jadenwakefield.com/music-video),
+# so the page's fonts, scripts and photos load from this builder. Fonts need a
+# header allowing other sites. next.config.ts sets it too, but Netlify serves
+# these files straight from its CDN, where that rule doesn't run.
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
