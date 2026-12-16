@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import { parseEmbed } from "@/lib/embeds";
+import { APP_URL, funnelUrl } from "@/lib/site";
+import type { Block, Funnel } from "@/lib/types";
+
+// What a link to a funnel shows when it's sent in WhatsApp, Messages,
+// Instagram, Facebook and so on (Open Graph tags). Set under "When the link is
+// shared" in the editor; anything left empty comes from the first page's Hero
+// (title, artist, small line, photo), then the video's cover.
+
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+function find(blocks: Block[], type: string): Block | null {
+  for (const b of blocks) {
+    if (b.type === type) return b;
+    for (const list of b.children ?? []) {
+      const hit = find(list, type);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function videoCover(blocks: Block[]): string {
+  const v = find(blocks, "video");
+  const m = /youtube-nocookie\.com\/embed\/([\w-]+)/.exec(parseEmbed(str(v?.props.url))?.src ?? "");
+  return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : "";
+}
+
+// Apps need a full address for the picture; photos in /media live on the builder.
+function absolute(src: string): string {
+  if (!src) return "";
+  if (/^https?:\/\//.test(src)) return src;
+  if (src.startsWith("/") && APP_URL) return `${APP_URL}${src}`;
+  return "";
+}
+
+export function shareMetadata(funnel: Funnel, pageName?: string): Metadata {
+  const blocks = funnel.steps[0]?.blocks ?? [];
+  const hero = find(blocks, "hero");
+  const heroTitle = str(hero?.props.title);
+  const artist = str(hero?.props.artist);
+  const title =
+    str(funnel.theme.shareTitle) || (heroTitle && artist ? `${heroTitle} · ${artist}` : heroTitle || artist || funnel.name);
+  const description = str(funnel.theme.shareText) || str(hero?.props.eyebrow) || undefined;
+  const image = absolute(str(funnel.theme.shareImage) || str(hero?.props.image) || videoCover(blocks));
+  const url = funnelUrl(funnel.slug);
+  const full = /^https?:\/\//.test(url) ? url : undefined;
+  return {
+    title: pageName ? `${pageName} · ${title}` : title,
+    description,
+    alternates: full ? { canonical: full } : undefined,
+    openGraph: { type: "website", title, description, url: full, images: image ? [{ url: image }] : undefined },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
+  };
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { loadPublished } from "@/lib/funnels";
+import { shareMetadata } from "@/lib/share";
 import { PublicFunnel } from "./PublicFunnel";
 
 // A live funnel: /f/{funnel} opens the first page, /f/{funnel}/{page} any other.
@@ -12,8 +13,9 @@ type Props = PageProps<"/f/[slug]/[[...step]]">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, step } = await params;
   const funnel = await loadPublished(slug);
-  const page = funnel?.steps.find((s) => s.slug === step?.[0]) ?? funnel?.steps[0];
-  return { title: funnel ? (page && page !== funnel.steps[0] ? `${page.name} · ${funnel.name}` : funnel.name) : "Not found" };
+  if (!funnel) return { title: "Not found" };
+  const page = funnel.steps.find((s) => s.slug === step?.[0]) ?? funnel.steps[0];
+  return shareMetadata(funnel, page && page !== funnel.steps[0] ? page.name : undefined);
 }
 
 export default function PublicPage({ params }: Props) {

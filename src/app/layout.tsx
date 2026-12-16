@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { APP_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -23,6 +24,9 @@ const display = Playfair_Display({
 export const metadata: Metadata = {
   title: "Funnel Builder",
   description: "Build funnel pages from blocks, publish them and collect opted-in emails.",
+  // Full address online: funnels are shown through the artist's site, which
+  // doesn't have this file (public/icon.svg).
+  icons: { icon: `${APP_URL}/icon.svg` },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -74,6 +74,11 @@ export type Theme = {
   radius: "none" | "s" | "m" | "l";
   headingFont: "sans" | "serif" | "mono";
   bodyFont: "sans" | "serif" | "mono";
+  // What the link shows when it's sent in messages and posts (src/lib/share.ts).
+  // Kept with the look so it's saved and published with it. Empty: from the Hero.
+  shareTitle?: string;
+  shareText?: string;
+  shareImage?: string;
 };
 
 export type Funnel = {

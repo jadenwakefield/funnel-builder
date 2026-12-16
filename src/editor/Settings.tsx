@@ -555,6 +555,36 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
         <AddressField key={funnel.slug} slug={funnel.slug} onChange={(slug) => dispatch({ type: "updateFunnel", patch: { slug } })} />
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
+        <div>
+          <h3 className="text-sm font-bold text-zinc-900">When the link is shared</h3>
+          <p className="mt-1 text-xs leading-snug text-zinc-500">
+            What shows in WhatsApp, Messages, Instagram and Facebook. Leave a box empty to use the Hero on the first page. Changes show after you publish.
+          </p>
+        </div>
+        <Row label="Title">
+          <input
+            className={input}
+            value={funnel.theme.shareTitle ?? ""}
+            maxLength={90}
+            onChange={(e) => dispatch({ type: "updateTheme", patch: { shareTitle: e.target.value } })}
+          />
+        </Row>
+        <Row label="Short description">
+          <textarea
+            className={`${input} min-h-16`}
+            value={funnel.theme.shareText ?? ""}
+            maxLength={200}
+            onChange={(e) => dispatch({ type: "updateTheme", patch: { shareText: e.target.value } })}
+          />
+        </Row>
+        <ImageField
+          label="Picture"
+          help="A wide photo (about 1200 × 630) looks best."
+          value={funnel.theme.shareImage ?? ""}
+          onChange={(v) => dispatch({ type: "updateTheme", patch: { shareImage: v } })}
+        />
+      </section>
+      <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>
         <div>
           <span className="block text-xs font-semibold text-zinc-700">Start from a look</span>
