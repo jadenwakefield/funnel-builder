@@ -27,11 +27,13 @@ function videoCover(blocks: Block[]): string {
   return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : "";
 }
 
-// Apps need a full address for the picture; photos in /media live on the builder.
+// Apps need a full address for the picture. Photos on the builder (/media/...)
+// go through Next's image resizer: WhatsApp skips pictures over a few hundred
+// KB, and phone photos are often several MB (1200 px wide JPEG is ~150 KB).
 function absolute(src: string): string {
   if (!src) return "";
   if (/^https?:\/\//.test(src)) return src;
-  if (src.startsWith("/") && APP_URL) return `${APP_URL}${src}`;
+  if (src.startsWith("/") && APP_URL) return `${APP_URL}/_next/image?url=${encodeURIComponent(src)}&w=1200&q=70`;
   return "";
 }
 
