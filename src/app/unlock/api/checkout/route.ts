@@ -86,6 +86,7 @@ export async function POST(request: Request) {
         currency: CURRENCY,
         customer,
         setup_future_usage: "off_session",
+        allowed_payment_method_types: ["card"],
         receipt_email: lead.email,
         description: `${cfg.tripwire.name}: shipping${parts.bump ? ` + ${cfg.bump.name}` : ""}`,
         shipping: {

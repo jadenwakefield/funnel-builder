@@ -381,3 +381,10 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - Builder photos (`/media/...`) go through `/_next/image` at 1200 px (about 140 KB): WhatsApp skips large pictures. Bots (WhatsApp, Facebook) get the tags in the page head.
 - The JW icon (`public/icon.svg`, full builder address in the root layout) replaces the Next.js one, so it also works through the artist's site.
 - Apps cache previews per link for a while; a link already sent keeps its old preview there.
+
+### 16 Dec, the /unlock coded funnel (branch `unlock-funnel`)
+
+- A separate, coded funnel at `/unlock` (listen gate, email unlock with Kit, a free-item-plus-shipping tripwire with a bump, a one-click upsell, then thank-you). It doesn't use the builder's funnel tables or pages. Full notes and setup: `docs/UNLOCK.md`.
+- Stripe Payment Element (custom checkout). The card is saved with `setup_future_usage=off_session` and the upsell is charged off-session. Printful v1 handles shipping rates and orders (drafts until `PRINTFUL_CONFIRM_ORDERS=yes`), behind `FulfilmentProvider`. Tables `unlock_leads` and `unlock_orders` (migration 0004).
+- An order row is written before every charge. The thank-you pages and the Stripe webhook both settle it safely, so a payment always ends with a printer order or a logged failure that Stripe retries.
+- `/unlock` is public in `src/proxy.ts`, and "unlock" is a reserved funnel address. Settings come only from env vars (`.env.example`), and live keys are refused without `UNLOCK_LIVE=yes`.

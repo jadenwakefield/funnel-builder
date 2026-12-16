@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Public: sign-in, the magic-link callback, live funnels at /f/..., fan
 // sign-ups (/api/join) and unsubscribe links (/u/...).
 // /media: photos in public/media (any letter case, e.g. ".JPG").
-const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/media"];
+const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/media", "/unlock"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

@@ -34,7 +34,7 @@ export function funnelUrl(slug: string): string {
 export const RESERVED_ADDRESSES = [
   "home", "index", "404", "assets",
   "terms", "terms-of-service", "privacy", "privacy-policy", "refunds", "refund-policy",
-  "list",
+  "list", "unlock",
 ];
 
 // Why a funnel address can't be used, or null if it's fine.

@@ -65,6 +65,7 @@ export async function POST(request: Request) {
         payment_method: order.payment_method_id,
         off_session: true,
         confirm: true,
+        allowed_payment_method_types: ["card"],
         receipt_email: order.email,
         description: cfg.oto.name,
         metadata: { kind: "unlock_oto", order_id: order.id },

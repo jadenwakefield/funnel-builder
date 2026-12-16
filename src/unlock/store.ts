@@ -82,6 +82,12 @@ export async function leadByToken(token: string): Promise<Lead | null> {
   return data as Lead | null;
 }
 
+export async function leadById(id: string): Promise<Lead | null> {
+  const { data, error } = await db().from("unlock_leads").select().eq("id", id).maybeSingle();
+  if (error) throw new Error(`lead: ${error.message}`);
+  return data as Lead | null;
+}
+
 export async function recentOrders(leadId: string, sinceMs: number): Promise<Pick<Order, "id" | "stripe_customer_id" | "status">[]> {
   const since = new Date(Date.now() - sinceMs).toISOString();
   const { data, error } = await db()
