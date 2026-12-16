@@ -374,3 +374,10 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - **Address field**: typed, then applied with "Use this address" (a live funnel moves to the new link at once and the old link stops working, so it isn't changed on every keystroke). Shows the full link with Copy. "Live at" follows the current address.
 - **Duplicate** on Your funnels: a new draft "{name} (copy)" at "{address}-copy" (short ending if taken), new page ids with page links pointed at them, block ids kept (unlock rules name blocks; ids only need to be unique within a funnel).
 - **Not found**: an address the builder doesn't have shows "This page isn't here" with a link to the artist's homepage. It returns 200, not 404 (it streams inside Suspense). The site's own 404.html is no longer reached.
+
+### 16 Dec, link previews
+
+- Each funnel sets what its link shows in WhatsApp, Messages, Instagram and Facebook (Open Graph and Twitter tags, canonical jadenwakefield.com address), from `src/lib/share.ts`. Editor: "When the link is shared" (title, short description, picture), stored in the funnel's `theme` (`shareTitle`, `shareText`, `shareImage`) so it's saved and published with the look. Empty boxes use the first page's Hero (title · artist, small line, photo), then the video's cover.
+- Builder photos (`/media/...`) go through `/_next/image` at 1200 px (about 140 KB): WhatsApp skips large pictures. Bots (WhatsApp, Facebook) get the tags in the page head.
+- The JW icon (`public/icon.svg`, full builder address in the root layout) replaces the Next.js one, so it also works through the artist's site.
+- Apps cache previews per link for a while; a link already sent keeps its old preview there.
