@@ -388,3 +388,38 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - Stripe Payment Element (custom checkout). The card is saved with `setup_future_usage=off_session` and the upsell is charged off-session. Printful v1 handles shipping rates and orders (drafts until `PRINTFUL_CONFIRM_ORDERS=yes`), behind `FulfilmentProvider`. Tables `unlock_leads` and `unlock_orders` (migration 0004).
 - An order row is written before every charge. The thank-you pages and the Stripe webhook both settle it safely, so a payment always ends with a printer order or a logged failure that Stripe retries.
 - `/unlock` is public in `src/proxy.ts`, and "unlock" is a reserved funnel address. Settings come only from env vars (`.env.example`), and live keys are refused without `UNLOCK_LIVE=yes`.
+
+### 18 Dec, multi-artist /unlock (plan)
+
+Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription that includes the builder. Jaden takes **no cut of sales**. Each artist connects their own Stripe, Printful and Kit with "Connect" buttons. No pasted keys.
+
+**A. Stripe connection (built 18 Dec).**
+- Table `artist_connections` (migration 0005): one row per artist (`artist_id` from the session), `stripe_account_id`, `stripe_charges_enabled`, `stripe_details_submitted`, timestamps. RLS on: the artist reads their own row. Only the server writes (service key).
+- **Connections** page at `/connections` (signed in): **Connect Stripe**, then status ("Connected" or "Needs details" with **Finish setting up**), and **Disconnect**.
+- **Standard-style accounts on Accounts v1**, made with `controller` properties (`stripe_dashboard.type=full`, `fees.payer=account`, `losses.payments=stripe`, `requirement_collection=stripe`), not the old `type: 'standard'`. Stripe's migration guide says these match Standard, and `type` is no longer needed. The artist gets the full Stripe Dashboard, pays Stripe's fees and owns refunds and disputes.
+- Why not Accounts v2: Stripe's v2 examples use a preview API version, and stripe-node 23.3.0 is pinned to `2026-11-18.endive`. v1 accounts work with v1 PaymentIntents and the `Stripe-Account` header, which phase C needs. Revisit when v2 is stable.
+- Onboarding is Stripe-hosted (**Account Links**, `type=account_onboarding`). Links are single use and expire in minutes, so `/connections/stripe/refresh` makes a new one and sends the artist straight back. `/connections/stripe/return` reads the account and saves its status. Returning doesn't mean finished: `charges_enabled` decides "Connected".
+- **An existing Stripe account can't be linked this way.** Account Links always make a new account (the artist can sign in with their usual Stripe login, and it sits beside their other accounts in the Dashboard). Linking an existing account needs OAuth, which Stripe says isn't recommended for new platforms. Add it later only if artists ask.
+- **Disconnect** forgets the account here. Stripe has no platform-side "disconnect" for API-made accounts without OAuth. The artist can remove Jaden's platform in their own Stripe Dashboard, and the Connect webhook then clears the row.
+- **Connect webhook** `/api/stripe/connect-webhook` (public, signature checked with `STRIPE_CONNECT_WEBHOOK_SECRET`): `account.updated` refreshes the status; `account.application.deauthorized` clears it. Uses `event.account`. In Stripe: Webhooks > Add destination > Events from **Connected accounts**.
+- Platform key: `STRIPE_SECRET_KEY` (Jaden's platform account). Live keys are refused unless `UNLOCK_LIVE=yes`, as for /unlock.
+- Tested 18 Dec on this computer: the page, the sign-in redirect, RLS (own row only, no browser writes) and the "Connect isn't switched on" message. Onboarding itself waits for Connect to be switched on in the sandbox.
+
+**B. Per-artist /unlock settings in the database.**
+- Table `unlock_funnels` (artist_id, slug unique, status draft/live, song title, artist name, snippet URL, listen seconds, gift name and URL, tripwire product and handling, bump, upsell, prices in cents, currency, Pixel id). RLS: the artist reads and writes their own. Public reads only through the server.
+- A settings form under Connections (or the funnel list), replacing the `UNLOCK_*` env settings. Keys stay out of it. `config.ts` becomes `loadUnlockFunnel(slug)`, with the env settings kept only as a local fallback.
+- **Address:** `/unlock/{slug}` on the builder (for example `/unlock/jaden`). On an artist's own site, a rewrite to that path, as for `/f/`. Leads and orders get `unlock_funnel_id` and `artist_id`.
+- A funnel can't go live until Stripe shows "Connected" (and Printful and Kit, once D and E are built).
+
+**C. Charges on the artist's own account (direct charges).**
+- Customer, PaymentIntent and the off-session upsell are made with `{ stripeAccount: acct_… }`. The saved card lives on the artist's account, so the upsell must use the same account.
+- The browser uses `loadStripe(pk, { stripeAccount })`. The platform's publishable key, plus the artist's account id.
+- No `application_fee_amount` (no cut). The artist pays Stripe's fee.
+- Payment webhooks move to the Connect endpoint: the order is found by metadata, and `event.account` must match the order's account.
+- Orders store `stripe_account_id`.
+
+**D. Printful connect.** Printful's OAuth app: Jaden registers an app in Printful's developer portal (needs his OK). Tokens are stored encrypted, server only. The artist picks the store and the tripwire variant in the settings. Until then, the mock printer in test mode.
+
+**E. Kit connect.** Kit's OAuth app (register an app in Kit, needs his OK). Tokens encrypted, refreshed on the server. Tags are made in the artist's own Kit.
+
+**F. Artist OS.** The subscription wall is built separately in `sosa-portal`. When merging, `artist_connections` and `unlock_funnels` move over as new migrations, and the Connections page sits behind the subscription check.

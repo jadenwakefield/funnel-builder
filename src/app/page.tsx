@@ -17,6 +17,9 @@ export default function Home() {
         <Link href="/fans" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Fans
         </Link>
+        <Link href="/connections" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Connections
+        </Link>
         <form action={signOut}>
           <button type="submit" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100">
             Sign out
