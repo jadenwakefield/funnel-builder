@@ -408,6 +408,11 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
 - Stripe's sign-up makes each artist a Stripe login with a password and two-step sign-in, even in test mode. Live mode also asks for ID.
 
 **B. Per-artist /unlock settings in the database.**
+- **Offers section (Jaden, 18 Dec).** Each artist keeps one list of offers and picks from it per funnel. Every offer has a **kind**: physical (sent by Printful, buyer pays shipping), digital (download link after paying) or service (a note on what happens next). Pictures are optional.
+- **The free offer is the artist's choice**, depending on what they have. Some artists have nothing physical yet:
+  - **Physical free item:** free item + shipping (and handling), as now. The address and Printful's shipping quote show only for this kind.
+  - **Digital free item:** a free download. No address, and no card unless the fan adds a paid bump.
+  - Either way, **paid bumps** (one or more, any kind, often digital) and the one-click upsell follow.
 - Table `unlock_funnels` (artist_id, slug unique, status draft/live, song title, artist name, snippet URL, listen seconds, gift name and URL, tripwire product and handling, bump, upsell, prices in cents, currency, Pixel id). RLS: the artist reads and writes their own. Public reads only through the server.
 - A settings form under Connections (or the funnel list), replacing the `UNLOCK_*` env settings. Keys stay out of it. `config.ts` becomes `loadUnlockFunnel(slug)`, with the env settings kept only as a local fallback.
 - **Address:** `/unlock/{slug}` on the builder (for example `/unlock/jaden`). On an artist's own site, a rewrite to that path, as for `/f/`. Leads and orders get `unlock_funnel_id` and `artist_id`.
