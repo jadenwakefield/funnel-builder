@@ -413,6 +413,9 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
   - **Physical free item:** free item + shipping (and handling), as now. The address and Printful's shipping quote show only for this kind.
   - **Digital free item:** a free download. No address, and no card unless the fan adds a paid bump.
   - Either way, **paid bumps** (one or more, any kind, often digital) and the one-click upsell follow.
+- **The email gift (Jaden, 18 Dec, "fine for now"):**
+  - **Digital free offer:** the free download *is* the email gift. Listen → email → free download with paid bumps beside it → upsell → thank you. One free thing, fewer steps.
+  - **Physical free offer:** a separate email gift is optional. Listen → email → gift (if set) → free item (pay shipping) + bumps → upsell → thank you.
 - Table `unlock_funnels` (artist_id, slug unique, status draft/live, song title, artist name, snippet URL, listen seconds, gift name and URL, tripwire product and handling, bump, upsell, prices in cents, currency, Pixel id). RLS: the artist reads and writes their own. Public reads only through the server.
 - A settings form under Connections (or the funnel list), replacing the `UNLOCK_*` env settings. Keys stay out of it. `config.ts` becomes `loadUnlockFunnel(slug)`, with the env settings kept only as a local fallback.
 - **Address:** `/unlock/{slug}` on the builder (for example `/unlock/jaden`). On an artist's own site, a rewrite to that path, as for `/f/`. Leads and orders get `unlock_funnel_id` and `artist_id`.
