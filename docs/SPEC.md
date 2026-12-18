@@ -403,7 +403,9 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
 - **Disconnect** forgets the account here. Stripe has no platform-side "disconnect" for API-made accounts without OAuth. The artist can remove Jaden's platform in their own Stripe Dashboard, and the Connect webhook then clears the row.
 - **Connect webhook** `/api/stripe/connect-webhook` (public, signature checked with `STRIPE_CONNECT_WEBHOOK_SECRET`): `account.updated` refreshes the status; `account.application.deauthorized` clears it. Uses `event.account`. In Stripe: Webhooks > Add destination > Events from **Connected accounts**.
 - Platform key: `STRIPE_SECRET_KEY` (Jaden's platform account). Live keys are refused unless `UNLOCK_LIVE=yes`, as for /unlock.
-- Tested 18 Dec on this computer: the page, the sign-in redirect, RLS (own row only, no browser writes) and the "Connect isn't switched on" message. Onboarding itself waits for Connect to be switched on in the sandbox.
+- Tested 18 Dec on this computer, Stripe sandbox: the sign-in redirect; RLS (own row only, no browser writes); the "Connect isn't switched on" message; Connect Stripe → Stripe's sign-up (test values) → back to "Connected", with the row saved; Disconnect; and the page reading the status from Stripe on load. The Connect webhook isn't tested yet (needs the Stripe CLI or an online address).
+- Sandbox Connect settings (Jaden, 18 Dec): sellers collect payments directly, website building or hosting, onboarding hosted by Stripe, the full Stripe Dashboard.
+- Stripe's sign-up makes each artist a Stripe login with a password and two-step sign-in, even in test mode. Live mode also asks for ID.
 
 **B. Per-artist /unlock settings in the database.**
 - Table `unlock_funnels` (artist_id, slug unique, status draft/live, song title, artist name, snippet URL, listen seconds, gift name and URL, tripwire product and handling, bump, upsell, prices in cents, currency, Pixel id). RLS: the artist reads and writes their own. Public reads only through the server.
