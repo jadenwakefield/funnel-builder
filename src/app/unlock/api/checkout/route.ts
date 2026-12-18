@@ -89,11 +89,9 @@ export async function POST(request: Request) {
         allowed_payment_method_types: ["card"],
         receipt_email: lead.email,
         description: `${cfg.tripwire.name}: shipping${parts.bump ? ` + ${cfg.bump.name}` : ""}`,
-        shipping: {
-          name: recipient.name,
-          phone: recipient.phone || undefined,
-          address: { line1: recipient.line1, line2: recipient.line2 || undefined, city: recipient.city, state: recipient.state || undefined, postal_code: recipient.postalCode || undefined, country: recipient.countryCode },
-        },
+        // No `shipping` here: the page's Address Element sends it when the
+        // buyer confirms, and Stripe refuses a client change to shipping set
+        // with the secret key. The printer uses order.recipient, saved above.
         metadata: { kind: "unlock_tripwire", order_id: order.id },
       },
       { idempotencyKey: `unlock-tripwire-${order.id}` },
