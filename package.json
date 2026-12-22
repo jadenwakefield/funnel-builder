@@ -11,7 +11,8 @@
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:reset": "supabase db reset"
+    "db:reset": "supabase db reset",
+    "test:analytics": "node --test \"src/lib/analytics/__tests__/*.test.ts\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
