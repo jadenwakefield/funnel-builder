@@ -24,7 +24,14 @@ Open http://localhost:3100, type any email and press **Sign in without email** (
 npx tsc --noEmit
 npm run lint
 npm run test:rls   # database rules, against the local Supabase only
+npm run test:analytics   # visit stats maths, bot filter, date ranges
 ```
+
+## Visit stats
+
+Live funnel pages count visits (page views, unique visitors, time on screen). Stats (`/analytics`) shows them with the sign-ups and conversion. It uses a random id in the fan's browser, no cookies, and keeps no IP address. Details: SPEC, "22 Dec, visit stats".
+
+**The artist's privacy policy should mention visit analytics**: funnel pages count visits and time on page with a random browser id, and keep no IP address.
 
 ## Adding a block
 

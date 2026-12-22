@@ -280,7 +280,7 @@ fan_contacts (
 )
 fan_confirmations (contact_id pk, token unique, sent_at)   -- no policies; functions only
 
-funnel_events (id, artist_id, funnel_id, step_id, block_id, visitor_id, type, created_at)
+funnel_events (id, artist_id, funnel_id, step_id, block_id, visitor_id, visit_id, view_id unique, type, seconds, ip_hash, created_at)   -- 0006; see "22 Dec, visit stats"
 
 -- Checkout (built with Stripe, designed now)
 products (id, artist_id, name, description, image_asset_id, price_cents, currency, needs_shipping, active, created_at)
@@ -381,3 +381,20 @@ Functions: `get_published_funnel(slug)` (public, the published copy only, with t
 - Builder photos (`/media/...`) go through `/_next/image` at 1200 px (about 140 KB): WhatsApp skips large pictures. Bots (WhatsApp, Facebook) get the tags in the page head.
 - The JW icon (`public/icon.svg`, full builder address in the root layout) replaces the Next.js one, so it also works through the artist's site.
 - Apps cache previews per link for a while; a link already sent keeps its old preview there.
+
+### 22 Dec, visit stats
+
+Jaden was sending fans his funnel link with no way to see how many came, how long they stayed or how many signed up. Now he can.
+
+- **Stats page** `/analytics` (signed in): "Stats" in the header of Your funnels, and on each live funnel. Date range: last 7 days, last 30 days (the default) or all time. `?funnel={id}` shows one funnel.
+- **Per funnel**: visitors (unique), page views, visits, average visit time, sign-ups and conversion (sign-ups out of visitors). **Per page**: the same, with the average time on that page.
+- **Counting** (`src/runtime/useTrackView.ts`, live pages only): a "view" when a page opens (after 300 ms). Then the seconds it has been on screen, sent every 30 seconds, when the tab is hidden and when the fan leaves (`navigator.sendBeacon`). Time only counts while the page is on screen. A visit is page views with no gap over 30 minutes.
+- **Not counted**: the editor's preview (it doesn't use the live page). Links opened with `?fresh` (the artist testing). Bots and link previews (user agent check, `isBot`) and automated browsers (`navigator.webdriver`). Posts from any site but the artist's own or the builder. Floods (over 300 views an hour from one connection).
+- **Route** `/api/track` (public in `src/proxy.ts`): plain-text JSON, so no CORS check runs first and beacons work. It always answers an empty 204. The origin rules are shared with `/api/join` in `src/lib/origin.ts`.
+- **Database**: migration `0006_funnel_events.sql` (0004 and 0005 are on branch unlock-funnel). One row per page view, with `seconds` updated in place. RLS on: the artist reads their own rows. Writes only go through `track_view()` and `track_time()` (service role). `funnel_stats(since)` adds it up per funnel and page, as the artist.
+- **Sign-ups** come from `fan_contacts`, not from events. Each fan counts once, in the range they first joined, on the funnel and page they last joined from.
+- **Privacy**: a random visitor id in localStorage, no cookies, nothing about the fan. No IP address is kept, only a hash for the flood limit. The hash is salted with the date, so days can't be linked. **The artist's privacy policy should mention visit analytics** (visits and time on page are counted with a random browser id, and no IP address is kept).
+- **Cost**: no new service. About 1 request per page view, plus 1 every 30 seconds on screen, to the builder's own route and database.
+- **Limits**: visits count from the day this goes live, so earlier fans have no visit to match. A fan who clears their browser, or uses two devices, counts as two visitors.
+- **Checked on this computer** (22 Dec): two test visitors on the local Music video funnel, one moving from Watch to "You're in", and one test sign-up through `/api/join`. Stats showed 2 visitors, 3 page views, a 27s average visit, 1 sign-up and 50%, matching the database. Bot, other-site, no-origin and draft-funnel posts saved nothing. RLS: anon and other artists see nothing, and only the service role can write. `npm run test:analytics` passes 11 of 11. tsc and lint are clean.
+- **Not done**: migration 0006 online, and the deploy. Both wait for Jaden's OK.
