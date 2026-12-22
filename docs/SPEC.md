@@ -397,4 +397,5 @@ Jaden was sending fans his funnel link with no way to see how many came, how lon
 - **Cost**: no new service. About 1 request per page view, plus 1 every 30 seconds on screen, to the builder's own route and database.
 - **Limits**: visits count from the day this goes live, so earlier fans have no visit to match. A fan who clears their browser, or uses two devices, counts as two visitors.
 - **Checked on this computer** (22 Dec): two test visitors on the local Music video funnel, one moving from Watch to "You're in", and one test sign-up through `/api/join`. Stats showed 2 visitors, 3 page views, a 27s average visit, 1 sign-up and 50%, matching the database. Bot, other-site, no-origin and draft-funnel posts saved nothing. RLS: anon and other artists see nothing, and only the service role can write. `npm run test:analytics` passes 11 of 11. tsc and lint are clean.
-- **Not done**: migration 0006 online, and the deploy. Both wait for Jaden's OK.
+- **Online** (22 Dec): migration 0006 applied in the Supabase SQL editor (one transaction) and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on, one policy, the track functions run only as the service role, and `funnel_stats` only when signed in.
+- **Not done**: the deploy (merge PR #2 to main).
