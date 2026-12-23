@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findTest, holdScript, judge, settleTest, testWords, withVersion } from "../abtest.ts";
-import { checkFunnel } from "../checks.ts";
+import { checkFunnel, pixelIdFrom } from "../checks.ts";
 import type { Block, BlockType, Funnel, Props, Step, Unlock } from "../types.ts";
 
 const style = { align: "left", spaceAbove: "s", spaceBelow: "s", width: "normal", textColour: "text", hideOnPhone: false, hideOnDesktop: false } as const;
@@ -93,6 +93,18 @@ test("a promise with nothing to give gets a tip", () => {
   assert.equal(promised({ buttonLabel: "Send it to me" }), true);
   assert.equal(promised({ buttonLabel: "Free Download", gift: "https://x.test/song.zip" }), false);
   assert.equal(promised({ buttonLabel: "Join the list" }), false);
+});
+
+test("Meta Pixel: the number or Meta's whole code, and a wrong one is caught", () => {
+  assert.equal(pixelIdFrom(" 1234567890 "), "1234567890");
+  assert.equal(pixelIdFrom("<script>!function(f,b){}(window);\nfbq('init', '1234567890');\nfbq('track', 'PageView');</script>"), "1234567890");
+  const f = funnel(page("one", [joinForm({})]));
+  const about = () => fixes(f).filter((i) => /Meta Pixel/.test(i.message)).length;
+  assert.equal(about(), 0);
+  f.theme.pixelId = "my pixel";
+  assert.equal(about(), 1);
+  f.theme.pixelId = "1234567890";
+  assert.equal(about(), 0);
 });
 
 test("countdowns: no date, a past date, a future date", () => {

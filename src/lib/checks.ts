@@ -22,6 +22,10 @@ const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
 const isLink = (v: unknown) => isWeb(v) || /^(mailto:|tel:)\S+/i.test(str(v));
 const quote = (v: string) => `"${v.length > 40 ? `${v.slice(0, 39).trimEnd()}…` : v}"`;
 
+// Artists paste either the number or the whole code Meta gives them.
+export const pixelIdFrom = (v: string) => /fbq\(\s*['"]init['"]\s*,\s*['"](\d+)/.exec(v)?.[1] ?? v.trim();
+export const isPixelId = (v: string) => /^\d{5,20}$/.test(v);
+
 const VIDEO = new Set(["youtube", "vimeo", "mp4"]);
 
 // Does this song or video block have something to play?
@@ -222,6 +226,8 @@ function checkPages(funnel: Funnel, now: number): Issue[] {
     if (forms.length === 0) out.push({ level: "tip", message: "There's no email form, so you won't collect any fans.", stepId: first.id });
     const top = allBlocks(first.blocks);
     const picture = str(funnel.theme.shareImage) || top.some((b) => (b.type === "hero" && str(b.props.image)) || (b.type === "video" && parseEmbed(str(b.props.url))?.provider === "youtube"));
+    const pixel = str(funnel.theme.pixelId);
+    if (pixel && !isPixelId(pixel)) out.push({ level: "fix", message: "The Meta Pixel ID isn't right, so your ads won't be measured. It's a number, 5 to 20 digits.", stepId: first.id });
     if (!picture) out.push({ level: "tip", message: "Add a picture under \"When the link is shared\", so the link stands out in messages.", stepId: first.id });
   }
 

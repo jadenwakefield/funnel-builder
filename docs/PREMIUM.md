@@ -113,3 +113,13 @@ a tip, where they came from, what they press, and links to share.
   each city (from forms that ask for one).
 - If the fans can't be loaded, the page and the download say so. They never show
   or save a short list as if it were everyone.
+
+## 10. Meta Pixel (`premium-10-pixel`)
+
+- Each funnel can have its artist's own Meta Pixel (funnel settings, "Facebook and
+  Instagram ads"). Paste the number or Meta's whole code.
+- Meta is told about visits (PageView) and sign-ups (Lead). The fan's name, email
+  and mobile are never passed to it by the funnel.
+- Saved with the look (`theme.pixelId`), so no database change. A wrong number is
+  caught in "Before you go live".
+- Not in the artist's preview.
