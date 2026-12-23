@@ -176,8 +176,8 @@ At the merge, `artist_os_links` is the map from builder accounts to Artist OS ar
 Do these in order. Artists see no change until the Artist OS side is live too.
 
 1. **Check your emails match.** Compare your email in Artist OS (Supabase > Authentication > Users) with your email in the builder's Supabase project. If they differ, do "Linking by hand" below after step 3 and before you click Funnels.
-2. In the builder's Supabase project, check that new sign-ups must confirm their email (the **Confirm email** switch in the email sign-in settings).
-3. Run `0008_artist_os_sign_in.sql` on the builder's online database.
+2. ~~In the builder's Supabase project, check that **Confirm email** is on.~~ Checked 23 Dec: it's on. Keep it on.
+3. ~~Run `0008_artist_os_sign_in.sql` on the builder's online database.~~ Done 23 Dec.
 4. Merge the builder's pull request. Netlify deploys it, with the feature still off.
 5. Build the Artist OS side (above) and put it online.
 6. Make the secret (below). Paste it into Netlify for the builder and into the Artist OS host, with `FUNNEL_BUILDER_URL`, then redeploy both.

@@ -451,4 +451,5 @@ Jaden was sending fans his funnel link with no way to see how many came, how lon
 An artist signed in to Artist OS clicks "Funnels" and the builder opens with them signed in. The apps keep separate databases until the merge after launch. Format, settings, rules and go-live steps: `docs/ARTIST-OS-SIGN-IN.md`.
 
 - **Built on this side only**: `/auth/artist-os`, `src/lib/artist-os/`, migration `0008_artist_os_sign_in.sql` and `npm run test:artist-os`. Off until `ARTIST_OS_SIGN_IN_SECRET` is set.
-- **Not done**: the Artist OS side, the online database update, the secret and the deploy.
+- **Online** (23 Dec): migration 0008 applied in the Supabase SQL editor (one transaction) and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on, no policies, only the service role can use the tables and the function, and the funnel is unchanged.
+- **Not done**: the Artist OS side, the secret and the deploy (merge PR #4 to main).
