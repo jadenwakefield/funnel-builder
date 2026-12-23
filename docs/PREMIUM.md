@@ -91,3 +91,9 @@ a tip, where they came from, what they press, and links to share.
 - Database update `0010_ab_tests.sql` (needs 0009). Before it runs online, tests
   still show to fans but nothing is counted, so run it first.
 - Logic in `src/lib/abtest.ts`, tested with `npm run test:checks`.
+
+## 7. Double tap on sign-in (`premium-7-sign-in-double-tap`)
+
+- An older slip in the Artist OS sign-in: about 1 in 60 double taps on a first
+  visit said "belongs to a different account". Nobody could get in wrongly; only
+  the message was wrong. Database update `0011_sign_in_double_tap.sql` fixes it.
