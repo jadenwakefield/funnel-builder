@@ -104,3 +104,12 @@ a tip, where they came from, what they press, and links to share.
   me", or a Reward card) but no gift link is set.
 - A new funnel remembers the artist's name even if the last one was a links page.
 - A/B tests: the page waits for a returning fan's version without a React warning.
+
+## 9. Your fans (`premium-9-fans`)
+
+- Every fan is loaded. The page and the spreadsheet used to stop at 1,000
+  without saying so.
+- Search by name, email, mobile, city or funnel, and see how many fans are in
+  each city (from forms that ask for one).
+- If the fans can't be loaded, the page and the download say so. They never show
+  or save a short list as if it were everyone.
