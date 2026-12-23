@@ -4,9 +4,10 @@
 // built from each block's field list. With nothing selected: page and theme.
 
 import { addressProblem, funnelUrl } from "@/lib/site";
-import { ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
+import { items } from "@/blocks/shared";
 import type { Field } from "@/blocks/types";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
@@ -146,6 +147,94 @@ function ImageField({ label, help, value, onChange }: { label: string; help?: st
   );
 }
 
+// ---------- list field -----------------------------------------------------------
+// Rows the artist adds, opens, moves and removes. One is open at a time.
+
+function ListInput({ field, value, onChange, funnel, step, self }: {
+  field: Extract<Field, { kind: "list" }>;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  funnel: Funnel;
+  step: Step;
+  self: Block;
+}) {
+  const rows = items(value);
+  const [open, setOpen] = useState<number | null>(rows.length === 1 ? 0 : null);
+  const swap = (i: number, j: number) => {
+    const next = [...rows];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+    setOpen(open === i ? j : open === j ? i : open);
+  };
+  const tool = "rounded p-1.5 text-zinc-500 hover:bg-zinc-200 disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="space-y-2">
+      <span className="block text-xs font-semibold text-zinc-700">{field.label}</span>
+      {rows.length > 0 && (
+        <ol className="space-y-1.5">
+          {rows.map((row, i) => {
+            const name = field.itemSummary(row);
+            const on = open === i;
+            return (
+              <li key={i} className={`rounded-lg border ${on ? "border-blue-300 bg-white" : "border-zinc-200 bg-zinc-50"}`}>
+                <div className="flex items-center pr-1">
+                  <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : i)} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2.5 text-left text-sm font-medium">
+                    <ChevronRight className={`size-4 shrink-0 text-zinc-400 transition-transform ${on ? "rotate-90" : ""}`} aria-hidden />
+                    <span className="truncate">{name}</span>
+                  </button>
+                  <button type="button" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => swap(i, i - 1)} className={tool}>
+                    <ArrowUp className="size-3.5" />
+                  </button>
+                  <button type="button" aria-label={`Move ${name} down`} disabled={i === rows.length - 1} onClick={() => swap(i, i + 1)} className={tool}>
+                    <ArrowDown className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${name}`}
+                    onClick={() => {
+                      onChange(rows.filter((_, j) => j !== i));
+                      setOpen(null);
+                    }}
+                    className={tool}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+                {on && (
+                  <div className="space-y-3 border-t border-zinc-100 px-3 pt-3 pb-4">
+                    {field.fields.map((f) => (
+                      <FieldInput
+                        key={f.key}
+                        field={f}
+                        value={row[f.key]}
+                        funnel={funnel}
+                        step={step}
+                        self={self}
+                        onChange={(v) => onChange(rows.map((r, j) => (j === i ? { ...r, [f.key]: v } : r)))}
+                      />
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          onChange([...rows, field.newItem()]);
+          setOpen(rows.length);
+        }}
+        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 py-2 text-sm font-semibold text-blue-600 hover:border-blue-400 hover:bg-blue-50"
+      >
+        <Plus className="size-4" aria-hidden /> Add a {field.itemLabel}
+      </button>
+      {field.help && <p className="text-xs leading-snug text-zinc-500">{field.help}</p>}
+    </div>
+  );
+}
+
 // ---------- one field ------------------------------------------------------------
 
 function FieldInput({ field, value, onChange, funnel, step, self }: {
@@ -167,6 +256,14 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
       );
     case "image":
       return <ImageField label={field.label} help={field.help} value={String(v)} onChange={onChange} />;
+    case "date":
+      return (
+        <Row label={field.label} help={field.help}>
+          <input type="date" className={input} value={String(v)} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "list":
+      return <ListInput field={field} value={value} onChange={onChange} funnel={funnel} step={step} self={self} />;
     case "datetime":
       return (
         <Row label={field.label} help={field.help}>
@@ -413,7 +510,7 @@ function UnlockTab({ block, step, dispatch }: { block: Block; step: Step; dispat
             {(t.kind === "listened" || t.kind === "clicked" || t.kind === "countdown_ended") && (
               <select className={input} value={t.blockId} onChange={(e) => updateTrigger(i, { ...t, blockId: e.target.value })}>
                 <option value="">Pick a block…</option>
-                {pick(t.kind === "listened" ? ["music", "video"] : t.kind === "clicked" ? ["button", "offer"] : ["countdown"]).map((b) => (
+                {pick(t.kind === "listened" ? ["music", "video"] : t.kind === "clicked" ? ["button", "bar", "links", "shows", "offer"] : ["countdown"]).map((b) => (
                   <option key={b.id} value={b.id}>
                     {blockLabel(b)}
                   </option>

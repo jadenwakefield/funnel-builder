@@ -98,6 +98,26 @@ test("example words, empty pages and blocks inside a section are found", () => {
   assert.deepEqual(f.map((i) => i.blockId ?? i.stepId), ["h", "h", "two"]);
 });
 
+test("blocks made of rows: empty ones, half-typed links, old shows, unanswered questions", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  const one = (type: BlockType, props: Props) => checkFunnel(funnel(page("one", [block("b", type, props), joinForm()])), now).filter((i) => i.blockId === "b").map((i) => i.level);
+  assert.deepEqual(one("links", { links: [{ url: "", label: "" }] }), ["fix"]);
+  assert.deepEqual(one("links", { links: [{ url: "spotify", label: "" }] }), ["fix"]);
+  assert.deepEqual(one("links", { links: [{ url: "https://open.spotify.com/x" }] }), []);
+  assert.deepEqual(one("links", {}), ["fix"]); // damaged: no list at all
+  assert.deepEqual(one("shows", { shows: [{ date: "", city: "", venue: "" }] }), ["fix"]);
+  assert.deepEqual(one("shows", { shows: [{ date: "2026-01-02", city: "Sydney", status: "sold" }] }), ["tip"]);
+  assert.deepEqual(one("shows", { shows: [{ date: "2027-01-02", city: "Sydney", status: "sale" }] }), ["tip"]);
+  assert.deepEqual(one("shows", { shows: [{ date: "2027-01-02", city: "Sydney", status: "sale", link: "https://t.test/1" }] }), []);
+  assert.deepEqual(one("quotes", { quotes: [{ text: " " }] }), ["fix"]);
+  assert.deepEqual(one("faq", { questions: [{ q: "When?", a: "" }, { q: "Where?", a: "Here" }] }), ["tip"]);
+});
+
+test("the button bar is checked like a button, and can open a pop-up", () => {
+  assert.equal(fixes(funnel(page("one", [block("b", "bar", { label: "Go", action: "form", form: "" }), joinForm()]))).length, 1);
+  assert.deepEqual(fixes(funnel(page("one", [block("b", "bar", { label: "Go", action: "form", form: "form" }), joinForm({ display: "popup" })]))), []);
+});
+
 test("tips: no form, a page nothing leads to, no share picture, no unsubscribe line", () => {
   const f = funnel(page("one", [block("t", "text", { text: "Hi" })]), page("two", [block("t2", "text", { text: "Hi" })]));
   f.theme.shareImage = "";

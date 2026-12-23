@@ -16,7 +16,12 @@ export type BlockType =
   | "section"
   | "hero"
   | "reward"
-  | "inbox";
+  | "inbox"
+  | "links"
+  | "shows"
+  | "quotes"
+  | "faq"
+  | "bar";
 
 export type Spacing = "none" | "s" | "m" | "l";
 

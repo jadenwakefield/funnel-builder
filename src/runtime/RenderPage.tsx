@@ -4,35 +4,13 @@
 // use this, so what you see in the editor is what visitors get.
 // The editor adds its own selection and drag handles through ShellContext.
 
-import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Block, BlockStyle, Theme } from "@/lib/types";
 import type { ListRef } from "@/lib/tree";
 import { formatSeconds, lockStatus, useRuntime } from "./context";
-
-// ---------- theme ------------------------------------------------------------
-
-const FONTS = {
-  sans: 'var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: "ui-monospace, Menlo, Consolas, monospace",
-};
-const RADIUS = { none: "0px", s: "6px", m: "12px", l: "22px" };
-
-export function themeVars(t: Theme): CSSProperties {
-  return {
-    "--fb-bg": t.background,
-    "--fb-surface": t.surface,
-    "--fb-text": t.text,
-    "--fb-muted": t.muted,
-    "--fb-accent": t.accent,
-    "--fb-accent-text": t.accentText,
-    "--fb-radius": RADIUS[t.radius],
-    "--fb-heading-font": FONTS[t.headingFont],
-    "--fb-body-font": FONTS[t.bodyFont],
-  } as CSSProperties;
-}
+import { themeVars } from "./theme";
 
 export function PageRoot({ theme, children, className = "" }: { theme: Theme; children: ReactNode; className?: string }) {
   return (

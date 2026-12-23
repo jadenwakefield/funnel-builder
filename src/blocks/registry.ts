@@ -19,8 +19,18 @@ import { section } from "./section";
 import { hero } from "./hero";
 import { reward } from "./reward";
 import { inbox } from "./inbox";
+import { links } from "./links";
+import { shows } from "./shows";
+import { quotes } from "./quotes";
+import { faq } from "./faq";
+import { bar } from "./bar";
 
-export const BLOCKS: BlockDef[] = [hero, heading, text, image, video, music, button, form, countdown, offer, spacer, columns, section, reward, inbox];
+export const BLOCKS: BlockDef[] = [
+  hero, heading, text, quotes, faq,
+  image, video, music,
+  button, form, reward, inbox, links, shows, offer, countdown, bar,
+  spacer, columns, section,
+];
 
 export const REGISTRY = Object.fromEntries(BLOCKS.map((b) => [b.type, b])) as Record<BlockType, BlockDef>;
 

@@ -8,6 +8,7 @@
 
 import { consentLine } from "./consent.ts";
 import { parseEmbed } from "./embeds.ts";
+import { showDay, upcoming } from "./shows.ts";
 import { allBlocks } from "./tree.ts";
 import type { Block, Funnel, Props, Step } from "./types";
 
@@ -36,7 +37,9 @@ const EXAMPLE: Partial<Record<Block["type"], Record<string, string[]>>> = {
 };
 
 // Blocks whose props hold a button action (src/blocks/button).
-const ACTS = new Set<Block["type"]>(["button", "reward"]);
+const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
+
+const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 
 export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
   const out: Issue[] = [];
@@ -94,6 +97,8 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
           break;
       }
 
+      checkList(b, p);
+
       for (const [key, words] of Object.entries(EXAMPLE[b.type] ?? {})) {
         if (words.includes(str(p[key]))) add("fix", `This still has the example words: ${quote(str(p[key]))}.`, b);
       }
@@ -136,6 +141,32 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
       }
       if (str(p.gift) && !isWeb(p.gift)) add("fix", "The gift needs a full link, like https://example.com/song.zip. Fans get no download until it does.", b);
       if (!/unsubscribe/i.test(consentLine(p))) add("tip", "Tell fans in the consent text that they can unsubscribe.", b);
+    }
+
+    // Blocks made of rows: links, shows, quotes, questions.
+    function checkList(b: Block, p: Props) {
+      if (b.type === "links") {
+        const all = rows(p.links);
+        const bad = all.filter((l) => str(l.url) && !isWeb(l.url));
+        for (const l of bad) add("fix", `${quote(str(l.label) || str(l.url))} needs a full link, like https://example.com.`, b);
+        if (!all.some((l) => str(l.url))) add("fix", "There are no links yet.", b);
+      }
+      if (b.type === "shows") {
+        const all = rows(p.shows);
+        if (!all.some((s) => str(s.date) || str(s.city) || str(s.venue))) add("fix", "There are no shows yet.", b);
+        else if (all.every((s) => showDay(str(s.date))) && upcoming(all.map((s) => ({ date: str(s.date) })), now).length === 0) add("tip", "Every show here has passed.", b);
+        for (const s of all) {
+          const name = quote(str(s.city) || str(s.venue) || "A show");
+          if (str(s.link) && !isWeb(s.link)) add("fix", `The ticket link for ${name} needs to be a full link.`, b);
+          else if (!str(s.link) && (str(s.city) || str(s.venue)) && (s.status === "sale" || s.status === "low")) add("tip", `${name} is on sale but has no ticket link.`, b);
+        }
+      }
+      if (b.type === "quotes" && !rows(p.quotes).some((q) => str(q.text))) add("fix", "There are no quotes yet.", b);
+      if (b.type === "faq") {
+        const all = rows(p.questions);
+        if (!all.some((q) => str(q.q) && str(q.a))) add("fix", "There are no questions with answers yet.", b);
+        else for (const q of all) if (str(q.q) && !str(q.a)) add("tip", `${quote(str(q.q))} has no answer, so it doesn't show.`, b);
+      }
     }
 
     function checkUnlock(b: Block) {

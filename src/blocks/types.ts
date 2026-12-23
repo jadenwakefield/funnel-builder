@@ -14,8 +14,19 @@ type FieldBase = {
   showIf?: (props: Props) => boolean;
 };
 
+// A "list" field: rows the artist adds, moves and removes (shows, links, quotes).
+type ListField = {
+  kind: "list";
+  itemLabel: string; // "show" → "Add a show"
+  fields: Field[];
+  newItem: () => Props;
+  itemSummary: (item: Props) => string; // the row's name when it's closed
+};
+
 export type Field = FieldBase &
   (
+    | ListField
+    | { kind: "date" } // a plain day, no time
     | { kind: "text" | "url" | "datetime"; placeholder?: string }
     | { kind: "image"; placeholder?: string } // a photo: upload one, or paste a link
     | { kind: "textarea"; placeholder?: string; rows?: number }

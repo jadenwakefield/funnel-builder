@@ -1,7 +1,7 @@
 import { ShoppingBag as Icon } from "lucide-react";
 import { useRuntime } from "@/runtime/context";
 import type { BlockDef } from "../types";
-import { str, themedButton } from "../shared";
+import { imageOr, str, themedButton } from "../shared";
 
 // Part 2 (Stripe): the user picks a product they sell instead of typing it in,
 // and the button adds it to the funnel's checkout step.
@@ -23,11 +23,11 @@ export const offer: BlockDef = {
   Render: function OfferRender({ block }) {
     const rt = useRuntime();
     const p = block.props;
-    const image = str(p.image);
+    const image = imageOr(p.image, "");
     const link = str(p.link);
     return (
       <div className="overflow-hidden rounded-[var(--fb-radius)] bg-[var(--fb-surface)] text-left @xl:flex">
-        {/^https?:\/\//.test(image) && (
+        {image && (
           // eslint-disable-next-line @next/next/no-img-element -- product images come from any host
           <img src={image} alt={str(p.name)} loading="lazy" className="aspect-square w-full object-cover @xl:w-56" />
         )}

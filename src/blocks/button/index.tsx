@@ -4,14 +4,14 @@ import type { Props } from "@/lib/types";
 import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
-import { findBlock } from "@/lib/tree";
+import { allBlocks, findBlock } from "@/lib/tree";
 
 export const ACTIONS = [
   { value: "next", label: "Go to the next step" },
   { value: "step", label: "Go to a step" },
   { value: "url", label: "Open a link" },
   { value: "scroll", label: "Scroll to a block" },
-  { value: "form", label: "Open an email form (pop-up)" },
+  { value: "form", label: "Open an email form" },
 ];
 
 // What a button does when pressed. The Reward card's button uses the same list.
@@ -30,6 +30,28 @@ export function joinedSkipTo(rt: Runtime, p: Props): string {
   if (p.action !== "form" || !rt.state.joined) return "";
   const f = findBlock(rt.step.blocks, str(p.form));
   return f && f.props.after === "step" ? str(f.props.afterStep) : "";
+}
+
+// The block a form is seen in: itself, or the Reward card that holds it. A
+// pop-up has no place on the page.
+export function formSpot(rt: Runtime, id: string): string {
+  const f = findBlock(rt.step.blocks, id);
+  if (!f || f.props.display === "popup") return "";
+  if (f.props.display !== "card") return id;
+  return allBlocks(rt.step.blocks).find((b) => b.type === "reward" && b.props.form === id)?.id ?? "";
+}
+
+// A pop-up form opens over the page. A form that's on the page, or inside the
+// Reward card, is brought into view instead.
+function openFormBlock(rt: Runtime, id: string) {
+  const f = findBlock(rt.step.blocks, id);
+  if (!f) return;
+  if (f.props.display === "popup") return rt.openForm(id);
+  const holder = formSpot(rt, id);
+  const el = holder ? document.getElementById(`fb-${holder}`) : null;
+  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  // Ready to type, without the focus fighting the scroll.
+  el?.querySelector<HTMLInputElement>('input:not([tabindex="-1"])')?.focus({ preventScroll: true });
 }
 
 export function runAction(rt: Runtime, blockId: string, p: Props) {
@@ -52,7 +74,7 @@ export function runAction(rt: Runtime, blockId: string, p: Props) {
     case "form": {
       const skip = joinedSkipTo(rt, p);
       if (skip) return rt.goToStep(skip);
-      return str(p.form) && rt.openForm(str(p.form));
+      return openFormBlock(rt, str(p.form));
     }
   }
 }

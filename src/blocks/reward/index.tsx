@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Gift as Icon, Lock, LockOpen, Mail, PartyPopper } from "lucide-react";
 import { formatSeconds, useRuntime, type LockStatus, type Runtime } from "@/runtime/context";
+import { Overlay } from "@/runtime/Overlay";
 import type { Block } from "@/lib/types";
 import type { BlockDef } from "../types";
 import { actionFields, joinedSkipTo, runAction } from "../button";
@@ -210,6 +211,7 @@ function OffscreenNote({ target, label }: { target: React.RefObject<HTMLDivEleme
   }, [target]);
   if (!show) return null;
   return (
+    <Overlay>
     <button
       type="button"
       onClick={() => target.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
@@ -219,6 +221,7 @@ function OffscreenNote({ target, label }: { target: React.RefObject<HTMLDivEleme
       {label}
       <ArrowDown className="size-4.5" aria-hidden />
     </button>
+    </Overlay>
   );
 }
 

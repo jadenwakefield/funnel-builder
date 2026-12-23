@@ -2,6 +2,7 @@ import { ArrowRight, Check, Download, Loader2, Mail as Icon, Mail, MapPin, Phone
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Markdown } from "@/lib/markdown";
 import { useRuntime, type Fan } from "@/runtime/context";
+import { Overlay } from "@/runtime/Overlay";
 import type { BlockDef } from "../types";
 import { bool, premiumButton, shineClass, str } from "../shared";
 import type { Block } from "@/lib/types";
@@ -234,13 +235,9 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
   }, []);
 
   return (
-    <div
-      className="fb-fade fixed inset-0 z-50 flex items-end justify-center bg-[rgb(0_0_0/0.65)] backdrop-blur-md @md:items-center @md:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sign up"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <Overlay>
+    <div className="fb-fade @container fixed inset-0 z-50 bg-[rgb(0_0_0/0.65)] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Sign up">
+    <div className="flex size-full items-end justify-center @md:items-center @md:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panel}
         tabIndex={-1}
@@ -263,6 +260,8 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
         </div>
       </div>
     </div>
+    </div>
+    </Overlay>
   );
 }
 
