@@ -49,5 +49,8 @@ export async function loadPublished(slug: string): Promise<Funnel | null> {
   const { data } = await createPublicClient().rpc("get_published_funnel", { p_slug: slug });
   if (!data) return null;
   const f = data as Funnel;
-  return { ...f, theme: { ...DEFAULT_THEME, ...f.theme } };
+  // The snapshot keeps the address it was published with. If the artist has
+  // changed the address since, the page must use the current one (the one it
+  // was found by): sign-ups (/api/join) and page links look the funnel up by it.
+  return { ...f, slug, theme: { ...DEFAULT_THEME, ...f.theme } };
 }
