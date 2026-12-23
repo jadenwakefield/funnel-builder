@@ -6,7 +6,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Public: sign-in, the magic-link callback, live funnels at /f/..., fan
 // sign-ups (/api/join), visit analytics (/api/track) and unsubscribe links (/u/...).
 // /media: photos in public/media (any letter case, e.g. ".JPG").
-const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/api/track", "/media"];
+// /api/stripe/connect-webhook: Stripe's calls (checked by signature instead).
+const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

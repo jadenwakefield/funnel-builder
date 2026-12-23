@@ -12,13 +12,22 @@ export const metadata: Metadata = { title: "Your funnels · Funnel Builder" };
 export default function Home() {
   return (
     <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
-      <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
         <h1 className="flex-1 text-base font-semibold">Your funnels</h1>
+        <Link href="/unlocks" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Unlock pages
+        </Link>
+        <Link href="/offers" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Offers
+        </Link>
         <Link href="/analytics" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Stats
         </Link>
         <Link href="/fans" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Fans
+        </Link>
+        <Link href="/connections" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Connections
         </Link>
         <form action={signOut}>
           <button type="submit" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100">
