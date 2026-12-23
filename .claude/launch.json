@@ -4,8 +4,23 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "3100"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3100"
+      ],
       "port": 3100
+    },
+    {
+      "name": "fake-artist-os",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "fake:artist-os"
+      ],
+      "port": 3200
     }
   ]
 }

@@ -25,6 +25,7 @@ npx tsc --noEmit
 npm run lint
 npm run test:rls   # database rules, against the local Supabase only
 npm run test:analytics   # visit stats maths, bot filter, date ranges
+npm run test:artist-os   # sign in from Artist OS, against the local Supabase only
 ```
 
 ## Visit stats

@@ -445,3 +445,10 @@ Jaden was sending fans his funnel link with no way to see how many came, how lon
 - **Checked on this computer** (22 Dec): two test visitors on the local Music video funnel, one moving from Watch to "You're in", and one test sign-up through `/api/join`. Stats showed 2 visitors, 3 page views, a 27s average visit, 1 sign-up and 50%, matching the database. Bot, other-site, no-origin and draft-funnel posts saved nothing. RLS: anon and other artists see nothing, and only the service role can write. `npm run test:analytics` passes 11 of 11. tsc and lint are clean.
 - **Online** (22 Dec): migration 0006 applied in the Supabase SQL editor (one transaction) and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on, one policy, the track functions run only as the service role, and `funnel_stats` only when signed in.
 - **Not done**: the deploy (merge PR #2 to main).
+
+### 23 Dec, sign in from Artist OS
+
+An artist signed in to Artist OS clicks "Funnels" and the builder opens with them signed in. The apps keep separate databases until the merge after launch. Format, settings, rules and go-live steps: `docs/ARTIST-OS-SIGN-IN.md`.
+
+- **Built on this side only**: `/auth/artist-os`, `src/lib/artist-os/`, migration `0008_artist_os_sign_in.sql` and `npm run test:artist-os`. Off until `ARTIST_OS_SIGN_IN_SECRET` is set.
+- **Not done**: the Artist OS side, the online database update, the secret and the deploy.
