@@ -6,14 +6,16 @@
 //        never open, words left from the example.
 //   tip  works, but could be better.
 
+import { findTest, withVersion } from "./abtest.ts";
 import { consentLine } from "./consent.ts";
 import { parseEmbed } from "./embeds.ts";
 import { momentOf } from "./moment.ts";
 import { showDay, upcoming } from "./shows.ts";
 import { allBlocks } from "./tree.ts";
+import { text } from "./versions.ts";
 import type { Block, Funnel, Props, Step } from "./types";
 
-export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string };
+export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b" };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
@@ -45,7 +47,22 @@ const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
 
 const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 
+// With an A/B test on, both versions are checked: half the fans get each.
 export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
+  const test = findTest(funnel);
+  if (!test) return checkPages(funnel, now);
+  const a = checkPages(withVersion(funnel, "a"), now);
+  const b = checkPages(withVersion(funnel, "b"), now)
+    .filter((i) => !a.some((x) => x.message === i.message && x.blockId === i.blockId))
+    .map((i): Issue => ({ ...i, message: `Version B: ${i.message}`, version: "b" }));
+  if (text(test.block.props) === text(test.block.test.props)) {
+    b.push({ level: "fix", message: "Version B is the same as version A, so there's nothing to test. Change something in it.", stepId: test.step.id, blockId: test.block.id, version: "b" });
+  }
+  const all = [...a, ...b];
+  return [...all.filter((i) => i.level === "fix"), ...all.filter((i) => i.level === "tip")];
+}
+
+function checkPages(funnel: Funnel, now: number): Issue[] {
   const out: Issue[] = [];
   const steps = funnel.steps;
   const hasStep = (id: unknown) => steps.some((s) => s.id === id);

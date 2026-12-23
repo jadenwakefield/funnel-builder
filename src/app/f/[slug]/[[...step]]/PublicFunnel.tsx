@@ -2,16 +2,43 @@
 
 import { funnelPath } from "@/lib/site";
 import { useRouter } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { findTest, keepVersion, keptVersion, withVersion, type VersionKey } from "@/lib/abtest";
 import type { Funnel } from "@/lib/types";
 import { LiveRuntime } from "@/runtime/context";
 import { BlockList, PageRoot } from "@/runtime/RenderPage";
 import { useTrackView } from "@/runtime/useTrackView";
 
-export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: string }) {
+// A/B test: the server picks a version, and this device keeps it from then on,
+// so a fan never sees the page change between visits or pages.
+const never = () => () => {};
+
+function useVersion(testId: string | undefined, picked: VersionKey): VersionKey {
+  // The first render must match the server's page; the saved version comes straight after.
+  const version = useSyncExternalStore(never, () => (testId && keptVersion(testId)) || picked, () => picked);
+  useEffect(() => {
+    // Never write over a saved one: at start-up `version` is still the server's pick.
+    if (testId && !keptVersion(testId)) keepVersion(testId, version);
+  }, [testId, version]);
+  // The right version is on the page: show it (holdScript in abtest.ts).
+  useLayoutEffect(() => {
+    if (!testId || (keptVersion(testId) ?? version) === version) document.documentElement.removeAttribute("data-fb-hold");
+  }, [testId, version]);
+  return version;
+}
+
+export function PublicFunnel({ funnel: published, stepId, version: picked }: { funnel: Funnel; stepId: string; version: VersionKey }) {
+  const test = useMemo(() => findTest(published), [published]);
+  const testId = test?.block.test.id;
+  const version = useVersion(testId, picked);
+  const funnel = useMemo(() => withVersion(published, version), [published, version]);
   const router = useRouter();
   const step = funnel.steps.find((s) => s.id === stepId) ?? funnel.steps[0];
   const track = useTrackView(funnel.id, step.id); // visit analytics (live pages only, not the preview)
+  const showsTest = test?.step.id === step.id;
+  useEffect(() => {
+    if (testId && showsTest && (keptVersion(testId) ?? version) === version) track("test", testId, version);
+  }, [track, testId, showsTest, version, step.id]);
   // Blocks link to steps by id; the address uses the step's slug.
   const goToStep = useCallback(
     (id: string) => {
@@ -21,7 +48,7 @@ export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: strin
     [funnel, router],
   );
   return (
-    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} track={track}>
+    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} version={version} track={track}>
       <PageRoot theme={funnel.theme} className="min-h-dvh">
         {/* Each page fades in, so moving between steps feels like one flow. */}
         <div key={step.id} className="fb-fade">

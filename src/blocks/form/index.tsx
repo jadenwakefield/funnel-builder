@@ -89,6 +89,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
             slug: rt.funnel.slug,
             stepId: rt.step.id,
             formId: block.id,
+            version: rt.version,
             email: typed,
             name,
             phone,

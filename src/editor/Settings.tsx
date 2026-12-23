@@ -6,10 +6,11 @@
 import { addressProblem, funnelUrl } from "@/lib/site";
 import { ArrowDown, ArrowUp, ChevronRight, ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
-import { REGISTRY } from "@/blocks/registry";
+import { blockName, REGISTRY } from "@/blocks/registry";
 import { items } from "@/blocks/shared";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Field } from "@/blocks/types";
+import { findTest, TESTABLE, type VersionKey } from "@/lib/abtest";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
 import type { Block, BlockStyle, Funnel, Step, Theme, Trigger, Unlock } from "@/lib/types";
@@ -344,15 +345,31 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
 
 // ---------- tabs ------------------------------------------------------------------
 
-function ContentTab({ block, funnel, step, dispatch }: { block: Block; funnel: Funnel; step: Step; dispatch: Dispatch<Action> }) {
-  const def = REGISTRY[block.type];
+function ContentTab({ block: real, funnel, step, version, dispatch }: { block: Block; funnel: Funnel; step: Step; version: VersionKey; dispatch: Dispatch<Action> }) {
+  const def = REGISTRY[real.type];
+  const block = real.test && version === "b" ? { ...real, props: real.test.props } : real;
   return (
     <div className="space-y-4">
+      {real.test && (
+        <div role="group" aria-label="Version to edit" className="grid grid-cols-2 gap-1 rounded-md bg-blue-50 p-1">
+          {(["a", "b"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={version === v}
+              onClick={() => dispatch({ type: "showVersion", version: v })}
+              className={`rounded px-2 py-1.5 text-sm ${version === v ? "bg-white font-semibold text-blue-800 shadow-sm" : "text-blue-900 hover:bg-blue-100"}`}
+            >
+              Version {v.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
       {def.fields
         .filter((f) => !f.showIf || f.showIf(block.props))
         .map((f) => (
           <FieldInput
-            key={f.key}
+            key={`${version}:${f.key}`}
             field={f}
             value={block.props[f.key]}
             funnel={funnel}
@@ -361,7 +378,43 @@ function ContentTab({ block, funnel, step, dispatch }: { block: Block; funnel: F
             onChange={(value) => dispatch({ type: "updateProps", id: block.id, patch: { [f.key]: value } })}
           />
         ))}
+      <TestBox block={real} funnel={funnel} dispatch={dispatch} />
     </div>
+  );
+}
+
+// A/B test: start one on this block, or end it and keep a version.
+function TestBox({ block, funnel, dispatch }: { block: Block; funnel: Funnel; dispatch: Dispatch<Action> }) {
+  if (!TESTABLE.has(block.type)) return null;
+  const running = findTest(funnel);
+  const button = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-50";
+  return (
+    <section aria-label="A/B test" className="space-y-2.5 border-t border-zinc-200 pt-4">
+      <h4 className="text-xs font-semibold text-zinc-700">A/B test</h4>
+      {block.test ? (
+        <>
+          <p className="text-xs leading-relaxed text-zinc-600">Once published, half your fans see each version. The result is on your stats page. Changing either version starts the count again.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(["a", "b"] as const).map((v) => (
+              <button key={v} type="button" className={button} onClick={() => dispatch({ type: "endTest", id: block.id, keep: v })}>
+                Keep only {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : running ? (
+        <p className="text-xs leading-relaxed text-zinc-600">
+          {`A test is already on: ${blockName(running.block.type)}, on "${running.step.name}". End it there first, so you know what made the difference.`}
+        </p>
+      ) : (
+        <>
+          <p className="text-xs leading-relaxed text-zinc-600">Not sure which words or picture work best? Show half your fans a second version and see which wins.</p>
+          <button type="button" className={`${button} w-full`} onClick={() => dispatch({ type: "startTest", id: block.id })}>
+            Test a second version
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -777,7 +830,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
 
 type Tab = "content" | "style" | "unlock";
 
-export function Settings({ funnel, step, block, dispatch }: { funnel: Funnel; step: Step; block: Block | null; dispatch: Dispatch<Action> }) {
+export function Settings({ funnel, step, block, version, dispatch }: { funnel: Funnel; step: Step; block: Block | null; version: VersionKey; dispatch: Dispatch<Action> }) {
   const [tab, setTab] = useState<Tab>("content");
   if (!block) return <PagePanel funnel={funnel} step={step} dispatch={dispatch} />;
   const def = REGISTRY[block.type];
@@ -807,7 +860,7 @@ export function Settings({ funnel, step, block, dispatch }: { funnel: Funnel; st
           </button>
         ))}
       </div>
-      {tab === "content" && <ContentTab block={block} funnel={funnel} step={step} dispatch={dispatch} />}
+      {tab === "content" && <ContentTab block={block} funnel={funnel} step={step} version={version} dispatch={dispatch} />}
       {tab === "style" && <StyleTab block={block} dispatch={dispatch} />}
       {tab === "unlock" && <UnlockTab block={block} step={step} dispatch={dispatch} />}
     </div>

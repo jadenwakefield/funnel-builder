@@ -6,6 +6,7 @@
 // The editor uses the same context in "editor" mode, where nothing ticks.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { VersionKey } from "@/lib/abtest";
 import type { Block, Funnel, Step, Trigger } from "@/lib/types";
 import type { Track } from "@/runtime/useTrackView";
 
@@ -36,6 +37,7 @@ export type Runtime = {
   isPreview: boolean;
   previewUnlocked: boolean;
   funnel: Funnel;
+  version?: VersionKey; // public page: which half of an A/B test this fan sees
   step: Step;
   state: RuntimeState;
   openFormId: string | null;
@@ -119,6 +121,7 @@ export function LiveRuntime({
   step,
   onGoToStep,
   isPreview,
+  version,
   track = noop,
   children,
 }: {
@@ -126,6 +129,7 @@ export function LiveRuntime({
   step: Step;
   onGoToStep: (stepId: string) => void;
   isPreview: boolean;
+  version?: VersionKey;
   track?: Track; // the public page's stats (useTrackView); nothing in the preview
   children: ReactNode;
 }) {
@@ -225,6 +229,7 @@ export function LiveRuntime({
       isPreview,
       previewUnlocked: false,
       funnel,
+      version,
       step,
       state,
       openFormId,
@@ -240,7 +245,7 @@ export function LiveRuntime({
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, step, isPreview, state, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
+    [funnel, version, step, isPreview, state, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

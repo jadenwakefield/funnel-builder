@@ -14,7 +14,7 @@ import {
   parseTrackBody,
   rangeStart,
 } from "../stats.ts";
-import { biggestDrop, daysOf, pathOf, pressesOf, safeZone, sourcesOf, taggedLink, todayIn, type ActionRow } from "../report.ts";
+import { biggestDrop, daysOf, pathOf, pressesOf, safeZone, sourcesOf, taggedLink, testOf, todayIn, type ActionRow } from "../report.ts";
 import { sourceName, sourceOf, tidy } from "../source.ts";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -117,6 +117,7 @@ test("formatDuration and formatPercent", () => {
   assert.equal(formatPercent(null), "–");
   assert.equal(formatPercent(0), "0%");
   assert.equal(formatPercent(0.25), "25%");
+  assert.deepEqual([0.0997, 0.998, 1].map(formatPercent), ["10%", "99%", "100%"]);
   assert.equal(formatPercent(0.0333), "3.3%");
 });
 
@@ -248,4 +249,20 @@ test("taggedLink: reads back as the same source", () => {
   assert.equal(url, "https://artist.com/song?from=qr&campaign=sydney%20show");
   assert.deepEqual(from(new URL(url).search), { source: "qr", campaign: "sydney show" });
   assert.equal(taggedLink("https://artist.com/song", "", ""), "https://artist.com/song");
+});
+
+test("testOf: each version's people and joins, or presses when there's no form", () => {
+  const block = (id: string, type: string, more: object = {}) => ({ id, type, props: { text: "One" }, style: {}, ...more });
+  const funnel = (...blocks: object[]) => ({ steps: [{ id: S1, name: "Watch", slug: "watch", type: "page", blocks }] }) as unknown as Parameters<typeof testOf>[0];
+  const heading = block("h", "heading", { test: { id: "t1", props: { text: "Two" } } });
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const row = (version: string, visitors: number, joined: number, pressed: number, test_id = "t1") => ({ test_id, version, visitors, joined, pressed, first_at: "2026-12-10T00:00:00Z" });
+  const rows = [row("a", 500, 25, 90), row("b", 500, 75, 80), row("b", 999, 999, 999, "older")];
+  const r = testOf(funnel(heading, block("f", "form")), rows, now)!;
+  assert.deepEqual([r.goal, r.page, r.words, r.a, r.b, r.verdict.winner], ["join", "Watch", { a: "One", b: "Two" }, { visitors: 500, wins: 25 }, { visitors: 500, wins: 75 }, "b"]);
+  const noForm = testOf(funnel(heading), rows, now)!;
+  assert.deepEqual([noForm.goal, noForm.a.wins, noForm.b.wins, noForm.verdict.winner], ["press", 90, 80, null]);
+  assert.equal(testOf(funnel(heading), [], now)!.verdict.early, true);
+  assert.equal(testOf(funnel(block("h", "heading")), rows, now), null);
+  assert.equal(testOf(null, rows, now), null);
 });

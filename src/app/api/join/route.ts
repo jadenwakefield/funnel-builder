@@ -1,3 +1,4 @@
+import { withVersion } from "@/lib/abtest";
 import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -54,7 +55,8 @@ export async function POST(request: Request) {
 
   // The live copy of the funnel, to find the form and the consent line it shows.
   const { data: funnel } = await admin.rpc("get_published_funnel", { p_slug: slug });
-  const f = funnel as Funnel | null;
+  // In an A/B test, the version this fan saw: the consent saved must be the line they read.
+  const f = funnel ? withVersion(funnel as Funnel, body.version === "b" ? "b" : "a") : null;
   const step = f?.steps.find((s) => s.id === stepId);
   const form = step ? findForm(step.blocks, formId) : null;
   if (!f || !step || !form) return fail("This page has changed. Refresh and try again.", 404);

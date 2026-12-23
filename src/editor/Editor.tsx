@@ -31,6 +31,7 @@ import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
 import { publishFunnel, saveDraft } from "@/app/actions/funnels";
 import { BLOCKS, blockName } from "@/blocks/registry";
+import { settleTest, withVersion } from "@/lib/abtest";
 import { checkFunnel, type Issue } from "@/lib/checks";
 import type { BlockType, Funnel } from "@/lib/types";
 import { findBlock, type ListRef } from "@/lib/tree";
@@ -112,10 +113,12 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
   }, [save.kind]);
 
   // From the publish checklist: open the page, select the block, bring it into view.
+  const shown = useMemo(() => withVersion(funnel, state.version), [funnel, state.version]);
   const jumpTo = useCallback((issue: Issue) => {
     dispatch({ type: "selectStep", stepId: issue.stepId });
     if (!issue.blockId) return;
     dispatch({ type: "select", id: issue.blockId });
+    dispatch({ type: "showVersion", version: issue.version ?? "a" });
     setSheet("right");
     setTimeout(() => document.getElementById(`fb-${issue.blockId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   }, []);
@@ -178,8 +181,8 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
 
         <main className="min-w-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
           <Canvas
-            funnel={funnel}
-            step={step}
+            funnel={shown}
+            step={shown.steps.find((s) => s.id === step.id) ?? step}
             selectedId={state.selectedId}
             device={device}
             previewUnlocked={previewUnlocked}
@@ -190,7 +193,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
         </main>
 
         <Panel side="right" open={sheet === "right"} onClose={() => setSheet(null)} title={selected ? "Block settings" : "Page settings"}>
-          <Settings key={selected?.id ?? "page"} funnel={funnel} step={step} block={selected} dispatch={dispatch} />
+          <Settings key={selected?.id ?? "page"} funnel={funnel} step={step} block={selected} version={state.version} dispatch={dispatch} />
         </Panel>
       </div>
 
@@ -254,7 +257,7 @@ function TopBar({
   const [showHistory, setShowHistory] = useState(false);
   const publish = () =>
     startPublish(async () => {
-      const sent = state.funnel;
+      const sent = settleTest(state.funnel, live);
       try {
         const res = await publishFunnel(funnelId, sent);
         if (res.ok) setLive(sent);

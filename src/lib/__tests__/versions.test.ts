@@ -36,6 +36,14 @@ test("pages: added, removed, renamed, without listing their blocks", () => {
   assert.deepEqual(diff(base, doc([], { steps: [{ ...base.steps[0], name: "Start" }] })), ["Renamed a page"]);
 });
 
+test("an A/B test: started, changed, ended", () => {
+  const withTest = (id: string, title: string) => doc([{ ...blk("a", "hero", { title: "One", image: "x" }), test: { id, props: { title } } } as Block, ...base.steps[0].blocks.slice(1)]);
+  assert.deepEqual(diff(base, withTest("t", "Two")), ["Started an A/B test on Hero"]);
+  assert.deepEqual(diff(withTest("t", "Two"), base), ["Ended the A/B test on Hero"]);
+  assert.deepEqual(diff(withTest("t", "Two"), withTest("t", "Three")), ["Changed Hero"]);
+  assert.deepEqual(diff(withTest("t", "Two"), withTest("other", "Two")), []);
+});
+
 test("look, name and long lists", () => {
   assert.deepEqual(diff(base, { ...base, name: "New", theme: { ...base.theme, accent: "#000" } }), ["Changed the look or share settings", "Renamed the funnel"]);
   assert.deepEqual(diff(doc([]), doc([blk("1", "hero"), blk("2", "links"), blk("3", "form"), blk("4", "text"), blk("5", "text")])), ["Added Hero, Links and 2 more"]);

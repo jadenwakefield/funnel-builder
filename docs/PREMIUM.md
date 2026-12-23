@@ -72,3 +72,22 @@ a tip, where they came from, what they press, and links to share.
 - "Start again" can now be undone too.
 - What changed is worked out in `src/lib/versions.ts` (pure, tested with
   `npm run test:checks`). No database changes.
+
+## 6. A/B tests (`premium-6-ab-test`)
+
+- Pick a block, press **Test a second version**, change the words, photo, video or
+  button. Once published, half the fans see each version. One test at a time in a
+  funnel, so it's always clear what made the difference.
+- A fan stays on the version they first saw (kept in their own browser, no cookie).
+  The server picks for new fans, so there's no flash of the other version. For a
+  returning fan the page waits blank until theirs is in place (`holdScript`).
+- **Stats** shows both versions: how many saw each and how many joined (or pressed
+  a button, if the funnel has no form). It names a winner only after 7 days, 100
+  fans on each side, 10 results, and at 99% sure. Before that it says it's too early.
+- Changing either version and publishing starts the count again (`settleTest`), so
+  numbers from two different pages never mix.
+- Forms: the consent line saved is the one from the version the fan saw. The gift
+  is shared by both versions.
+- Database update `0010_ab_tests.sql` (needs 0009). Before it runs online, tests
+  still show to fans but nothing is counted, so run it first.
+- Logic in `src/lib/abtest.ts`, tested with `npm run test:checks`.
