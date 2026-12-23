@@ -11,7 +11,7 @@ import { useTrackView } from "@/runtime/useTrackView";
 export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: string }) {
   const router = useRouter();
   const step = funnel.steps.find((s) => s.id === stepId) ?? funnel.steps[0];
-  useTrackView(funnel.id, step.id); // visit analytics (live pages only, not the preview)
+  const track = useTrackView(funnel.id, step.id); // visit analytics (live pages only, not the preview)
   // Blocks link to steps by id; the address uses the step's slug.
   const goToStep = useCallback(
     (id: string) => {
@@ -21,7 +21,7 @@ export function PublicFunnel({ funnel, stepId }: { funnel: Funnel; stepId: strin
     [funnel, router],
   );
   return (
-    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false}>
+    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} track={track}>
       <PageRoot theme={funnel.theme} className="min-h-dvh">
         {/* Each page fades in, so moving between steps feels like one flow. */}
         <div key={step.id} className="fb-fade">

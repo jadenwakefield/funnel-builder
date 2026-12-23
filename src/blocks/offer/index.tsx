@@ -42,7 +42,7 @@ export const offer: BlockDef = {
             className={`${themedButton} mt-2 w-full`}
             onClick={() => {
               if (rt.mode !== "live") return;
-              rt.click(block.id);
+              rt.click(block.id, [str(p.buttonLabel, "Buy now"), str(p.name)].filter(Boolean).join(": "));
               if (/^https?:\/\//.test(link)) window.open(link, "_blank", "noopener,noreferrer");
             }}
           >

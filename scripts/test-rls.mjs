@@ -121,6 +121,36 @@ try {
 
   // Draft edits don't change the live copy until the next publish.
   await a.client.rpc("save_funnel_draft", { p_funnel_id: fA, p_doc: doc(slugA, [stepA1]) });
+  // Stats (0006, 0009): the server writes, the artist reads their own numbers.
+  const [fan1, fan2, visit1, visit2, view1, view2, view3] = Array.from({ length: 7 }, () => randomUUID());
+  const seen = (who, view, visitor, visit, more) =>
+    who.rpc("track_view", { p_funnel_id: fA, p_step_id: stepA1, p_visitor_id: visitor, p_visit_id: visit, p_view_id: view, p_ip_hash: `rls-${run}`, ...more });
+  const did = (who, view, type, block = "", label = "") => who.rpc("track_action", { p_view_id: view, p_type: type, p_block_id: block, p_label: label });
+  const insta = { p_source: "instagram", p_campaign: "bio" };
+  check("visitors and artists can't count visits themselves", !!(await seen(anon, view1, fan1, visit1, insta)).error && !!(await seen(a.client, view1, fan1, visit1, insta)).error);
+  const v1 = await seen(admin, view1, fan1, visit1, insta);
+  check("a visit is saved with where it came from", v1.data === true, v1.error?.message);
+  check("the older call without a source still works", (await seen(admin, view2, fan2, visit2, {})).data === true);
+  await seen(admin, view3, fan1, visit1, { p_source: "instagram", p_campaign: null });
+  check("a source that isn't a plain name is refused", !!(await seen(admin, randomUUID(), fan1, visit1, { p_source: "https://x.com/<b>", p_campaign: null })).error);
+  check("visitors and artists can't record actions themselves", !!(await did(anon, view1, "join")).error && !!(await did(a.client, view1, "join")).error);
+  for (const [v, t, b, l] of [[view1, "play", "v1"], [view1, "play", "v1"], [view1, "click", "b1", "Tickets"], [view3, "join", "f1"], [randomUUID(), "join", "f1"]]) await did(admin, v, t, b, l);
+  check("a made-up action is refused", !!(await did(admin, view1, "hack")).error);
+  const kept = await a.client.from("funnel_actions").select("type").eq("funnel_id", fA);
+  check("each action counts once a view, and only on a real view", kept.data?.map((r) => r.type).sort().join() === "click,join,play", JSON.stringify(kept.data ?? kept.error));
+  check("another artist and visitors see no actions", ((await b.client.from("funnel_actions").select("type")).data?.length ?? 0) === 0 && ((await anon.from("funnel_actions").select("type")).data?.length ?? 0) === 0);
+  check("artists can't change or remove actions", !!(await a.client.from("funnel_actions").delete().eq("funnel_id", fA)).error && !!(await a.client.from("funnel_actions").update({ label: "x" }).eq("funnel_id", fA)).error);
+  const src = await a.client.rpc("funnel_sources", { p_since: null });
+  check("sources: a fan who joins on a later page counts for where they came from", src.data?.some((r) => r.campaign === "bio" && r.visitors === 1 && r.joined === 1) && !src.data.some((r) => !r.source), JSON.stringify(src.data ?? src.error));
+  const acts = await a.client.rpc("funnel_action_stats", { p_since: null });
+  const of = (t) => acts.data?.find((r) => r.type === t && r.block_id === null)?.visitors;
+  check("actions: people are counted once, with everyone who visited beside them", of("view") === 1 && of("play") === 1 && of("join") === 1, JSON.stringify(acts.data ?? acts.error));
+  const perDay = await a.client.rpc("funnel_days", { p_since: null, p_tz: "Australia/Sydney" });
+  check("visitors a day adds up", perDay.data?.reduce((n, r) => n + r.visitors, 0) === 2, JSON.stringify(perDay.data ?? perDay.error));
+  const others = await Promise.all([b.client.rpc("funnel_sources", { p_since: null }), b.client.rpc("funnel_action_stats", { p_since: null }), b.client.rpc("funnel_days", { p_since: null, p_tz: "UTC" })]);
+  check("another artist gets none of these numbers", others.every((r) => r.data?.length === 0));
+  check("visitors can't ask for stats", !!(await anon.rpc("funnel_sources", { p_since: null })).error);
+
   const live2 = await anon.rpc("get_published_funnel", { p_slug: slugA });
   check("deleting a draft page leaves the live funnel alone", live2.data?.steps?.length === 2);
 

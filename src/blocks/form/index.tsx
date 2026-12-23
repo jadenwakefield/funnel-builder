@@ -51,6 +51,14 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
   const email = useRef<HTMLInputElement>(null);
 
+  // Stats: a pop-up or card form counts as opened when it shows, one on the
+  // page when they start filling it in.
+  const { formSeen } = rt;
+  const opens = p.display === "popup" || p.display === "card";
+  useEffect(() => {
+    if (opens) formSeen(block.id);
+  }, [opens, formSeen, block.id]);
+
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (rt.mode !== "live" || sending) return;
@@ -97,7 +105,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       }
       setSending(false);
     }
-    rt.join(fan);
+    rt.join(fan, block.id);
     if (inCard) {
       onDone?.();
     } else if (p.after === "step" && str(p.afterStep)) {
@@ -121,7 +129,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 text-left">
+    <form onSubmit={onSubmit} onFocus={() => formSeen(block.id)} noValidate className="flex flex-col gap-3 text-left">
       {(str(p.heading) || str(p.intro)) && (
         <div className="mb-2 text-center">
           {str(p.heading) && <p className="text-[1.6rem] leading-tight font-bold tracking-tight text-balance">{str(p.heading)}</p>}

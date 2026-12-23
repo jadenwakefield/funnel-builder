@@ -56,7 +56,7 @@ function openFormBlock(rt: Runtime, id: string) {
 
 export function runAction(rt: Runtime, blockId: string, p: Props) {
   if (rt.mode !== "live") return;
-  rt.click(blockId);
+  rt.click(blockId, str(p.label) || str(p.buttonLabel));
   switch (p.action) {
     case "next":
       return rt.nextStep();

@@ -249,7 +249,7 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
   };
   const press = () => {
     if (!inCard) return runAction(rt, block.id, p);
-    rt.click(block.id);
+    rt.click(block.id, str(p.label) || str(p.buttonLabel));
     go(rt.state.joined && rt.state.fan ? "done" : "form");
   };
   const sparkle = celebrate && !moved;
@@ -287,7 +287,7 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
       )}
       {stage === "done" && (
         <div key="done" className="fb-fade">
-          <InboxView p={inboxProps} live fan={rt.state.fan} compact onChangeEmail={() => go("form")} onExtra={() => rt.click(block.id)} />
+          <InboxView p={inboxProps} live fan={rt.state.fan} compact onChangeEmail={() => go("form")} onExtra={() => rt.click(block.id, str(inboxProps.extraLabel))} />
         </div>
       )}
       {stage === "reward" && (

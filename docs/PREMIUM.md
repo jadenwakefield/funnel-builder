@@ -33,3 +33,29 @@ What was added on the `premium-*` branches, and why. Each branch builds on the o
 - **Countdown dates** are now saved with the artist's time zone. The artist picks "Ends at the same moment" or "Ends at that time on their clock" (songs come out at midnight in each country). Dates saved before this have no zone and still end on the fan's own clock, as they always did, until the date is picked again. `src/lib/moment.ts`.
 - New countdowns start as a fixed date. The per-fan timer is still there, with a tip to only use it for offers that really end.
 - A Hero with no photo glows in the brand colour, and its text shadow now suits light looks.
+
+## 4. Where fans come from, and where they stop (`premium-4-stats`)
+
+The stats page now opens one funnel in depth: visitors a day, how far people
+get (visited, played, unlocked, opened the form, joined), the biggest drop with
+a tip, where they came from, what they press, and links to share.
+
+- **Needs database update 0009** (`supabase/migrations/0009_fan_sources.sql`).
+  Applied on this computer only. It only adds things, so the code can go online
+  before or after it. Before it runs, visits are still counted as they are today
+  and the new parts of the stats page are empty.
+- **Source**, in this order: the artist's own tag (`?from=qr&campaign=sydney show`,
+  or the usual `utm_source` and `utm_campaign`), the app the page is open in,
+  then the name of the site that linked here. It is set when a visit starts and
+  stays for the whole visit. Code: `src/lib/analytics/source.ts`.
+- **Privacy**: never the full address a fan came from, no IP address, no cookies
+  on fans. "Joined" is saved against a random visitor number, never the fan.
+- **What fans do** goes through `track` (`src/runtime/useTrackView.ts`), called by
+  `LiveRuntime` only. A new block that has a button calls `rt.click(block.id, label)`
+  and shows up under "What they press" by itself.
+- **Two sign-up numbers.** "Sign-ups" at the top counts new fans on the list.
+  "Joined" counts people who sent the form, so a fan who was already on the list
+  is in the second and not the first.
+- The artist's time zone is kept in a `tz` cookie on the builder, so "today" is
+  their today.
+- QR codes are drawn by `uqr` (small, MIT, no other packages).

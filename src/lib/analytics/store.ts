@@ -1,13 +1,36 @@
 import "server-only";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { listMyFunnels, type FunnelSummary } from "@/lib/funnels";
+import { listMyFunnels, loadPublished, type FunnelSummary } from "@/lib/funnels";
+import { daysOf, pathOf, pressesOf, sourcesOf, todayIn, type ActionRow, type DayRow, type SourceRow } from "./report";
 import { funnelNumbers, rangeStart, type FunnelNumbers, type Range, type SignupRow, type StatRow, type StepInfo } from "./stats";
 
 // The analytics page's reads, as the signed-in artist (RLS: own rows only).
 // Visits come from funnel_stats() (funnel_events). Sign-ups come from
 // fan_contacts: each fan is counted once, on the funnel and page they last
 // joined from, in the range they first joined.
+
+// One funnel in depth. Before database update 0009 its functions aren't there
+// yet, and those parts are simply empty.
+export async function loadDetail(funnel: FunnelSummary, range: Range, zone: string) {
+  await io();
+  const now = new Date();
+  const since = rangeStart(range, now)?.toISOString() ?? null;
+  const supabase = await createClient();
+  const [sources, actions, days, live] = await Promise.all([
+    supabase.rpc("funnel_sources", { p_since: since }).eq("funnel_id", funnel.id),
+    supabase.rpc("funnel_action_stats", { p_since: since }).eq("funnel_id", funnel.id),
+    supabase.rpc("funnel_days", { p_since: since, p_tz: zone }).eq("funnel_id", funnel.id),
+    funnel.publishedAt ? loadPublished(funnel.slug) : null,
+  ]);
+  const actionRows = (actions.data ?? []) as ActionRow[];
+  return {
+    days: days.error ? null : daysOf(funnel.id, days.data as DayRow[], range, todayIn(zone, now)),
+    path: pathOf(funnel.id, live, actionRows),
+    sources: sourcesOf(funnel.id, (sources.data ?? []) as SourceRow[]),
+    presses: pressesOf(funnel.id, actionRows),
+  };
+}
 
 export type FunnelAnalytics = { funnel: FunnelSummary; numbers: FunnelNumbers };
 

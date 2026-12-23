@@ -14,6 +14,8 @@ import {
   parseTrackBody,
   rangeStart,
 } from "../stats.ts";
+import { biggestDrop, daysOf, pathOf, pressesOf, safeZone, sourcesOf, taggedLink, todayIn, type ActionRow } from "../report.ts";
+import { sourceName, sourceOf, tidy } from "../source.ts";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -80,7 +82,11 @@ test("parseTrackBody: a view needs five ids", () => {
     visitorId: A,
     visitId: B,
     viewId: A,
+    source: "",
+    campaign: "",
   });
+  const tagged = parseTrackBody({ t: "view", f: F, s: S1, vr: A, vs: B, v: A, src: "TikTok", cmp: "Bio!" });
+  assert.ok(tagged?.t === "view" && tagged.source === "tiktok" && tagged.campaign === "bio");
   assert.equal(parseTrackBody({ t: "view", f: F, s: S1, vr: A, vs: B }), null);
   assert.equal(parseTrackBody({ t: "view", f: "x", s: S1, vr: A, vs: B, v: A }), null);
 });
@@ -157,4 +163,89 @@ test("funnelNumbers: no visits yet, and pages that were removed", () => {
       [S2, "Removed page"],
     ],
   );
+});
+
+const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+const from = (search: string, referrer = "", ua = PHONE) => sourceOf(search, referrer, ua, ["www.artist.com"]);
+
+test("sourceOf: the artist's own tag wins, then the app, then the site's name", () => {
+  assert.deepEqual(from("?from=Instagram&campaign=Summer Tour!", "https://t.co/x"), { source: "instagram", campaign: "summer tour" });
+  assert.deepEqual(from("?utm_source=ig&utm_campaign=bio"), { source: "instagram", campaign: "bio" });
+  assert.equal(from("", "https://l.facebook.com/", PHONE + " Instagram 400.0").source, "instagram");
+  assert.equal(from("", "https://l.instagram.com/?u=secret").source, "instagram");
+  assert.equal(from("", "https://www.google.com.au/").source, "google");
+  assert.equal(from("", "https://blog.example.org/my/private/page?id=9").source, "blog.example.org");
+  assert.equal(from("", "https://artist.com/shows").source, "your website");
+  assert.equal(from("").source, "direct");
+  assert.equal(from("", "https://notinstagram.com/").source, "notinstagram.com");
+});
+
+test("tidy: always fits the database's check", () => {
+  for (const v of ["  <b>Hi</b> ", "Zoë's Ad", "-x", "ä", "a".repeat(99), "a b".repeat(30)]) {
+    const s = tidy(v, 40);
+    assert.ok(s === "" || /^[a-z0-9][a-z0-9 ._-]{0,39}$/.test(s), JSON.stringify(s));
+  }
+  assert.equal(tidy(5, 40), "");
+  assert.equal(sourceName("tiktok"), "TikTok");
+  assert.equal(sourceName("blog.example.org"), "blog.example.org");
+  assert.equal(sourceName("sydney show"), "Sydney show");
+});
+
+test("nextVisit keeps where the visit started", () => {
+  const start = { ...nextVisit(null, 1_000, () => "v1"), from: { source: "tiktok", campaign: "bio" } };
+  assert.deepEqual(nextVisit(start, 2_000, () => "v2"), { id: "v1", at: 2_000, from: { source: "tiktok", campaign: "bio" } });
+  assert.equal(nextVisit(start, 1_000 + VISIT_GAP_MS, () => "v2").from, undefined);
+});
+
+test("parseTrackBody: actions are from the list and their text is cut short", () => {
+  assert.deepEqual(parseTrackBody({ t: "do", v: A, a: "click", b: "b1", l: " Tickets " }), { t: "do", viewId: A, action: "click", blockId: "b1", label: "Tickets" });
+  assert.deepEqual(parseTrackBody({ t: "do", v: A, a: "play" }), { t: "do", viewId: A, action: "play", blockId: "", label: "" });
+  assert.equal(parseTrackBody({ t: "do", v: A, a: "view" }), null);
+  assert.equal(parseTrackBody({ t: "do", v: "x", a: "play" }), null);
+  const long = parseTrackBody({ t: "do", v: A, a: "click", b: "b".repeat(99), l: "l".repeat(99) });
+  assert.ok(long?.t === "do" && long.blockId.length === 40 && long.label.length === 80);
+});
+
+const act = (type: ActionRow["type"], visitors: number, block_id: string | null = null, label: string | null = null): ActionRow => ({ funnel_id: F, type, block_id, label, visitors });
+const blk = (type: string, more = {}) => ({ id: type, type, props: {}, style: {}, ...more }) as never;
+
+test("pathOf: a step shows if the funnel has it, even at zero", () => {
+  const funnel = { steps: [{ blocks: [blk("section", { children: [[blk("video")]] }), blk("form")] }] } as never;
+  const path = pathOf(F, funnel, [act("view", 40), act("form", 10), act("join", 5), act("form", 7, "form", "")]);
+  assert.deepEqual(path.map((s) => [s.key, s.people, s.share]), [["view", 40, 1], ["play", 0, 0], ["form", 10, 0.25], ["join", 5, 0.125]]);
+  assert.deepEqual(pathOf(F, null, []).map((s) => s.key), ["view"]);
+});
+
+test("biggestDrop: the worst step, and nothing with too few visitors", () => {
+  const rows = [act("view", 100), act("play", 80), act("form", 20), act("join", 15)];
+  const drop = biggestDrop(pathOf(F, null, rows));
+  assert.equal(drop?.from.key, "play");
+  assert.equal(drop?.to.key, "form");
+  assert.equal(drop?.lost, 0.75);
+  assert.equal(biggestDrop(pathOf(F, null, [act("view", 19), act("play", 1)])), null);
+  assert.equal(biggestDrop([]), null);
+});
+
+test("sourcesOf and pressesOf: added up, biggest first, this funnel only", () => {
+  const row = (source: string, campaign: string, visitors: string, joined: string, funnel_id = F) => ({ funnel_id, source, campaign, visitors, joined });
+  const lines = sourcesOf(F, [row("direct", "", "4", "0"), row("instagram", "bio", "3", "1"), row("instagram", "story", "6", "2"), row("tiktok", "", "99", "9", A)]);
+  assert.deepEqual(lines.map((l) => [l.source, l.visitors, l.joined]), [["instagram", 9, 3], ["direct", 4, 0]]);
+  assert.deepEqual(lines[0].campaigns.map((c) => c.name), ["story", "bio"]);
+  assert.deepEqual(pressesOf(F, [act("click", 9), act("click", 2, "a", "Buy"), act("click", 5, "b", "Spotify"), act("click", 1, "c", "")]).map((p) => p.label), ["Spotify", "Buy"]);
+});
+
+test("daysOf: every day is there, in order, across a month end", () => {
+  const days = daysOf(F, [{ funnel_id: F, day: "2026-03-01", visitors: "3" }], "7d", "2026-03-02");
+  assert.deepEqual(days.map((d) => d.day), ["2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
+  assert.equal(days[5].visitors, 3);
+  assert.equal(todayIn("Australia/Sydney", new Date("2026-03-01T14:00:00Z")), "2026-03-02");
+  assert.equal(safeZone("Not/AZone"), "Australia/Sydney");
+  assert.equal(safeZone("Europe/London"), "Europe/London");
+});
+
+test("taggedLink: reads back as the same source", () => {
+  const url = taggedLink("https://artist.com/song", "qr", "sydney show");
+  assert.equal(url, "https://artist.com/song?from=qr&campaign=sydney%20show");
+  assert.deepEqual(from(new URL(url).search), { source: "qr", campaign: "sydney show" });
+  assert.equal(taggedLink("https://artist.com/song", "", ""), "https://artist.com/song");
 });
