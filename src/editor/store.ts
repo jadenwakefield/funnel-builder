@@ -218,7 +218,7 @@ export function reducer(s: EditorState, a: Action): EditorState {
       return fixSelection({ ...s, funnel: next, past: [...s.past, s.funnel], future: rest, lastKey: null });
     }
     case "replace":
-      return initState(a.funnel);
+      return commit(s, a.funnel, null, { stepId: (a.funnel.steps.find((st) => st.id === s.stepId) ?? a.funnel.steps[0]).id, selectedId: null });
   }
 }
 

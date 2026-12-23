@@ -23,17 +23,20 @@ export async function listMyFunnels(): Promise<FunnelSummary[]> {
   return (data ?? []).map((f) => ({ id: f.id, name: f.name, slug: f.slug, status: f.status, updatedAt: f.updated_at, publishedAt: f.published_at }));
 }
 
-export type DraftResult = { funnel: Funnel; publishedAt: string | null } | null;
+// live: what fans see now, to tell the artist what isn't published yet.
+export type DraftResult = { funnel: Funnel; publishedAt: string | null; live: Funnel | null } | null;
 
 export async function loadDraft(funnelId: string): Promise<DraftResult> {
   await io();
   if (!/^[0-9a-f-]{36}$/i.test(funnelId)) return null;
   const supabase = await createClient();
-  const { data: f } = await supabase.from("funnels").select("id, name, slug, theme, published_at").eq("id", funnelId).maybeSingle();
+  const { data: f } = await supabase.from("funnels").select("id, name, slug, theme, published_at, published").eq("id", funnelId).maybeSingle();
   if (!f) return null;
   const { data: steps } = await supabase.from("funnel_steps").select("id, name, slug, type, draft").eq("funnel_id", funnelId).order("position");
+  const live = f.published as Funnel | null;
   return {
     publishedAt: f.published_at,
+    live: live && { ...live, theme: { ...DEFAULT_THEME, ...live.theme } },
     funnel: {
       id: f.id,
       name: f.name,

@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Eye,
   ExternalLink,
+  History,
   LayoutList,
   Lock,
   Monitor,
@@ -29,19 +30,21 @@ import {
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
 import { publishFunnel, saveDraft } from "@/app/actions/funnels";
-import { BLOCKS } from "@/blocks/registry";
+import { BLOCKS, blockName } from "@/blocks/registry";
 import { checkFunnel, type Issue } from "@/lib/checks";
 import type { BlockType, Funnel } from "@/lib/types";
 import { findBlock, type ListRef } from "@/lib/tree";
+import { describeChanges } from "@/lib/versions";
 import { Canvas, type Device } from "./Canvas";
 import { Settings } from "./Settings";
 import { draftChannel } from "./channel";
+import { HistoryDialog } from "./HistoryDialog";
 import { PublishDialog, type PublishView } from "./PublishDialog";
 import { initState, reducer, starterFunnel, type Action, type EditorState } from "./store";
 
 export type SaveStatus = { kind: "saved" } | { kind: "saving" } | { kind: "error"; message: string };
 
-export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt: string | null }) {
+export function Editor({ initial, publishedAt, live }: { initial: Funnel; publishedAt: string | null; live: Funnel | null }) {
   const [state, dispatch] = useReducer(reducer, initial, initState);
   const [device, setDevice] = useState<Device>("phone");
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
@@ -158,6 +161,7 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
         save={save}
         funnelId={funnelId}
         initialPublishedAt={publishedAt}
+        initialLive={live}
         device={device}
         setDevice={setDevice}
         previewUnlocked={previewUnlocked}
@@ -211,6 +215,7 @@ function TopBar({
   save,
   funnelId,
   initialPublishedAt,
+  initialLive,
   device,
   setDevice,
   previewUnlocked,
@@ -223,6 +228,7 @@ function TopBar({
   save: SaveStatus;
   funnelId: string;
   initialPublishedAt: string | null;
+  initialLive: Funnel | null;
   device: Device;
   setDevice: (d: Device) => void;
   previewUnlocked: boolean;
@@ -243,10 +249,15 @@ function TopBar({
   const checking = useDeferredValue(state.funnel);
   const issues = useMemo(() => checkFunnel(checking), [checking]);
   const toFix = issues.filter((i) => i.level === "fix").length;
+  const [live, setLive] = useState(initialLive);
+  const upToDate = useMemo(() => !!live && describeChanges(live, checking, blockName).length === 0, [live, checking]);
+  const [showHistory, setShowHistory] = useState(false);
   const publish = () =>
     startPublish(async () => {
+      const sent = state.funnel;
       try {
-        const res = await publishFunnel(funnelId, state.funnel);
+        const res = await publishFunnel(funnelId, sent);
+        if (res.ok) setLive(sent);
         setPublished(res.ok ? { at: res.publishedAt, slug: res.slug } : { ...published, error: res.error });
         setView(res.ok ? { kind: "live", slug: res.slug } : null);
       } catch {
@@ -322,7 +333,7 @@ function TopBar({
           aria-label="Start again"
           className={`${iconBtn} hidden sm:block`}
           onClick={() => {
-            if (window.confirm("Start again with the example funnel? This replaces every page of this draft. The live funnel stays as it is until you publish.")) {
+            if (window.confirm("Start again with the example funnel? This replaces every page of this draft. The live funnel stays as it is until you publish, and Undo brings your draft back.")) {
               const { id, name, slug } = state.funnel;
               dispatch({ type: "replace", funnel: { ...starterFunnel(), id, name, slug } });
             }
@@ -330,6 +341,23 @@ function TopBar({
         >
           <RotateCcw className="size-4" />
         </button>
+        {published.at && (
+          <button type="button" title="Versions: see or bring back an earlier one" aria-label="Versions" className={iconBtn} onClick={() => setShowHistory(true)}>
+            <History className="size-4" />
+          </button>
+        )}
+        {showHistory && (
+          <HistoryDialog
+            draft={state.funnel}
+            onClose={() => setShowHistory(false)}
+            onRestore={(old) => {
+              // The funnel keeps its own id and web address.
+              const { id, slug } = state.funnel;
+              dispatch({ type: "replace", funnel: { ...old, id, slug } });
+              setShowHistory(false);
+            }}
+          />
+        )}
 
         <a
           href={`/edit/${funnelId}/preview/${stepId}`}
@@ -352,12 +380,12 @@ function TopBar({
         </button>
         <button
           type="button"
-          disabled={publishing}
+          disabled={publishing || upToDate}
           onClick={() => (checkFunnel(state.funnel).some((i) => i.level === "fix") ? setView({ kind: "check", thenPublish: true }) : publish())}
-          title="Put this draft live at its web address"
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          title={upToDate ? "Fans already see this version" : "Put this draft live at its web address"}
+          className={`rounded-md px-3 py-1.5 text-sm font-semibold ${upToDate && !publishing ? "bg-zinc-100 text-zinc-600" : "bg-blue-600 text-white disabled:opacity-60"}`}
         >
-          {publishing ? "Publishing…" : <>Publish{published.at && <span className="hidden sm:inline"> changes</span>}</>}
+          {publishing ? "Publishing…" : upToDate ? "Published" : <>Publish{published.at && <span className="hidden sm:inline"> changes</span>}</>}
         </button>
         <PublishDialog
           view={view}

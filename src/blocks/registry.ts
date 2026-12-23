@@ -34,6 +34,9 @@ export const BLOCKS: BlockDef[] = [
 
 export const REGISTRY = Object.fromEntries(BLOCKS.map((b) => [b.type, b])) as Record<BlockType, BlockDef>;
 
+// A block's name in the editor. An old version may hold a type that's gone.
+export const blockName = (type: BlockType) => REGISTRY[type]?.label ?? type;
+
 export const DEFAULT_STYLE: BlockStyle = {
   align: "left",
   spaceAbove: "s",

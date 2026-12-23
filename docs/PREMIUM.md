@@ -59,3 +59,16 @@ a tip, where they came from, what they press, and links to share.
 - The artist's time zone is kept in a `tz` cookie on the builder, so "today" is
   their today.
 - QR codes are drawn by `uqr` (small, MIT, no other packages).
+
+## 5. Versions (`premium-5-versions`)
+
+- Every publish has always kept a full copy (`funnel_versions`). The clock button
+  in the editor's top bar now shows the last 20: when, what changed, how it looked
+  on a phone, and "Bring this version back".
+- Bringing one back replaces the **draft** only. Undo reverses it, and fans see
+  nothing until the artist publishes. The funnel keeps its web address.
+- "Not live yet" lists what's changed since the last publish. The Publish button
+  says "Published" when there's nothing new.
+- "Start again" can now be undone too.
+- What changed is worked out in `src/lib/versions.ts` (pure, tested with
+  `npm run test:checks`). No database changes.

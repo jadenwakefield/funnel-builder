@@ -13,8 +13,7 @@ import { ImageField } from "@/editor/Settings";
 import { buildStarter, fillStarter, STARTERS, type Starter, type StarterDetails, type StarterKind } from "@/editor/starters";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Funnel, Theme } from "@/lib/types";
-import { EditorRuntime } from "@/runtime/context";
-import { BlockList, PageRoot } from "@/runtime/RenderPage";
+import { PhonePreview } from "@/editor/PhonePreview";
 import { StarterThumb } from "./StarterThumb";
 
 export function StarterGallery({ lastArtist, lastLook }: { lastArtist: string; lastLook: Partial<Theme> | null }) {
@@ -171,19 +170,10 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
 
 // The first page, drawn by the same code fans get. Nothing in it can be pressed.
 function LivePreview({ funnel }: { funnel: Funnel }) {
-  const step = funnel.steps[0];
   return (
     <div className="mx-auto w-full max-w-[390px] lg:sticky lg:top-6 lg:self-start">
       <p className="mb-2 text-center text-xs font-medium text-zinc-500">How it looks to fans</p>
-      <div className="h-[min(46rem,calc(100dvh-7rem))] overflow-y-auto rounded-[2rem] border-[6px] border-zinc-900 bg-zinc-900 shadow-xl [scrollbar-width:none]">
-        <div inert className="pointer-events-none">
-          <EditorRuntime funnel={funnel} step={step} previewUnlocked={false}>
-            <PageRoot theme={funnel.theme} className="min-h-[44rem]">
-              <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
-            </PageRoot>
-          </EditorRuntime>
-        </div>
-      </div>
+      <PhonePreview funnel={funnel} className="h-[min(46rem,calc(100dvh-7rem))]" />
     </div>
   );
 }
