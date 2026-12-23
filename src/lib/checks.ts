@@ -8,6 +8,7 @@
 
 import { consentLine } from "./consent.ts";
 import { parseEmbed } from "./embeds.ts";
+import { momentOf } from "./moment.ts";
 import { showDay, upcoming } from "./shows.ts";
 import { allBlocks } from "./tree.ts";
 import type { Block, Funnel, Props, Step } from "./types";
@@ -30,13 +31,16 @@ function plays(b: Block): boolean {
 
 // Words a new block or example funnel starts with, that no fan should read.
 const EXAMPLE: Partial<Record<Block["type"], Record<string, string[]>>> = {
-  hero: { artist: ["Your artist name"], title: ["Song title"] },
+  hero: { artist: ["Your artist name"], title: ["Song title", "Your title"] },
   heading: { text: ["Your headline here"] },
   text: { text: ["Write something here. Use **bold**, *italic* and [links](https://example.com)."] },
-  offer: { name: ["Tour shirt"] },
+  offer: { name: ["Tour shirt", "Your title"] },
 };
 
 // Blocks whose props hold a button action (src/blocks/button).
+// The Reward block's default list (src/blocks/reward).
+const EXAMPLE_REWARD = "Behind-the-scenes video\nExclusive photo pack\nEarly access to new music";
+
 const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
 
 const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
@@ -79,10 +83,11 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
           break;
         case "countdown":
           if (p.mode === "fixed") {
-            const t = Date.parse(str(p.date));
-            if (!Number.isFinite(t)) add("fix", "The countdown has no end date.", b);
+            const t = momentOf(str(p.date), p.clock === "fan" ? "fan" : "same");
+            if (t === null) add("fix", "The countdown has no end date.", b);
             else if (t <= now) add("fix", "The countdown's end date has already passed.", b);
           }
+          if (p.mode !== "fixed") add("tip", "This timer starts fresh for each fan. Only use it if the offer really ends for them at zero, or give it a fixed date.", b);
           if (p.atZero === "step") {
             if (hasStep(p.step)) reached.add(str(p.step));
             else add("fix", "Pick the page the countdown goes to at zero.", b);
@@ -98,6 +103,7 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
       }
 
       checkList(b, p);
+      if (b.type === "reward" && str(p.items) === EXAMPLE_REWARD) add("tip", "Check the list of what fans get. It's still the example, and they'll expect every item.", b);
 
       for (const [key, words] of Object.entries(EXAMPLE[b.type] ?? {})) {
         if (words.includes(str(p[key]))) add("fix", `This still has the example words: ${quote(str(p[key]))}.`, b);

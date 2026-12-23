@@ -1,6 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
+import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel, Theme } from "@/lib/types";
 import { DEFAULT_THEME } from "@/editor/theme";
 
@@ -40,6 +41,20 @@ export async function loadDraft(funnelId: string): Promise<DraftResult> {
       theme: { ...DEFAULT_THEME, ...(f.theme as Partial<Theme>) },
       steps: (steps ?? []).map((s) => ({ id: s.id, name: s.name, slug: s.slug, type: "page", blocks: s.draft as Block[] })),
     },
+  };
+}
+
+// The artist name and look from the funnel they worked on last, so a new one
+// starts out matching.
+export async function lastUsed(): Promise<{ artist: string; look: Partial<Theme> | null }> {
+  const [latest] = await listMyFunnels();
+  const draft = latest ? await loadDraft(latest.id) : null;
+  if (!draft) return { artist: "", look: null };
+  const names = draft.funnel.steps.flatMap((s) => allBlocks(s.blocks)).map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""));
+  const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = draft.funnel.theme;
+  return {
+    artist: names.find((n) => n && n !== "Your artist name") ?? "",
+    look: { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont },
   };
 }
 

@@ -36,7 +36,9 @@ export default function Home() {
         </form>
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <NewFunnelButton />
+        <div className="flex justify-end">
+          <NewFunnelButton />
+        </div>
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading your funnels…</p>}>
           <FunnelList />
         </Suspense>

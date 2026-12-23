@@ -3,8 +3,8 @@
 // this file is pure state.
 
 import { DEFAULT_STYLE, newBlock, REGISTRY } from "@/blocks/registry";
-import { DEFAULT_THEME } from "./theme";
-export { DEFAULT_THEME };
+import { slugify } from "@/lib/slug";
+import { buildStarter, fillStarter } from "./starters";
 import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock } from "@/lib/types";
 import {
   canContain,
@@ -15,7 +15,6 @@ import {
   locate,
   mapBlocks,
   moveBlock,
-  newId,
   newStepId,
   parentType,
   removeBlock,
@@ -53,17 +52,6 @@ export type Action =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "replace"; funnel: Funnel };
-
-export function slugify(s: string) {
-  return (
-    s
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "page"
-  );
-}
 
 function uniqueSlug(base: string, taken: string[]) {
   let slug = base;
@@ -243,92 +231,5 @@ function fixSelection(s: EditorState): EditorState {
 
 // ---------- starter funnel -------------------------------------------------
 
-function make(type: BlockType, props: Props = {}, extra: Partial<Block> = {}): Block {
-  const b = newBlock(type);
-  return { ...b, props: { ...b.props, ...props }, ...extra };
-}
-
-const centred = (more: Partial<BlockStyle> = {}): BlockStyle => ({ ...DEFAULT_STYLE, align: "center", ...more });
-
-export type StarterKind = "song" | "video";
-
-// "Song or music video → inbox → merch": shows the main features. Anyone can
-// change all of it. The video one is for fans sent a link to a music video.
-export function starterFunnel(kind: StarterKind = "song"): Funnel {
-  const inboxId = newStepId();
-  const merchId = newStepId();
-  const song = kind === "video" ? make("video", { title: "Music video" }) : make("music", { title: "New single" });
-  const form = make("form", {
-    display: "popup",
-    heading: kind === "video" ? "Where should we send your fan pack?" : "Where should we send your free download?",
-    after: "step",
-    afterStep: inboxId,
-  });
-  const giftButton = make(
-    "button",
-    { label: "Get the free download", action: "form", form: form.id },
-    {
-      style: centred(),
-      unlock: {
-        when: [{ kind: "listened", blockId: song.id, seconds: 30 }],
-        whileLocked: "show_locked",
-        lockedLabel: "Keep listening to unlock",
-      },
-    },
-  );
-
-  return {
-    id: newId(),
-    name: kind === "video" ? "Music video" : "New single",
-    slug: kind === "video" ? "music-video" : "new-single",
-    theme: DEFAULT_THEME,
-    steps: [
-      {
-        id: newStepId(),
-        name: kind === "video" ? "Watch" : "Listen",
-        slug: kind === "video" ? "watch" : "listen",
-        type: "page",
-        blocks:
-          kind === "video"
-            ? [
-                make("hero", { title: "Song title", eyebrow: "Watch the official music video" }),
-                song,
-                make(
-                  "reward",
-                  { label: "Get the fan pack", action: "form", form: form.id },
-                  { unlock: { when: [{ kind: "listened", blockId: song.id, seconds: 30 }], whileLocked: "show_locked", lockedLabel: "" } },
-                ),
-                form,
-              ]
-            : [
-                make("heading", { text: "New single out now", size: "big" }, { style: centred() }),
-                make("text", { text: "Press play. Listen for 30 seconds and the free download unlocks." }, { style: centred({ textColour: "muted" }) }),
-                song,
-                giftButton,
-                form,
-              ],
-      },
-      {
-        id: inboxId,
-        name: "You're in",
-        slug: "thanks",
-        type: "page",
-        blocks: [
-          make("inbox", {}),
-          make("button", { label: "Grab the shirt", action: "step", step: merchId }, { style: centred({ width: "narrow", spaceAbove: "l" }) }),
-        ],
-      },
-      {
-        id: merchId,
-        name: "Merch",
-        slug: "merch",
-        type: "page",
-        blocks: [
-          make("heading", { text: "Only this week", size: "medium" }, { style: centred() }),
-          make("countdown", { mode: "evergreen", minutes: 15, atZero: "message", message: "The offer has ended." }, { style: centred() }),
-          make("offer", {}, { style: { ...DEFAULT_STYLE, spaceAbove: "m" } }),
-        ],
-      },
-    ],
-  };
-}
+// "Start again" in the editor. New funnels pick a starter at /new.
+export const starterFunnel = (): Funnel => fillStarter(buildStarter("song", newBlock), {});

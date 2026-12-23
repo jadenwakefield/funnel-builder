@@ -24,3 +24,12 @@ What was added on the `premium-*` branches, and why. Each branch builds on the o
 - A button set to "Open an email form" now also works when the form is on the page or inside the Reward card: it scrolls to it.
 - Photos kept with the builder (`/media/...`) now show in the Image, Section and Offer blocks too.
 - Tests: `npm run test:checks`.
+
+## 3. Starters (`premium-3-starters`)
+
+- **/new**: pick what the funnel is for (music video, new song, coming soon, all your links, tour, merch drop, join the list, blank), add your name, title, link and photo, and watch the real page fill in beside it. Everything is optional.
+- The artist name and look start from the funnel worked on last.
+- `src/editor/starters.ts` holds them. Each has gaps like `{artist}`; `fillStarter` fills them. Keep the words true for any artist: no made-up deadlines, prices, reviews or promises. The old example had "Only this week" over a 15-minute timer; that's gone.
+- **Countdown dates** are now saved with the artist's time zone. The artist picks "Ends at the same moment" or "Ends at that time on their clock" (songs come out at midnight in each country). Dates saved before this have no zone and still end on the fan's own clock, as they always did, until the date is picked again. `src/lib/moment.ts`.
+- New countdowns start as a fixed date. The per-fan timer is still there, with a tip to only use it for offers that really end.
+- A Hero with no photo glows in the brand colour, and its text shadow now suits light looks.

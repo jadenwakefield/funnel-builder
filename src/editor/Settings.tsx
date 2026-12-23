@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, ChevronRight, ImageUp, Loader2, Plus, Trash2 } from
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
 import { REGISTRY } from "@/blocks/registry";
 import { items } from "@/blocks/shared";
+import { toInput, withOffset } from "@/lib/moment";
 import type { Field } from "@/blocks/types";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
@@ -47,7 +48,7 @@ function blockLabel(b: Block) {
 // ---------- photo field ----------------------------------------------------------
 // Upload a photo (shrunk in the browser first), drop one on the box, or paste a link.
 
-function ImageField({ label, help, value, onChange }: { label: string; help?: string; value: string; onChange: (v: string) => void }) {
+export function ImageField({ label, help, value, onChange }: { label: string; help?: string; value: string; onChange: (v: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
@@ -267,7 +268,7 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
     case "datetime":
       return (
         <Row label={field.label} help={field.help}>
-          <input type="datetime-local" className={input} value={String(v)} onChange={(e) => onChange(e.target.value)} />
+          <input type="datetime-local" className={input} value={toInput(String(v))} onChange={(e) => onChange(withOffset(e.target.value))} />
         </Row>
       );
     case "textarea":
