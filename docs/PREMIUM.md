@@ -97,3 +97,10 @@ a tip, where they came from, what they press, and links to share.
 - An older slip in the Artist OS sign-in: about 1 in 60 double taps on a first
   visit said "belongs to a different account". Nobody could get in wrongly; only
   the message was wrong. Database update `0011_sign_in_double_tap.sql` fixes it.
+
+## 8. Review (`premium-8-review`)
+
+- "Before you go live" now gives a tip when a form promises something ("Send it to
+  me", or a Reward card) but no gift link is set.
+- A new funnel remembers the artist's name even if the last one was a links page.
+- A/B tests: the page waits for a returning fan's version without a React warning.

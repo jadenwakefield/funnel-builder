@@ -69,8 +69,10 @@ export function keepVersion(testId: string, version: VersionKey) {
 export function holdScript(testId: string, picked: VersionKey): string {
   const other = picked === "a" ? "b" : "a";
   const key = JSON.stringify(keyOf(testId)).replace(/</g, "\\u003c");
-  return `try{if(localStorage.getItem(${key})==="${other}"){var d=document.documentElement;d.setAttribute("data-fb-hold","");setTimeout(function(){d.removeAttribute("data-fb-hold")},4000)}}catch(e){}`;
+  return `try{if(localStorage.getItem(${key})==="${other}"){var s=document.createElement("style");s.id="fb-hold";s.textContent=".fb-fade{visibility:hidden!important;animation:none!important}";document.head.appendChild(s);setTimeout(function(){s.remove()},4000)}}catch(e){}`;
 }
+
+export const showPage = () => document.getElementById("fb-hold")?.remove();
 
 export const pickVersion = (): VersionKey => (Math.random() < 0.5 ? "a" : "b");
 

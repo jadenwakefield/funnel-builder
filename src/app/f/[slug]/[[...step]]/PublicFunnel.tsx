@@ -3,7 +3,7 @@
 import { funnelPath } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { findTest, keepVersion, keptVersion, withVersion, type VersionKey } from "@/lib/abtest";
+import { findTest, keepVersion, keptVersion, showPage, withVersion, type VersionKey } from "@/lib/abtest";
 import type { Funnel } from "@/lib/types";
 import { LiveRuntime } from "@/runtime/context";
 import { BlockList, PageRoot } from "@/runtime/RenderPage";
@@ -22,7 +22,7 @@ function useVersion(testId: string | undefined, picked: VersionKey): VersionKey 
   }, [testId, version]);
   // The right version is on the page: show it (holdScript in abtest.ts).
   useLayoutEffect(() => {
-    if (!testId || (keptVersion(testId) ?? version) === version) document.documentElement.removeAttribute("data-fb-hold");
+    if (!testId || (keptVersion(testId) ?? version) === version) showPage();
   }, [testId, version]);
   return version;
 }

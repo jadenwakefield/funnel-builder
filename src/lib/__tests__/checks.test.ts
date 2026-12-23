@@ -21,7 +21,7 @@ test("a finished funnel has nothing to fix and no tips", () => {
       block("hero", "hero", { artist: "Jo", title: "Home", image: "https://x.test/a.jpg" }),
       block("v", "video", { url: YT }),
       block("r", "reward", { label: "Get it", action: "form", form: "form" }, { unlock: after(30, "v") }),
-      joinForm({ display: "card", after: "step", afterStep: "in" }),
+      joinForm({ display: "card", after: "step", afterStep: "in", gift: "https://x.test/song.zip" }),
     ]),
     page("in", [block("i", "inbox", { title: "You're in" })]),
   );
@@ -86,6 +86,13 @@ test("forms nobody can open, and gifts without a real link", () => {
   assert.equal(fixes(funnel(page("one", [joinForm({ display: "card" }), block("b", "button", { action: "form", form: "form" })]))).length, 1);
   assert.equal(fixes(funnel(page("one", [joinForm({ gift: "song.zip" })]))).length, 1);
   assert.equal(fixes(funnel(page("one", [joinForm({ after: "step", afterStep: "" })]))).length, 1);
+});
+
+test("a promise with nothing to give gets a tip", () => {
+  const promised = (p: Props) => tips(funnel(page("one", [joinForm(p)]))).some((t) => /promised something/.test(t));
+  assert.equal(promised({ buttonLabel: "Send it to me" }), true);
+  assert.equal(promised({ buttonLabel: "Free Download", gift: "https://x.test/song.zip" }), false);
+  assert.equal(promised({ buttonLabel: "Join the list" }), false);
 });
 
 test("countdowns: no date, a past date, a future date", () => {

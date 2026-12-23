@@ -163,6 +163,10 @@ function checkPages(funnel: Funnel, now: number): Issue[] {
         else add("fix", "Pick the page fans go to after they join.", b);
       }
       if (str(p.gift) && !isWeb(p.gift)) add("fix", "The gift needs a full link, like https://example.com/song.zip. Fans get no download until it does.", b);
+      // The page offers them something, and nothing here hands it over.
+      if (!str(p.gift) && (openers.some((x) => x.type === "reward") || /\b(send|download)\b/i.test(str(p.buttonLabel)))) {
+        add("tip", "Fans are promised something here, but nothing is set to give them. Add its link under \"Gift to send\", or email it to them yourself.", b);
+      }
       if (!/unsubscribe/i.test(consentLine(p))) add("tip", "Tell fans in the consent text that they can unsubscribe.", b);
     }
 

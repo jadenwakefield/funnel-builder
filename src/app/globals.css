@@ -82,8 +82,6 @@ body {
 /* Pop-up: the backdrop fades, the sheet rises. */
 @keyframes fb-fade { from { opacity: 0; } to { opacity: 1; } }
 .fb-fade { animation: fb-fade 0.3s ease-out both; }
-/* A/B test: wait for this fan's own version (holdScript in lib/abtest.ts). */
-[data-fb-hold] .fb-fade { visibility: hidden; animation: none; }
 @keyframes fb-sheet {
   from { transform: translateY(40px); opacity: 0; }
   to { transform: none; opacity: 1; }
