@@ -123,3 +123,11 @@ a tip, where they came from, what they press, and links to share.
 - Saved with the look (`theme.pixelId`), so no database change. A wrong number is
   caught in "Before you go live".
 - Not in the artist's preview.
+
+## 11. Fans share it (`premium-11-share`)
+
+- Any button can open the phone's share menu ("Let fans share this with a
+  friend"). Where there's no share menu, it copies the link and says so.
+- Friends start at the funnel's first page. The link ends in `?from=friend`, so
+  the stats count them as "Shared by a fan".
+- New funnels made from a starter have "Send it to a friend" on their "You're in" page.
