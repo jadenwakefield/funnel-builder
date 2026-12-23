@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { SITE_URL } from "@/lib/site";
+import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Block, Funnel } from "@/lib/types";
@@ -11,16 +10,8 @@ import type { Block, Funnel } from "@/lib/types";
 // the browser, and the consent saved is the line this server works out from
 // the published form, not anything the browser sends.
 
-// The page is shown through the artist's own site (SITE_URL), so the sign-up
-// comes from there: allow that one site to post here, nothing else.
-function cors(request: Request): Record<string, string> {
-  const origin = request.headers.get("origin") ?? "";
-  if (!SITE_URL) return {};
-  const site = new URL(SITE_URL);
-  const allowed = [site.origin, `${site.protocol}//www.${site.host.replace(/^www\./, "")}`, `${site.protocol}//${site.host.replace(/^www\./, "")}`];
-  return allowed.includes(origin) ? { "access-control-allow-origin": origin, vary: "Origin" } : {};
-}
-
+// The page is shown through the artist's own site, so the sign-up comes
+// from there: cors() allows that one site to post here, nothing else.
 export function OPTIONS(request: Request) {
   const h = cors(request);
   if (!h["access-control-allow-origin"]) return new Response(null, { status: 403 });
@@ -68,8 +59,6 @@ export async function POST(request: Request) {
   const form = step ? findForm(step.blocks, formId) : null;
   if (!f || !step || !form) return fail("This page has changed. Refresh and try again.", 404);
 
-  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || request.headers.get("x-real-ip") || "";
-  const ipHash = ip ? createHash("sha256").update(`${ip}:${process.env.SUPABASE_SERVICE_ROLE_KEY}`).digest("hex").slice(0, 32) : null;
   const replaces = text(body.replaces, 36);
 
   const { data, error } = await admin.rpc("fan_join", {
@@ -81,7 +70,7 @@ export async function POST(request: Request) {
     p_phone: form.props.askPhone ? phone : "",
     p_city: form.props.askCity ? text(body.city, 80) : "",
     p_consent: consentLine(form.props),
-    p_ip_hash: ipHash,
+    p_ip_hash: ipHash(request),
     p_replaces: /^[0-9a-f-]{36}$/i.test(replaces) ? replaces : null,
   });
   if (error) {

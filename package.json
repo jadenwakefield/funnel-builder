@@ -12,7 +12,8 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "test:unlock": "node --test \"src/unlock/__tests__/*.test.ts\" \"src/lib/connect/__tests__/*.test.ts\""
+    "test:unlock": "node --test \"src/unlock/__tests__/*.test.ts\" \"src/lib/connect/__tests__/*.test.ts\"",
+    "test:analytics": "node --test \"src/lib/analytics/__tests__/*.test.ts\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
