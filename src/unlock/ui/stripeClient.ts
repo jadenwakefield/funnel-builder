@@ -3,8 +3,9 @@
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 
 // Stripe.js loads once per page, from js.stripe.com (it must never be bundled).
+// The payment is on the artist's own account, so Stripe.js needs its id too.
 let promise: Promise<Stripe | null> | null = null;
-export const getStripeJs = (publishableKey: string) => (promise ??= loadStripe(publishableKey));
+export const getStripeJs = (pay: { publishableKey: string; account: string }) => (promise ??= loadStripe(pay.publishableKey, { stripeAccount: pay.account }));
 
 export const appearance = {
   theme: "night" as const,

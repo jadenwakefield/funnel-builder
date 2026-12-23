@@ -1,68 +1,72 @@
-# The /unlock funnel
+# Unlock pages
 
-A coded funnel that sits beside the builder's own funnels. The existing funnels, the editor and the music-video page are untouched.
+A fan listens to a song, then enters their email. Everything after that is optional. Each artist makes their own pages in the builder, under **Unlock pages** and **Offers**. The builder's funnels and editor are separate and untouched.
 
-1. **Listen.** The song snippet must play for `UNLOCK_LISTEN_SECONDS` (30) before step 2 opens. Skipping ahead doesn't count.
-2. **Email unlock.** Email plus "listener or artist". The lead is saved, subscribed in Kit and tagged, and the free gift link shows straight away.
-3. **Tripwire.** "I'll cover the item, you cover shipping." The address gets Printful's live shipping price. The card is charged through Stripe's Payment Element and saved for later. The order bump is one tick box on the same charge.
-4. **One-click upsell.** The upsell is charged to the saved card, with nothing typed again. Accept, decline or a failed card all go to step 5.
-5. **Thank you.** The gift and bump links, the physical order's status, the upsell, and what's next.
+**All an unlock page needs is a song snippet, a title and a web address.** No Stripe, Printful, Kit or gift.
 
-Address: `/unlock` on the builder (fans.jadenwakefield.com/unlock). On jadenwakefield.com it needs one rule on the site, covered under "On jadenwakefield.com" below.
+## What fans see
+
+| The artist picks | Fans get |
+|---|---|
+| **Nothing yet** | Listen → email → "You're in" |
+| **A free download** | Listen → email → the download |
+| **A free physical item** | Listen → email → (an extra free download, if set) → the item, paying shipping and handling |
+| **Paid extras** (with any of these) | Up to 3 add-ons at one checkout, then a one-click upsell → thank you |
+
+- Skipping ahead in the song doesn't count towards the listening time.
+- An offer that can't be delivered yet is hidden, and the artist sees why on the page's settings. The page still works and still collects emails:
+  - Physical items need a connected printer (phase D).
+  - Anything paid needs the artist's Stripe, under **Connections**.
+- Fans go into the builder's **Fans** list, with the page's name, and into the spreadsheet download. Kit comes in phase E.
+- A draft opens only for its own artist. Trying a draft doesn't add a fan.
+
+**Address:** `fans.jadenwakefield.com/unlock/{your choice}`.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Pages | `src/app/unlock/` (`page.tsx` steps 1–2, `claim/` step 3, `offer/` step 4, `thanks/` step 5) |
-| Server functions (one Netlify function each) | `src/app/unlock/api/`: `optin` (Kit), `quote` (Printful shipping), `checkout` (Stripe), `oto` (Stripe off-session), `stripe-webhook` |
-| Settings (all from env vars) | `src/unlock/config.ts`, listed in `.env.example` |
-| Printer interface | `src/unlock/fulfilment/` (`types.ts` interface, `printful.ts`, `mock.ts`, `index.ts` picks one) |
-| After-payment step (paid, printer order, Kit tags) | `src/unlock/settle.ts` |
-| Database | `supabase/migrations/0004_unlock_funnel.sql`: `unlock_leads`, `unlock_orders` (server only, RLS on, no browser access) |
-| Tests | `npm run test:unlock` |
+| The artist's screens | `src/app/offers/`, `src/app/unlocks/` (not under `/unlock`, which is public); saving in `src/app/actions/unlocks.ts` |
+| Fans' pages | `src/app/unlock/[slug]/`: listen and join, `claim`, `offer`, `thanks` |
+| Server functions | `src/app/unlock/api/`: `optin`, `quote` (shipping), `checkout`, `oto` (upsell) |
+| What to show, and the cart | `src/unlock/flow.ts` |
+| Form checks | `src/unlock/forms.ts` |
+| Loading a page | `src/unlock/config.ts` |
+| After-payment step | `src/unlock/settle.ts` |
+| Printer interface | `src/unlock/fulfilment/` (only the pretend printer is switched on until phase D) |
+| Database | Migrations `0004`, `0005`, `0007`: `unlock_offers`, `unlock_funnels` (own rows only), `unlock_leads`, `unlock_orders` (server only) |
+| Tests | `npm run test:unlock`, and `npm run test:rls` for the database rules |
 
-**To move to a Shopify store later:** add `src/unlock/fulfilment/shopify.ts` implementing `FulfilmentProvider` (shipping quote plus create order), and pick it in `fulfilment/index.ts`. Nothing else changes.
+Song snippets are MP3 or M4A, up to 4 MB, because Netlify refuses bigger uploads. A direct link to a file also works.
 
 ## Money rules
 
-- **The price is worked out on the server**: live shipping, plus handling, plus the bump if ticked. If the price the buyer was shown has changed, the server refuses with "price changed" and nothing is charged.
-- **An order row is written before the charge.** Its id goes in the Stripe payment's metadata, so every payment has a fulfilment record.
-- **After payment**, the next page and Stripe's webhook both run the same safe step: mark it paid, create the Printful order (`external_id` = order id, so it's never made twice), then tag in Kit.
-- **If Printful fails:**
-  - The paid order stays in `unlock_orders` with `fulfilment_status = 'failed'` and the reason.
-  - The webhook answers 500, so Stripe retries for up to 3 days.
-  - To force a retry later: Stripe Dashboard > Developers > Webhooks > the event > **Resend**.
-- **The upsell charges once per order** (Stripe idempotency key). If the bank asks for a check, the buyer sees it on the page.
-- **Live keys are refused** unless `UNLOCK_LIVE=yes`. The mock printer is refused with live keys.
+- **Money goes to the artist's own Stripe account.** There's no platform fee. The saved card lives on that account too.
+- **The price is worked out on the server.** If it changed since the buyer saw it, nothing is charged.
+- **An order row is written before the charge**, with a copy of what was bought. Later edits to an offer don't change old orders.
+- **After payment**, the next page and Stripe's webhook both run the same safe step: mark it paid, then make the printer's order (never twice).
+- **"You haven't been charged" shows only when Stripe says so.** If we can't tell, the page says to wait and not pay again.
+- **The upsell charges once per order.** If the bank asks for a check, the buyer sees it on the page. An upsell can't be a physical item.
+- **The card is saved only when there's an upsell.**
+- **Live keys are refused** unless `UNLOCK_LIVE=yes`. The pretend printer is refused with live keys.
 
-## Set up in test mode
+## Put it online to collect emails
 
-1. **Database:** run `supabase/migrations/0004_unlock_funnel.sql` once in Supabase (SQL editor).
-2. **Stripe (test mode on):**
-   - Developers > API keys: copy the `pk_test_...` and `sk_test_...` keys into `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_SECRET_KEY`.
-   - Developers > Webhooks > Add destination:
-     - URL: `https://fans.jadenwakefield.com/unlock/api/stripe-webhook`
-     - Events: `payment_intent.succeeded` and `payment_intent.payment_failed`
-     - Copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
-3. **Printful:**
-   - Make the product in your Printful store (a "Manual order / API" store works).
-   - Open the product and its variant. The variant's id there is `UNLOCK_TRIPWIRE_SYNC_VARIANT_ID`. Use the store variant, not the catalog one.
-   - Settings > API: create a private token with Orders and Products access. That's `PRINTFUL_API_TOKEN`.
-   - Leave `PRINTFUL_CONFIRM_ORDERS` empty, so orders stay drafts: no charge and nothing printed.
-4. **Kit:**
-   - Settings > Developer: a v4 API key goes in `KIT_API_KEY`.
-   - Tags are created automatically: `unlock: opted in`, `unlock: listener` / `unlock: artist`, `unlock: tripwire buyer`, `unlock: bump buyer`, `unlock: upsell buyer`, `unlock: upsell declined`.
-   - In Kit, make an automation: when `unlock: opted in` is added, send the gift email. The page shows the gift link straight away as well.
-5. **Meta Pixel:** the Pixel id goes in `NEXT_PUBLIC_META_PIXEL_ID`. Events:
-   - Standard: PageView, ViewContent (listen), Lead (opt-in), InitiateCheckout, Purchase (tripwire).
-   - Custom: BumpPurchase, UpsellView, UpsellPurchase, UpsellDecline.
-   - Add the Pixel to your privacy policy.
-6. **The offer:** the `UNLOCK_*` settings in `.env.example`. Prices are US dollars ("9" or "9.50").
-7. **Where the settings go:**
-   - Netlify > Site configuration > Environment variables. Mark the keys secret. Then redeploy.
-   - On this computer, `.env.local`.
-   - To try the pages without Printful, set `UNLOCK_FULFILMENT=mock`: a pretend printer, test keys only.
+1. Run migrations `0004`, `0005` and `0007` online, in that order (`0006` is already there).
+2. Merge and deploy.
+3. In the builder: **Unlock pages > New unlock page**. Upload the snippet, pick the address, leave "Nothing yet" selected, save, **Preview**, then **Go live**.
+
+To use jadenwakefield.com/unlock/... as well, see the last section.
+
+## Selling, in test mode
+
+1. `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (test keys) in Netlify and `.env.local`.
+2. Stripe > Webhooks > Add destination > events from **Connected accounts**:
+   - URL: `https://fans.jadenwakefield.com/api/stripe/connect-webhook`
+   - Events: `account.updated`, `account.application.deauthorized`, `payment_intent.succeeded`, `payment_intent.payment_failed`
+   - The signing secret goes in `STRIPE_CONNECT_WEBHOOK_SECRET`.
+3. The artist connects Stripe under **Connections**.
+4. For physical items on this computer, set `UNLOCK_FULFILMENT=mock`: a pretend printer.
 
 ### Test cards (any future date, any CVC, any postcode)
 
@@ -73,36 +77,23 @@ Address: `/unlock` on the builder (fans.jadenwakefield.com/unlock). On jadenwake
 | 4000 0027 6000 3184 | The bank check every time, so the upsell shows the check too. |
 | 4000 0000 0000 9995 | Declined (insufficient funds): clean message, no charge, no order sent. |
 
-### Test checklist
+### Still to test
 
-- [ ] The snippet gate opens only after it has played, and skipping ahead doesn't open it.
-- [ ] The email shows up in Kit with the right tags. The gift link opens.
-- [ ] An Australian and a US address give different shipping (Printful's real rates).
-- [ ] Paying with and without the bump: the Stripe amount matches the page, and a Printful **draft** order exists.
-- [ ] The upsell accepted shows as a second payment on the same Stripe customer, with no card typed.
-- [ ] The upsell declined goes to thank-you, with no charge.
-- [ ] A declined card shows a message, with no order and no charge.
-- [ ] Closing the tab right after paying: the webhook still creates the Printful draft. Check Stripe > Webhooks shows 200.
-- [ ] `unlock_orders` in Supabase has the paid row and its `fulfilment_order_id`.
+- [ ] The webhook: close the tab right after paying, and the order should still turn to paid. It needs an online address.
+- [ ] Cards that ask for a bank check, and declined cards, on the new pages.
 
-## Going live (after the tests pass)
+## Going live with payments
 
-1. In Stripe live mode, copy the live keys and make the same webhook again in live mode. Its secret is different.
-2. In Netlify, put in the live `sk_live_`, `pk_live_` and `whsec_` values, and set `UNLOCK_LIVE=yes`.
-3. Set `PRINTFUL_CONFIRM_ORDERS=yes` so paid orders go straight to print. Printful charges your card on file.
-4. Make sure `UNLOCK_FULFILMENT` is empty (Printful).
-5. Redeploy. Do one real purchase with your own card, then refund it in Stripe.
+1. Put the live Stripe keys in Netlify, make the same webhook in live mode, and set `UNLOCK_LIVE=yes`.
+2. Make sure `UNLOCK_FULFILMENT` is empty.
+3. Redeploy. The artist connects Stripe again: test connections don't carry over.
+4. Do one real purchase, then refund it in Stripe.
 
 ## On jadenwakefield.com
 
-The site sends unknown addresses to the builder's funnels (`/* → /f/:splat`). `/unlock` needs its own two rules **above** that catch-all in the site's `netlify.toml`:
+The site sends unknown addresses to the builder's funnels (`/* → /f/:splat`). Unlock pages need their own rule **above** that catch-all in the site's `netlify.toml`:
 
 ```toml
-[[redirects]]
-  from = "/unlock"
-  to = "https://fans.jadenwakefield.com/unlock"
-  status = 200
-
 [[redirects]]
   from = "/unlock/*"
   to = "https://fans.jadenwakefield.com/unlock/:splat"
@@ -111,15 +102,8 @@ The site sends unknown addresses to the builder's funnels (`/* → /f/:splat`). 
 
 "unlock" is a reserved name in the builder, so no builder funnel can take that address.
 
-## Costs
+## Not included yet
 
-- No new monthly services.
-- **Stripe:** its fee per payment.
-- **Printful:** you pay for each order (the item plus shipping). The buyer's shipping covers the shipping part.
-- **Kit:** free plan up to its subscriber limit.
-- **Netlify:** functions run within the free allowance at this size.
-
-## Not included
-
-- The upsell is digital or a service. A physical upsell would need a second printer order and its own shipping.
-- Rate limits are per running copy of each function, plus a cap of 8 checkout tries an hour per lead. Stripe Radar handles card testing beyond that.
+- Unlock pages aren't counted in **Stats**. Sign-ups are.
+- Printful (phase D) and Kit (phase E).
+- Rate limits are per running copy of each function, plus 8 checkout tries an hour per fan and 20 sign-ups an hour per connection to a page.

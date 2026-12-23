@@ -1,104 +1,121 @@
 import { z } from "zod";
 import { AddressSchema, TokenSchema, toRecipient } from "@/unlock/address";
-import { getConfig } from "@/unlock/config";
-import { getFulfilment } from "@/unlock/fulfilment";
+import { pageById } from "@/unlock/config";
+import { buildCart, orderUpsell } from "@/unlock/flow";
+import { getFulfilment, type Recipient, type ShippingQuote } from "@/unlock/fulfilment";
 import { fail, ok, readBody, tooMany } from "@/unlock/http";
 import { errorText, log } from "@/unlock/log";
 import { CURRENCY, formatMoney, orderTotal } from "@/unlock/money";
-import { insertOrder, lastCustomerId, leadByToken, recentOrders, updateOrder } from "@/unlock/store";
-import { stripeFor } from "@/unlock/stripe";
+import { insertOrder, lastCustomerId, leadByToken, recentOrderCount, updateOrder } from "@/unlock/store";
+import { onAccount, stripe } from "@/unlock/stripe";
 
-// Step 3, the buyer presses Pay: work out the price here (live shipping +
-// handling + bump), write the order BEFORE any money moves, then make the
-// Stripe payment for the page to confirm. The card is saved for later
-// (setup_future_usage off_session) so the upsell is one click.
-// Stripe docs: payments/advanced/save-during-payment, payments/accept-a-payment-deferred.
+// The buyer presses Pay: work out the price here (add-ons, plus live shipping
+// and handling if something is posted), write the order BEFORE any money
+// moves, then make the Stripe payment on the artist's own account for the page
+// to confirm. The card is saved only when there's a one-click upsell to come.
+// Stripe docs: payments/advanced/save-during-payment, connect/direct-charges.
 
 const Body = z.object({
   leadToken: TokenSchema,
-  address: AddressSchema,
-  bump: z.boolean(),
+  address: AddressSchema.nullable(),
+  bumpIds: z.array(z.uuid()).max(3),
   expectedTotal: z.number().int().positive(), // what the buyer was shown
 });
 
 export async function POST(request: Request) {
-  const cfg = getConfig();
-  if (!cfg) return fail("not_ready", "Checkout isn't ready yet. Try again soon.", 503);
   if (tooMany(request, "checkout", 10)) return fail("slow_down", "Too many tries. Wait a few minutes and try again.", 429);
   const body = await readBody(request, Body);
-  if (!body) return fail("bad_input", "Check your address and try again.");
+  if (!body) return fail("bad_input", "Check your details and try again.");
   const lead = await leadByToken(body.leadToken);
-  if (!lead) return fail("no_lead", "Start again from the beginning.", 404);
+  const page = lead && (await pageById(lead.funnel_id));
+  if (!lead || !page) return fail("no_lead", "Start again from the beginning.", 404);
+  const cart = buildCart(page.plan, body.bumpIds);
+  if (!cart || !page.pay) return fail("changed", "This offer just changed. Reload the page. You haven't been charged.", 409);
 
   // Card-testing guard: a handful of tries an hour per person is plenty.
-  const recent = await recentOrders(lead.id, 60 * 60_000);
-  if (recent.length >= 8) {
-    log("checkout_limited", { lead: lead.id, tries: recent.length }, "error");
+  const tries = await recentOrderCount(lead.id, 60 * 60_000);
+  if (tries >= 8) {
+    log("checkout_limited", { lead: lead.id, tries }, "error");
     return fail("slow_down", "Too many tries. Wait an hour and try again, or use a different card.", 429);
   }
 
-  const printer = getFulfilment(cfg);
-  const recipient = toRecipient(body.address, lead.email);
-  let quote;
-  try {
-    quote = await printer.quoteShipping(recipient, [{ ref: cfg.tripwire.syncVariantId, quantity: 1 }]);
-  } catch (e) {
-    log("quote_failed", { lead: lead.id, country: body.address.country, error: errorText(e) }, "error");
-    return fail("no_shipping", "We couldn't work out shipping to that address. Check it and try again.", 422);
+  let recipient: Recipient | null = null;
+  let quote: ShippingQuote | null = null;
+  let provider: string | null = null;
+  if (cart.needsShipping) {
+    if (!body.address) return fail("bad_input", "Add your address and try again.");
+    recipient = toRecipient(body.address, lead.email);
+    try {
+      const printer = getFulfilment();
+      provider = printer.name;
+      quote = await printer.quoteShipping(recipient, cart.items.filter((i) => i.kind === "physical").map((i) => ({ ref: i.printful_variant_id ?? i.id, quantity: 1 })));
+    } catch (e) {
+      log("quote_failed", { lead: lead.id, country: body.address.country, error: errorText(e) }, "error");
+      return fail("no_shipping", "We couldn't work out shipping to that address. Check it and try again.", 422);
+    }
   }
-  const parts = { shippingCents: quote.cents, handlingCents: cfg.tripwire.handlingCents, bump: body.bump, bumpCents: cfg.bump.priceCents };
-  const total = orderTotal(parts);
+
+  const shippingCents = quote?.cents ?? 0;
+  const total = orderTotal({ shippingCents, handlingCents: cart.handlingCents, itemsCents: cart.itemsCents });
   if (total !== body.expectedTotal) {
-    // Never charge an amount the buyer wasn't shown.
+    // Never charge an amount the buyer wasn't shown. The page shows the new
+    // total if only shipping moved, or asks for a reload.
+    log("price_changed", { lead: lead.id, shown: body.expectedTotal, now: total });
     return Response.json(
-      { error: { code: "price_changed", message: `Shipping just changed. Your total is now ${formatMoney(total)}. Press Pay again to accept it.` }, shippingCents: quote.cents, shippingName: quote.name },
+      { error: { code: "price_changed", message: `The price just changed. The total is now ${formatMoney(total)}. You haven't been charged.` }, totalCents: total, shipping: quote && { shippingCents, shippingName: quote.name } },
       { status: 409, headers: { "cache-control": "no-store" } },
     );
   }
+  if (total < 50) return fail("too_small", "This order is too small to pay by card.", 422);
 
-  const stripe = stripeFor(cfg);
+  const { account } = page.pay;
+  const upsell = page.plan.upsell;
   try {
     const customer =
-      recent[0]?.stripe_customer_id ??
-      (await lastCustomerId(lead.id)) ??
-      (await stripe.customers.create({ email: lead.email, metadata: { unlock_lead_id: lead.id } }, { idempotencyKey: `unlock-customer-${lead.id}` })).id;
+      (await lastCustomerId(lead.id, account)) ??
+      (await stripe().customers.create({ email: lead.email, metadata: { unlock_lead_id: lead.id } }, onAccount(account, `unlock-customer-${lead.id}`))).id;
 
-    // The fulfilment record, before the charge.
+    // The order record, before the charge.
     const order = await insertOrder({
       lead_id: lead.id,
+      funnel_id: page.id,
+      artist_id: page.artistId,
+      stripe_account_id: account,
       email: lead.email,
       currency: CURRENCY,
-      shipping_cents: parts.shippingCents,
-      handling_cents: parts.handlingCents,
-      bump: parts.bump,
-      bump_cents: parts.bump ? parts.bumpCents : 0,
+      shipping_cents: shippingCents,
+      handling_cents: cart.handlingCents,
+      items: cart.items,
+      items_cents: cart.itemsCents,
+      upsell: upsell && orderUpsell(upsell),
       total_cents: total,
-      shipping_method: quote.methodId,
-      shipping_name: quote.name,
+      shipping_method: quote?.methodId ?? null,
+      shipping_name: quote?.name ?? null,
       recipient,
       stripe_customer_id: customer,
-      fulfilment_provider: printer.name,
+      fulfilment_provider: provider,
+      fulfilment_status: cart.needsShipping ? "pending" : "none",
     });
 
-    const pi = await stripe.paymentIntents.create(
+    const pi = await stripe().paymentIntents.create(
       {
         amount: total,
         currency: CURRENCY,
         customer,
-        setup_future_usage: "off_session",
+        ...(upsell ? { setup_future_usage: "off_session" as const } : {}),
         allowed_payment_method_types: ["card"],
         receipt_email: lead.email,
-        description: `${cfg.tripwire.name}: shipping${parts.bump ? ` + ${cfg.bump.name}` : ""}`,
+        description: cart.items.map((i) => (i.role === "free" ? `${i.name} (shipping)` : i.name)).join(" + "),
         // No `shipping` here: the page's Address Element sends it when the
         // buyer confirms, and Stripe refuses a client change to shipping set
         // with the secret key. The printer uses order.recipient, saved above.
-        metadata: { kind: "unlock_tripwire", order_id: order.id },
+        metadata: { kind: "unlock_order", order_id: order.id },
       },
-      { idempotencyKey: `unlock-tripwire-${order.id}` },
+      onAccount(account, `unlock-order-${order.id}`),
     );
     await updateOrder(order.id, { payment_intent_id: pi.id });
-    log("checkout_started", { order: order.id, payment: pi.id, cents: total, bump: parts.bump });
-    return ok({ clientSecret: pi.client_secret, orderToken: order.token, totalCents: total });
+    log("checkout_started", { order: order.id, payment: pi.id, cents: total, items: cart.items.length });
+    return ok({ clientSecret: pi.client_secret, orderToken: order.token });
   } catch (e) {
     log("checkout_failed", { lead: lead.id, error: errorText(e) }, "error");
     return fail("server", "Payment couldn't start. You haven't been charged. Try again in a moment.", 502);

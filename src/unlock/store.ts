@@ -1,14 +1,16 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { OrderItem, OrderUpsell } from "./flow";
 import type { Recipient } from "./fulfilment";
 
-// The unlock_leads and unlock_orders tables (supabase/migrations/0004).
+// The unlock_leads and unlock_orders tables (supabase/migrations/0004, 0007).
 // Service-role client only: these tables have no browser access at all.
 
 export type Lead = {
   id: string;
   token: string;
+  funnel_id: string | null;
   email: string;
   segment: "listener" | "artist";
   consent_text: string;
@@ -21,23 +23,27 @@ export type Order = {
   id: string;
   token: string;
   lead_id: string;
+  funnel_id: string | null;
+  artist_id: string | null;
+  stripe_account_id: string | null;
   email: string;
   status: "pending_payment" | "paid";
   currency: string;
   shipping_cents: number;
   handling_cents: number;
-  bump: boolean;
-  bump_cents: number;
+  items: OrderItem[];
+  items_cents: number;
+  upsell: OrderUpsell | null;
   total_cents: number;
-  shipping_method: string;
+  shipping_method: string | null;
   shipping_name: string | null;
-  recipient: Recipient;
+  recipient: Recipient | null;
   stripe_customer_id: string;
   payment_intent_id: string | null;
   payment_method_id: string | null;
   paid_at: string | null;
-  fulfilment_provider: string;
-  fulfilment_status: "pending" | "created" | "failed";
+  fulfilment_provider: string | null;
+  fulfilment_status: "none" | "pending" | "created" | "failed";
   fulfilment_order_id: string | null;
   fulfilment_error: string | null;
   fulfilment_attempts: number;
@@ -66,13 +72,20 @@ function must<T>(r: { data: T | null; error: { message: string } | null }, what:
   return r.data;
 }
 
-export async function insertLead(l: Pick<Lead, "email" | "segment" | "consent_text">): Promise<Lead> {
-  return must(await db().from("unlock_leads").insert({ ...l, token: newToken() }).select().single(), "insert lead") as Lead;
-}
-
-export async function setLeadKit(id: string, kit_status: Lead["kit_status"], kit_error: string | null): Promise<void> {
-  const { error } = await db().from("unlock_leads").update({ kit_status, kit_error }).eq("id", id);
-  if (error) throw new Error(`update lead: ${error.message}`);
+// Saves the lead and, on a live page, adds them to the artist's Fans list
+// (unlock_join, migration 0007). "too_many": a flood from one connection.
+export async function joinPage(l: { funnelId: string; email: string; segment: Lead["segment"]; consent: string; ipHash: string | null }): Promise<Lead | "too_many"> {
+  const { data, error } = await db().rpc("unlock_join", {
+    p_funnel_id: l.funnelId,
+    p_token: newToken(),
+    p_email: l.email,
+    p_segment: l.segment,
+    p_consent: l.consent,
+    p_ip_hash: l.ipHash,
+  });
+  if (error?.message.includes("too many")) return "too_many";
+  if (error || !data) throw new Error(`join: ${error?.message ?? "nothing came back"}`);
+  return data as Lead;
 }
 
 export async function leadByToken(token: string): Promise<Lead | null> {
@@ -88,38 +101,47 @@ export async function leadById(id: string): Promise<Lead | null> {
   return data as Lead | null;
 }
 
-export async function recentOrders(leadId: string, sinceMs: number): Promise<Pick<Order, "id" | "stripe_customer_id" | "status">[]> {
+export async function recentOrderCount(leadId: string, sinceMs: number): Promise<number> {
   const since = new Date(Date.now() - sinceMs).toISOString();
-  const { data, error } = await db()
-    .from("unlock_orders")
-    .select("id, stripe_customer_id, status")
-    .eq("lead_id", leadId)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false });
+  const { count, error } = await db().from("unlock_orders").select("id", { count: "exact", head: true }).eq("lead_id", leadId).gte("created_at", since);
   if (error) throw new Error(`recent orders: ${error.message}`);
-  return (data ?? []) as Pick<Order, "id" | "stripe_customer_id" | "status">[];
+  return count ?? 0;
 }
 
-export async function lastCustomerId(leadId: string): Promise<string | null> {
-  const { data } = await db().from("unlock_orders").select("stripe_customer_id").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+// The buyer's Stripe customer from an earlier order, on the same Stripe
+// account only: a customer on one account doesn't exist on another.
+export async function lastCustomerId(leadId: string, account: string): Promise<string | null> {
+  const { data } = await db()
+    .from("unlock_orders")
+    .select("stripe_customer_id")
+    .eq("lead_id", leadId)
+    .eq("stripe_account_id", account)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   return (data as { stripe_customer_id: string } | null)?.stripe_customer_id ?? null;
 }
 
 export type NewOrder = Pick<
   Order,
   | "lead_id"
+  | "funnel_id"
+  | "artist_id"
+  | "stripe_account_id"
   | "email"
   | "currency"
   | "shipping_cents"
   | "handling_cents"
-  | "bump"
-  | "bump_cents"
+  | "items"
+  | "items_cents"
+  | "upsell"
   | "total_cents"
   | "shipping_method"
   | "shipping_name"
   | "recipient"
   | "stripe_customer_id"
   | "fulfilment_provider"
+  | "fulfilment_status"
 >;
 
 export async function insertOrder(o: NewOrder): Promise<Order> {

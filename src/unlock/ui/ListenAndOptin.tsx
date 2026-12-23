@@ -2,8 +2,8 @@
 
 import * as RadioGroup from "@radix-ui/react-radio-group";
 import { useEffect, useRef, useState } from "react";
-import type { PublicConfig } from "../config";
-import { consentText } from "../copy";
+import type { PublicPage } from "../config";
+import { consentText, listenCopy } from "../copy";
 import { ListenTracker } from "../listen";
 import { btn, Card, input, Notice, Title } from "./parts";
 import { TrackOnce, track } from "./Pixel";
@@ -12,9 +12,9 @@ import { TrackOnce, track } from "./Pixel";
 // the email form opens. Listening is remembered for the visit, so a refresh
 // doesn't make the fan listen again.
 
-const KEY = "unlock:listened";
-
-export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
+export function ListenAndOptin({ pub }: { pub: PublicPage }) {
+  const KEY = `unlock:listened:${pub.slug}`;
+  const copy = listenCopy({ artist: pub.artist, seconds: pub.listenSeconds, gift: pub.giftName, item: pub.item?.name ?? null });
   const audio = useRef<HTMLAudioElement>(null);
   const tracker = useRef(new ListenTracker(pub.listenSeconds));
   const [listened, setListened] = useState(0);
@@ -26,7 +26,7 @@ export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
 
   useEffect(() => {
     if (sessionStorage.getItem(KEY) === "1") setUnlocked(true); // eslint-disable-line react-hooks/set-state-in-effect -- read once after mount
-  }, []);
+  }, [KEY]);
 
   const unlock = () => {
     setUnlocked(true);
@@ -57,14 +57,14 @@ export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
       const res = await fetch("/unlock/api/optin", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, segment, consent: true, company }),
+        body: JSON.stringify({ slug: pub.slug, email, segment, consent: true, company }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "That didn't work. Try again.");
-      if (!data.leadToken) return;
+      if (!data.leadToken) return setBusy(false);
       track("Lead", { content_name: pub.songTitle, segment });
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load per step: fresh server state and a Pixel PageView each page
-      window.location.assign(`/unlock/claim?l=${encodeURIComponent(data.leadToken)}`);
+      window.location.assign(`/unlock/${pub.slug}/claim?l=${encodeURIComponent(data.leadToken)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "That didn't work. Try again.");
       setBusy(false);
@@ -78,10 +78,16 @@ export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
     <div className="space-y-6">
       <TrackOnce event="ViewContent" params={{ content_name: pub.songTitle, content_category: "unlock" }} />
       <div>
-        <p className="text-center text-sm text-zinc-400">Unreleased</p>
+        {pub.label && <p className="text-center text-sm text-zinc-400">{pub.label}</p>}
         <Title>{pub.songTitle}</Title>
         <p className="mt-3 text-center text-zinc-300">
-          Press play. Listen for {pub.listenSeconds} seconds and your free gift unlocks: <span className="text-white">{pub.giftName}</span>.
+          {copy.promise}
+          {copy.reward && (
+            <>
+              {" "}
+              <span className="text-white">{copy.reward}</span>.
+            </>
+          )}
         </p>
       </div>
 
@@ -100,7 +106,7 @@ export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
       {unlocked && (
         <form onSubmit={submit} className="fb-unlock-in space-y-4">
           <Card className="space-y-4">
-            <h2 className="text-lg font-semibold text-white">Enter your email to unlock your free gift</h2>
+            <h2 className="text-lg font-semibold text-white">{copy.heading}</h2>
             <div>
               <label htmlFor="unlock-email" className="mb-1.5 block text-sm text-zinc-300">
                 Email
@@ -131,9 +137,9 @@ export function ListenAndOptin({ pub }: { pub: PublicConfig }) {
             <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
             {error && <Notice tone="error">{error}</Notice>}
             <button type="submit" className={btn} disabled={busy}>
-              {busy ? "Unlocking…" : "Unlock my gift"}
+              {busy ? copy.busy : copy.button}
             </button>
-            <p className="text-xs leading-snug text-zinc-500">{consentText(pub.artist)}</p>
+            <p className="text-xs leading-snug text-zinc-500">{consentText(pub.artist, !!pub.giftName || !!pub.item)}</p>
           </Card>
         </form>
       )}

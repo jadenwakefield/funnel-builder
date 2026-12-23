@@ -1,17 +1,17 @@
 import "server-only";
-import Stripe from "stripe";
-import type { UnlockConfig } from "./config";
+import { platformStripe, Stripe } from "@/lib/connect/stripe";
 
-// stripe-node 23 (API version pinned by the SDK). One client per key.
-let client: Stripe | null = null;
-let clientKey = "";
+// Everything is charged on the artist's own connected account ("direct
+// charges"): the money, the customer and the saved card are theirs, and no
+// platform fee is taken. Pass onAccount(...) with every Stripe call.
+// Stripe docs: connect/direct-charges, connect/authentication.
 
-export function stripeFor(cfg: UnlockConfig): Stripe {
-  if (!client || clientKey !== cfg.stripe.secretKey) {
-    client = new Stripe(cfg.stripe.secretKey, { maxNetworkRetries: 2, appInfo: { name: "jadenwakefield-unlock-funnel" } });
-    clientKey = cfg.stripe.secretKey;
-  }
-  return client;
+export function stripe(): Stripe {
+  const p = platformStripe();
+  if (!p.ok) throw new Error(p.problem);
+  return p.stripe;
 }
+
+export const onAccount = (account: string, idempotencyKey?: string): Stripe.RequestOptions => ({ stripeAccount: account, ...(idempotencyKey ? { idempotencyKey } : {}) });
 
 export { Stripe };

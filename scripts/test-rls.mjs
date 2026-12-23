@@ -203,6 +203,37 @@ try {
   await join(admin, `fan-${run}@example.com`);
   const back = await admin.from("fan_contacts").select("unsubscribed_at").eq("artist_id", a.id).single();
   check("joining again after unsubscribing is a fresh yes", back.data?.unsubscribed_at === null);
+
+  // Offers and unlock pages (migration 0007).
+  const offerRow = { kind: "digital", name: "Pack", price_cents: 900, download_url: "https://example.com/secret-pack.zip" };
+  const offA = await a.client.from("unlock_offers").insert(offerRow).select("id, artist_id").single();
+  check("artist can add an offer; artist_id comes from the session", offA.data?.artist_id === a.id, offA.error?.message);
+  const offB = await b.client.from("unlock_offers").insert(offerRow).select("id").single();
+  check("other artists can't see your offers", (await b.client.from("unlock_offers").select("id").eq("id", offA.data?.id)).data?.length === 0);
+  check("visitors can't read offers (or their download links)", ((await anon.from("unlock_offers").select("id")).data?.length ?? 0) === 0);
+  const slugU = `rls-u-${run}`;
+  const pageRow = { slug: slugU, song_title: "Song", artist_name: "A" };
+  const pgA = await a.client.from("unlock_funnels").insert(pageRow).select("id, artist_id, status").single();
+  check("artist can make an unlock page with no offers, as a draft", pgA.data?.artist_id === a.id && pgA.data?.status === "draft", pgA.error?.message);
+  check("two unlock pages can't share an address", (await b.client.from("unlock_funnels").insert(pageRow)).error?.code === "23505");
+  check("visitors can't read unlock pages directly", ((await anon.from("unlock_funnels").select("id")).data?.length ?? 0) === 0);
+  check("artists can't put a page live themselves", !!(await a.client.from("unlock_funnels").update({ status: "live" }).eq("id", pgA.data?.id)).error);
+  check("a page can't use another artist's offer", !!(await a.client.from("unlock_funnels").update({ free_offer_id: offB.data?.id }).eq("id", pgA.data?.id)).error);
+  check("a page can use the artist's own offer", !(await a.client.from("unlock_funnels").update({ free_offer_id: offA.data?.id }).eq("id", pgA.data?.id)).error);
+  check("a page can't go live without a snippet", !!(await admin.from("unlock_funnels").update({ status: "live" }).eq("id", pgA.data?.id)).error);
+  const joinUnlock = (who, email) =>
+    who.rpc("unlock_join", { p_funnel_id: pgA.data?.id, p_token: randomUUID().replace(/-/g, ""), p_email: email, p_segment: "listener", p_consent: "Yes", p_ip_hash: null });
+  const fansFrom = async () => (await admin.from("fan_contacts").select("id").eq("unlock_funnel_id", pgA.data?.id)).data?.length;
+  check("visitors and artists can't call unlock_join directly", !!(await joinUnlock(anon, `u1-${run}@example.com`)).error && !!(await joinUnlock(a.client, `u1-${run}@example.com`)).error);
+  const preview = await joinUnlock(admin, `u1-${run}@example.com`);
+  check("trying a draft page doesn't add a fan", !preview.error && (await fansFrom()) === 0, preview.error?.message);
+  await admin.from("unlock_funnels").update({ status: "live", audio_url: "https://example.com/a.mp3" }).eq("id", pgA.data?.id);
+  const joined = await joinUnlock(admin, `u2-${run}@example.com`);
+  check("joining on a live page adds the fan", !joined.error && (await fansFrom()) === 1, joined.error?.message);
+  check("artists and visitors can't read leads or orders", !(await a.client.from("unlock_leads").select("id")).data?.length && !(await a.client.from("unlock_orders").select("id")).data?.length && !(await anon.from("unlock_leads").select("id")).data?.length);
+  const goneOffer = await a.client.from("unlock_offers").delete().eq("id", offA.data?.id);
+  const afterDelete = await a.client.from("unlock_funnels").select("free_offer_id").eq("id", pgA.data?.id).single();
+  check("deleting an offer takes it off the page, and the page stays", !goneOffer.error && afterDelete.data?.free_offer_id === null, goneOffer.error?.message);
 } finally {
   await admin.storage.from("media").remove([`${a.id}/test-${run}.png`]).catch(() => {});
   await admin.auth.admin.deleteUser(a.id);

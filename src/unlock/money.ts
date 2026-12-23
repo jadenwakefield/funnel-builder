@@ -17,20 +17,20 @@ export function rateToCents(rate: string): number | null {
   return dollarsToCents(rate);
 }
 
-export type Totals = { shippingCents: number; handlingCents: number; bump: boolean; bumpCents: number };
+export type Totals = { shippingCents: number; handlingCents: number; itemsCents: number };
 
 export function orderTotal(t: Totals): number {
-  for (const n of [t.shippingCents, t.handlingCents, t.bumpCents]) {
+  for (const n of [t.shippingCents, t.handlingCents, t.itemsCents]) {
     if (!Number.isInteger(n) || n < 0) throw new Error(`Bad amount: ${n}`);
   }
-  return t.shippingCents + t.handlingCents + (t.bump ? t.bumpCents : 0);
+  return t.shippingCents + t.handlingCents + t.itemsCents;
 }
 
 export function formatMoney(cents: number): string {
   return `US$${(cents / 100).toFixed(2)}`;
 }
 
-// The one-click upsell may be charged only after the tripwire is paid, and
+// The one-click upsell may be charged only after the first order is paid, and
 // only once. "requires_action" means the bank asked the buyer to approve it,
 // so pressing again (which brings up the bank's check) is allowed.
 export function otoChargeable(o: { status: string; oto_status: string | null }): boolean {

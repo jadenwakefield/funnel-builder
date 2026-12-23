@@ -1,5 +1,8 @@
 import "server-only";
 
+// Not used yet: waits for each artist's own Kit (phase E). One shared key would
+// put every artist's fans in one Kit account. Until then fans go to the Fans list.
+
 // Kit (ConvertKit) API v4: https://developers.kit.com/api-reference
 // Header X-Kit-Api-Key. POST /v4/subscribers adds or updates by email
 // (active straight away). Tags are added by id, so names are looked up once

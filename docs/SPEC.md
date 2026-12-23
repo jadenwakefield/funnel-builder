@@ -407,26 +407,20 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
 - Sandbox Connect settings (Jaden, 18 Dec): sellers collect payments directly, website building or hosting, onboarding hosted by Stripe, the full Stripe Dashboard.
 - Stripe's sign-up makes each artist a Stripe login with a password and two-step sign-in, even in test mode. Live mode also asks for ID.
 
-**B. Per-artist /unlock settings in the database.**
-- **Offers section (Jaden, 18 Dec).** Each artist keeps one list of offers and picks from it per funnel. Every offer has a **kind**: physical (sent by Printful, buyer pays shipping), digital (download link after paying) or service (a note on what happens next). Pictures are optional.
-- **The free offer is the artist's choice**, depending on what they have. Some artists have nothing physical yet:
-  - **Physical free item:** free item + shipping (and handling), as now. The address and Printful's shipping quote show only for this kind.
-  - **Digital free item:** a free download. No address, and no card unless the fan adds a paid bump.
-  - Either way, **paid bumps** (one or more, any kind, often digital) and the one-click upsell follow.
-- **The email gift (Jaden, 18 Dec, "fine for now"):**
-  - **Digital free offer:** the free download *is* the email gift. Listen → email → free download with paid bumps beside it → upsell → thank you. One free thing, fewer steps.
-  - **Physical free offer:** a separate email gift is optional. Listen → email → gift (if set) → free item (pay shipping) + bumps → upsell → thank you.
-- Table `unlock_funnels` (artist_id, slug unique, status draft/live, song title, artist name, snippet URL, listen seconds, gift name and URL, tripwire product and handling, bump, upsell, prices in cents, currency, Pixel id). RLS: the artist reads and writes their own. Public reads only through the server.
-- A settings form under Connections (or the funnel list), replacing the `UNLOCK_*` env settings. Keys stay out of it. `config.ts` becomes `loadUnlockFunnel(slug)`, with the env settings kept only as a local fallback.
-- **Address:** `/unlock/{slug}` on the builder (for example `/unlock/jaden`). On an artist's own site, a rewrite to that path, as for `/f/`. Leads and orders get `unlock_funnel_id` and `artist_id`.
-- A funnel can't go live until Stripe shows "Connected" (and Printful and Kit, once D and E are built).
+**B. Offers and unlock pages (built 23 Dec).** How it works: `docs/UNLOCK.md`.
+- **Every offer is optional (Jaden, 23 Dec).** A page can have a free download, a free physical item, or nothing at all: "I still want to put the custom URL and landing page in front of people to collect emails."
+- **Offers** (`/offers`): one list per artist. Each is physical, digital or a service. Pictures are optional. Pages pick from the list.
+- **Unlock pages** (`/unlocks`): song, snippet, address, the free choice, up to 3 paid add-ons, one upsell, Pixel id, draft or live. Fans see `/unlock/{slug}`.
+- **A digital free offer is the email gift.** A physical one can have a separate email gift (Jaden, 18 Dec).
+- **Going live needs only a snippet.** This replaces the earlier idea of blocking it until Stripe, Printful and Kit are connected: offers that can't be delivered are hidden instead, with the reason shown to the artist.
+- Migration `0007_unlock_offers.sql`: `unlock_offers`, `unlock_funnels` (own rows; `status` can't be written from the browser; a page can only use its own artist's offers), page and artist on leads and orders, and `unlock_join`, which adds the fan to `fan_contacts`.
+- The `UNLOCK_*` offer settings are gone. Kit isn't called for now: one shared key would mix artists' fans.
 
-**C. Charges on the artist's own account (direct charges).**
-- Customer, PaymentIntent and the off-session upsell are made with `{ stripeAccount: acct_… }`. The saved card lives on the artist's account, so the upsell must use the same account.
-- The browser uses `loadStripe(pk, { stripeAccount })`. The platform's publishable key, plus the artist's account id.
-- No `application_fee_amount` (no cut). The artist pays Stripe's fee.
-- Payment webhooks move to the Connect endpoint: the order is found by metadata, and `event.account` must match the order's account.
-- Orders store `stripe_account_id`.
+**C. Charges on the artist's own account (built with B, 23 Dec).** Built early because otherwise every artist's sales would land in Jaden's Stripe.
+- The customer, payment and off-session upsell are made with `{ stripeAccount: acct_… }`, with no `application_fee_amount`. The browser uses `loadStripe(pk, { stripeAccount })`.
+- Orders store `stripe_account_id`. The Connect webhook settles payments, and `event.account` must match the order's account.
+- **Server reads after a write:** while drawing a page, Next.js answers a repeated identical GET from the first one, so an order just paid still read as unpaid and the buyer was told they weren't charged. The service-role client (`src/lib/supabase/admin.ts`) now sends a signal with every request, which turns that off.
+- Tested 23 Dec on this computer with Stripe test cards: email only; free download + add-on + upsell (US$9 and US$50 on the artist's account, no fee); free physical item + shipping with the pretend printer, upsell declined; drafts hidden when signed out; phone width. Not tested: the webhook, bank-check cards and declined cards on the new pages.
 
 **D. Printful connect.** Printful's OAuth app: Jaden registers an app in Printful's developer portal (needs his OK). Tokens are stored encrypted, server only. The artist picks the store and the tripwire variant in the settings. Until then, the mock printer in test mode.
 

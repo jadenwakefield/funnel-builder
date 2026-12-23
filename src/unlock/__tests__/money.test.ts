@@ -23,14 +23,14 @@ test("rateToCents rounds Printful's string rates without float drift", () => {
   assert.equal(rateToCents("-2.00"), null);
 });
 
-test("orderTotal is shipping + handling, plus the bump only when ticked", () => {
-  assert.equal(orderTotal({ shippingCents: 799, handlingCents: 0, bump: false, bumpCents: 900 }), 799);
-  assert.equal(orderTotal({ shippingCents: 799, handlingCents: 100, bump: true, bumpCents: 900 }), 1799);
+test("orderTotal is shipping + handling + items", () => {
+  assert.equal(orderTotal({ shippingCents: 799, handlingCents: 0, itemsCents: 0 }), 799);
+  assert.equal(orderTotal({ shippingCents: 799, handlingCents: 100, itemsCents: 900 }), 1799);
 });
 
 test("orderTotal refuses negative or fractional parts", () => {
-  assert.throws(() => orderTotal({ shippingCents: -1, handlingCents: 0, bump: false, bumpCents: 0 }));
-  assert.throws(() => orderTotal({ shippingCents: 1.5, handlingCents: 0, bump: false, bumpCents: 0 }));
+  assert.throws(() => orderTotal({ shippingCents: -1, handlingCents: 0, itemsCents: 0 }));
+  assert.throws(() => orderTotal({ shippingCents: 1.5, handlingCents: 0, itemsCents: 0 }));
 });
 
 test("formatMoney shows US dollars plainly", () => {
