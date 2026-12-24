@@ -1,6 +1,6 @@
 import { Square as Icon } from "lucide-react";
 import type { BlockDef } from "../types";
-import { str } from "../shared";
+import { imageOr, str } from "../shared";
 
 const PADDING: Record<string, string> = { s: "p-4", m: "p-6 @xl:p-10", l: "p-8 @xl:p-16" };
 
@@ -44,8 +44,8 @@ export const section: BlockDef = {
     let cls = "";
     if (p.background === "accent") cls = "bg-[var(--fb-accent)] text-[var(--fb-accent-text)]";
     else if (p.background === "colour") style.background = str(p.colour, "#1f2937");
-    else if (p.background === "image" && /^https?:\/\//.test(str(p.image))) {
-      style.backgroundImage = `linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url(${JSON.stringify(str(p.image))})`;
+    else if (p.background === "image" && imageOr(p.image, "")) {
+      style.backgroundImage = `linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url(${JSON.stringify(imageOr(p.image, ""))})`;
       style.backgroundSize = "cover";
       style.backgroundPosition = "center";
       cls = "text-white";

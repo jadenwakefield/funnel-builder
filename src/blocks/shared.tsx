@@ -8,7 +8,7 @@ import type React from "react";
 import { useRuntime } from "@/runtime/context";
 import { parseEmbed } from "@/lib/embeds";
 import { appUrl } from "@/lib/site";
-import type { Block } from "@/lib/types";
+import type { Block, Props } from "@/lib/types";
 
 // The cover image of the first YouTube video on a page, so a Hero or Reward
 // card looks finished before the artist adds their own photo.
@@ -33,10 +33,9 @@ export function onCoverError(e: React.SyntheticEvent<HTMLImageElement>) {
   if (img.src.includes("/maxresdefault.jpg")) img.src = img.src.replace("/maxresdefault.jpg", "/mqdefault.jpg");
 }
 
-// A full https link, a photo the artist uploaded (our storage, which is plain
-// http on a local computer), or a file in public/media ("/media/photo.jpg").
-const STORAGE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/media/`;
-const isUrl = (v: string) => /^https:\/\//.test(v) || (STORAGE.length > 40 && v.startsWith(STORAGE)) || /^\/media\/[\w.-]+$/.test(v);
+// A full web link (which includes photos the artist uploaded), or a file in
+// public/media ("/media/photo.jpg").
+const isUrl = (v: string) => /^https?:\/\//.test(v) || /^\/media\/[\w.-]+$/.test(v);
 // public/media photos come from the builder, so they also load through the artist's site.
 export const imageOr = (v: unknown, fallback: string) => (isUrl(str(v)) ? (str(v).startsWith("/media/") ? appUrl(str(v)) : str(v)) : fallback);
 
@@ -71,3 +70,5 @@ export function Placeholder({ children }: { children: ReactNode }) {
 export const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 export const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 export const bool = (v: unknown) => v === true;
+// The rows of a "list" field (links, shows, quotes...). Anything odd is dropped.
+export const items = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x): x is Props => !!x && typeof x === "object" && !Array.isArray(x)) : []);

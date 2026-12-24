@@ -1,6 +1,7 @@
 import { Timer as Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRuntime } from "@/runtime/context";
+import { momentOf, toInput } from "@/lib/moment";
 import type { BlockDef } from "../types";
 import { num, str } from "../shared";
 
@@ -17,8 +18,7 @@ function endTime(blockId: string, p: Record<string, unknown>, live: boolean, now
     }
     return start + minutes * 60_000;
   }
-  const t = Date.parse(str(p.date)); // datetime-local is read in the visitor's own time zone
-  return Number.isFinite(t) ? t : null;
+  return momentOf(str(p.date), p.clock === "fan" ? "fan" : "same");
 }
 
 export const countdown: BlockDef = {
@@ -27,19 +27,30 @@ export const countdown: BlockDef = {
   icon: Icon,
   group: "Action",
   styleDefaults: { align: "center" },
-  defaults: () => ({ mode: "evergreen", minutes: 15, date: "", atZero: "message", message: "Time's up.", step: "" }),
+  defaults: () => ({ mode: "fixed", minutes: 15, date: "", clock: "same", atZero: "message", message: "Time's up.", step: "" }),
   fields: [
     {
       key: "mode",
       label: "Counts down to",
       kind: "select",
       options: [
-        { value: "evergreen", label: "A set time after each visitor arrives" },
         { value: "fixed", label: "A fixed date and time" },
+        { value: "evergreen", label: "A set time after each visitor arrives" },
       ],
     },
     { key: "minutes", label: "Minutes", kind: "number", min: 1, max: 10080, showIf: (p) => p.mode === "evergreen" },
     { key: "date", label: "Ends at", kind: "datetime", showIf: (p) => p.mode === "fixed" },
+    {
+      key: "clock",
+      label: "For fans in other countries",
+      kind: "select",
+      showIf: (p) => p.mode === "fixed",
+      help: "Songs usually come out at midnight in each country. Sales and premieres happen at one moment.",
+      options: [
+        { value: "same", label: "Ends at the same moment" },
+        { value: "fan", label: "Ends at that time on their clock" },
+      ],
+    },
     {
       key: "atZero",
       label: "At zero",
@@ -54,7 +65,7 @@ export const countdown: BlockDef = {
     { key: "message", label: "Message", kind: "text", showIf: (p) => p.atZero === "message" },
     { key: "step", label: "Step", kind: "step", showIf: (p) => p.atZero === "step" },
   ],
-  summary: (p) => (p.mode === "fixed" ? `Until ${str(p.date) || "a date"}` : `${num(p.minutes, 15)} minutes`),
+  summary: (p) => (p.mode === "fixed" ? `Until ${toInput(str(p.date)).replace("T", " ") || "a date"}` : `${num(p.minutes, 15)} minutes`),
   Render: function CountdownRender({ block }) {
     const rt = useRuntime();
     const live = rt.mode === "live";
@@ -89,6 +100,7 @@ export const countdown: BlockDef = {
     ].filter((x, i) => i > 0 || x.value > 0);
 
     if (left === null && p.mode === "fixed" && now !== null) {
+      if (live) return null; // nothing to count to, and that's not the fan's problem
       return <p className="text-sm text-[var(--fb-muted)]">Pick an end date in the settings.</p>;
     }
     return (

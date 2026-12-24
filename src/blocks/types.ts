@@ -14,14 +14,25 @@ type FieldBase = {
   showIf?: (props: Props) => boolean;
 };
 
+// A "list" field: rows the artist adds, moves and removes (shows, links, quotes).
+type ListField = {
+  kind: "list";
+  itemLabel: string; // "show" → "Add a show"
+  fields: Field[];
+  newItem: () => Props;
+  itemSummary: (item: Props) => string; // the row's name when it's closed
+};
+
 export type Field = FieldBase &
   (
+    | ListField
+    | { kind: "date" } // a plain day, no time
     | { kind: "text" | "url" | "datetime"; placeholder?: string }
     | { kind: "image"; placeholder?: string } // a photo: upload one, or paste a link
     | { kind: "textarea"; placeholder?: string; rows?: number }
     | { kind: "number"; min?: number; max?: number; step?: number; suffix?: string }
     | { kind: "select"; options: { value: string; label: string }[] }
-    | { kind: "toggle" }
+    | { kind: "toggle"; onIfUnset?: boolean } // onIfUnset: a block made before this setting existed counts as on
     | { kind: "colour" }
     | { kind: "step" } // pick a step in this funnel
     | { kind: "block"; types: BlockType[] } // pick a block on this step

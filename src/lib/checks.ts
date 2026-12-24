@@ -6,17 +6,25 @@
 //        never open, words left from the example.
 //   tip  works, but could be better.
 
+import { findTest, withVersion } from "./abtest.ts";
 import { consentLine } from "./consent.ts";
 import { parseEmbed } from "./embeds.ts";
+import { momentOf } from "./moment.ts";
+import { showDay, upcoming } from "./shows.ts";
 import { allBlocks } from "./tree.ts";
+import { text } from "./versions.ts";
 import type { Block, Funnel, Props, Step } from "./types";
 
-export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string };
+export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b" };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
 const isLink = (v: unknown) => isWeb(v) || /^(mailto:|tel:)\S+/i.test(str(v));
 const quote = (v: string) => `"${v.length > 40 ? `${v.slice(0, 39).trimEnd()}…` : v}"`;
+
+// Artists paste either the number or the whole code Meta gives them.
+export const pixelIdFrom = (v: string) => /fbq\(\s*['"]init['"]\s*,\s*['"](\d+)/.exec(v)?.[1] ?? v.trim();
+export const isPixelId = (v: string) => /^\d{5,20}$/.test(v);
 
 const VIDEO = new Set(["youtube", "vimeo", "mp4"]);
 
@@ -29,16 +37,36 @@ function plays(b: Block): boolean {
 
 // Words a new block or example funnel starts with, that no fan should read.
 const EXAMPLE: Partial<Record<Block["type"], Record<string, string[]>>> = {
-  hero: { artist: ["Your artist name"], title: ["Song title"] },
+  hero: { artist: ["Your artist name"], title: ["Song title", "Your title"] },
   heading: { text: ["Your headline here"] },
   text: { text: ["Write something here. Use **bold**, *italic* and [links](https://example.com)."] },
-  offer: { name: ["Tour shirt"] },
+  offer: { name: ["Tour shirt", "Your title"] },
 };
 
 // Blocks whose props hold a button action (src/blocks/button).
-const ACTS = new Set<Block["type"]>(["button", "reward"]);
+// The Reward block's default list (src/blocks/reward).
+const EXAMPLE_REWARD = "Behind-the-scenes video\nExclusive photo pack\nEarly access to new music";
 
+const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
+
+const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
+
+// With an A/B test on, both versions are checked: half the fans get each.
 export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
+  const test = findTest(funnel);
+  if (!test) return checkPages(funnel, now);
+  const a = checkPages(withVersion(funnel, "a"), now);
+  const b = checkPages(withVersion(funnel, "b"), now)
+    .filter((i) => !a.some((x) => x.message === i.message && x.blockId === i.blockId))
+    .map((i): Issue => ({ ...i, message: `Version B: ${i.message}`, version: "b" }));
+  if (text(test.block.props) === text(test.block.test.props)) {
+    b.push({ level: "fix", message: "Version B is the same as version A, so there's nothing to test. Change something in it.", stepId: test.step.id, blockId: test.block.id, version: "b" });
+  }
+  const all = [...a, ...b];
+  return [...all.filter((i) => i.level === "fix"), ...all.filter((i) => i.level === "tip")];
+}
+
+function checkPages(funnel: Funnel, now: number): Issue[] {
   const out: Issue[] = [];
   const steps = funnel.steps;
   const hasStep = (id: unknown) => steps.some((s) => s.id === id);
@@ -76,10 +104,11 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
           break;
         case "countdown":
           if (p.mode === "fixed") {
-            const t = Date.parse(str(p.date));
-            if (!Number.isFinite(t)) add("fix", "The countdown has no end date.", b);
+            const t = momentOf(str(p.date), p.clock === "fan" ? "fan" : "same");
+            if (t === null) add("fix", "The countdown has no end date.", b);
             else if (t <= now) add("fix", "The countdown's end date has already passed.", b);
           }
+          if (p.mode !== "fixed") add("tip", "This timer starts fresh for each fan. Only use it if the offer really ends for them at zero, or give it a fixed date.", b);
           if (p.atZero === "step") {
             if (hasStep(p.step)) reached.add(str(p.step));
             else add("fix", "Pick the page the countdown goes to at zero.", b);
@@ -93,6 +122,9 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
           if (!str(p.extraLabel) && isWeb(p.extraUrl)) add("tip", "The extra button has a link but no words, so it doesn't show.", b);
           break;
       }
+
+      checkList(b, p);
+      if (b.type === "reward" && str(p.items) === EXAMPLE_REWARD) add("tip", "Check the list of what fans get. It's still the example, and they'll expect every item.", b);
 
       for (const [key, words] of Object.entries(EXAMPLE[b.type] ?? {})) {
         if (words.includes(str(p[key]))) add("fix", `This still has the example words: ${quote(str(p[key]))}.`, b);
@@ -135,7 +167,37 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
         else add("fix", "Pick the page fans go to after they join.", b);
       }
       if (str(p.gift) && !isWeb(p.gift)) add("fix", "The gift needs a full link, like https://example.com/song.zip. Fans get no download until it does.", b);
+      // The page offers them something, and nothing here hands it over.
+      if (!str(p.gift) && (openers.some((x) => x.type === "reward") || /\b(send|download)\b/i.test(str(p.buttonLabel)))) {
+        add("tip", "Fans are promised something here, but nothing is set to give them. Add its link under \"Gift to send\" and it goes in their welcome email too.", b);
+      }
       if (!/unsubscribe/i.test(consentLine(p))) add("tip", "Tell fans in the consent text that they can unsubscribe.", b);
+    }
+
+    // Blocks made of rows: links, shows, quotes, questions.
+    function checkList(b: Block, p: Props) {
+      if (b.type === "links") {
+        const all = rows(p.links);
+        const bad = all.filter((l) => str(l.url) && !isWeb(l.url));
+        for (const l of bad) add("fix", `${quote(str(l.label) || str(l.url))} needs a full link, like https://example.com.`, b);
+        if (!all.some((l) => str(l.url))) add("fix", "There are no links yet.", b);
+      }
+      if (b.type === "shows") {
+        const all = rows(p.shows);
+        if (!all.some((s) => str(s.date) || str(s.city) || str(s.venue))) add("fix", "There are no shows yet.", b);
+        else if (all.every((s) => showDay(str(s.date))) && upcoming(all.map((s) => ({ date: str(s.date) })), now).length === 0) add("tip", "Every show here has passed.", b);
+        for (const s of all) {
+          const name = quote(str(s.city) || str(s.venue) || "A show");
+          if (str(s.link) && !isWeb(s.link)) add("fix", `The ticket link for ${name} needs to be a full link.`, b);
+          else if (!str(s.link) && (str(s.city) || str(s.venue)) && (s.status === "sale" || s.status === "low")) add("tip", `${name} is on sale but has no ticket link.`, b);
+        }
+      }
+      if (b.type === "quotes" && !rows(p.quotes).some((q) => str(q.text))) add("fix", "There are no quotes yet.", b);
+      if (b.type === "faq") {
+        const all = rows(p.questions);
+        if (!all.some((q) => str(q.q) && str(q.a))) add("fix", "There are no questions with answers yet.", b);
+        else for (const q of all) if (str(q.q) && !str(q.a)) add("tip", `${quote(str(q.q))} has no answer, so it doesn't show.`, b);
+      }
     }
 
     function checkUnlock(b: Block) {
@@ -164,6 +226,8 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
     if (forms.length === 0) out.push({ level: "tip", message: "There's no email form, so you won't collect any fans.", stepId: first.id });
     const top = allBlocks(first.blocks);
     const picture = str(funnel.theme.shareImage) || top.some((b) => (b.type === "hero" && str(b.props.image)) || (b.type === "video" && parseEmbed(str(b.props.url))?.provider === "youtube"));
+    const pixel = str(funnel.theme.pixelId);
+    if (pixel && !isPixelId(pixel)) out.push({ level: "fix", message: "The Meta Pixel ID isn't right, so your ads won't be measured. It's a number, 5 to 20 digits.", stepId: first.id });
     if (!picture) out.push({ level: "tip", message: "Add a picture under \"When the link is shared\", so the link stands out in messages.", stepId: first.id });
   }
 

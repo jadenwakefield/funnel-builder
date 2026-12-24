@@ -117,6 +117,7 @@ export function cloneWithNewIds(block: Block): Block {
   return {
     ...structuredClone(block),
     id: newId(),
+    test: undefined, // one test at a time (abtest.ts)
     children: block.children?.map((list) => list.map(cloneWithNewIds)),
   };
 }

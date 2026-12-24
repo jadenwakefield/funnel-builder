@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // Visit analytics from live funnel pages (src/runtime/useTrackView.ts).
 //   {t:"view"}  a page was opened: one row in funnel_events.
 //   {t:"time"}  how long that page has been on screen so far.
+//   {t:"do"}    what the fan did there: played, unlocked, opened the form,
+//               joined, pressed a button or link. One row in funnel_actions.
 // The page sends plain text (JSON inside), so the browser sends it straight
 // away with no CORS check first, and navigator.sendBeacon works as the tab closes.
 // The answer is always an empty 204: the page never needs to know.
@@ -37,14 +39,19 @@ export async function POST(request: Request) {
 
   if (body.t === "view") {
     const day = new Date().toISOString().slice(0, 10);
-    await admin.rpc("track_view", {
+    const view = {
       p_funnel_id: body.funnelId,
       p_step_id: body.stepId,
       p_visitor_id: body.visitorId,
       p_visit_id: body.visitId,
       p_view_id: body.viewId,
       p_ip_hash: ipHash(request, `track:${day}:`),
-    });
+    };
+    const { error } = await admin.rpc("track_view", { ...view, p_source: body.source || null, p_campaign: body.campaign || null });
+    // Before database update 0009 there's nowhere to keep the source: count the visit without it.
+    if (error?.code === "PGRST202") await admin.rpc("track_view", view);
+  } else if (body.t === "do") {
+    await admin.rpc("track_action", { p_view_id: body.viewId, p_type: body.action, p_block_id: body.blockId, p_label: body.label });
   } else {
     await admin.rpc("track_time", { p_view_id: body.viewId, p_seconds: body.seconds });
   }
