@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import { biggestDrop, safeZone } from "@/lib/analytics/report";
+import Link from "next/link";
+import { MIN_VISITORS } from "@/lib/abtest";
+import { biggestDrop, safeZone, type TestResult } from "@/lib/analytics/report";
 import { sourceName } from "@/lib/analytics/source";
 import { conversionRate, formatDuration, formatPercent, type PageNumbers, type Range } from "@/lib/analytics/stats";
 import { loadDetail } from "@/lib/analytics/store";
@@ -16,7 +18,7 @@ const num = (n: number) => n.toLocaleString("en-AU");
 
 export async function Detail({ funnel, pages, range }: { funnel: FunnelSummary; pages: PageNumbers[]; range: Range }) {
   const zone = safeZone((await cookies()).get("tz")?.value);
-  const { days, path, sources, presses } = await loadDetail(funnel, range, zone);
+  const { days, path, sources, presses, test } = await loadDetail(funnel, range, zone);
   const drop = biggestDrop(path);
   const most = Math.max(1, ...sources.map((s) => s.visitors));
 
@@ -26,6 +28,12 @@ export async function Detail({ funnel, pages, range }: { funnel: FunnelSummary; 
       {days && (
         <Part title="Visitors a day" note={range === "all" ? "The last 90 days." : undefined}>
           <DayChart days={days} />
+        </Part>
+      )}
+
+      {test && (
+        <Part title="Your A/B test" note={`On "${test.page}". Half your fans see each version. Counted since the test began.`}>
+          <Test test={test} editUrl={`/edit/${funnel.id}`} />
         </Part>
       )}
 
@@ -159,6 +167,49 @@ function Part({ title, note, id, children }: { title: string; note?: string; id?
       {note && <p className="mt-0.5 text-xs text-zinc-500">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+function Test({ test, editUrl }: { test: TestResult; editUrl: string }) {
+  const { winner, early, rateA, rateB } = test.verdict;
+  const most = Math.max(rateA, rateB);
+  const did = test.goal === "join" ? "joined" : "pressed a button";
+  return (
+    <>
+      <ul className="space-y-4">
+        {(["a", "b"] as const).map((v) => {
+          const rate = v === "a" ? rateA : rateB;
+          return (
+            <li key={v} className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 text-sm sm:grid-cols-[14rem_1fr_11rem] sm:items-center">
+              <span className="min-w-0">
+                <span className="font-medium">Version {v.toUpperCase()}</span>
+                {winner === v && <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-900">Winner</span>}
+                {test.words[v] && <span className="block truncate text-xs text-zinc-500">{test.words[v]}</span>}
+              </span>
+              <Bar share={most > 0 ? rate / most : 0} className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto" />
+              <span className="text-right tabular-nums">
+                {formatPercent(rate)} <span className="text-zinc-500">· {num(test[v].wins)} of {num(test[v].visitors)} {did}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 rounded-md bg-zinc-50 px-3 py-2.5 text-sm leading-relaxed text-zinc-700">
+        {winner ? (
+          <>
+            <strong className="font-semibold text-zinc-900">Version {winner.toUpperCase()} is winning.</strong> A gap this big is rarely luck.{" "}
+            <Link href={editUrl} className="font-medium text-blue-700 underline">
+              Open the editor
+            </Link>{" "}
+            and press &ldquo;Keep only {winner.toUpperCase()}&rdquo;.
+          </>
+        ) : early ? (
+          <>Too early to say. Give it at least a week and {MIN_VISITORS} fans for each version. An early lead often disappears.</>
+        ) : (
+          <>No clear winner yet. Leave it running, or test a bigger change: small ones rarely show a difference.</>
+        )}
+      </p>
+    </>
   );
 }
 

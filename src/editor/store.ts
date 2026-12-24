@@ -3,6 +3,7 @@
 // this file is pure state.
 
 import { DEFAULT_STYLE, newBlock, REGISTRY } from "@/blocks/registry";
+import { findTest, type VersionKey } from "@/lib/abtest";
 import { slugify } from "@/lib/slug";
 import { buildStarter, fillStarter } from "./starters";
 import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock } from "@/lib/types";
@@ -15,6 +16,7 @@ import {
   locate,
   mapBlocks,
   moveBlock,
+  newId,
   newStepId,
   parentType,
   removeBlock,
@@ -26,6 +28,7 @@ export type EditorState = {
   funnel: Funnel;
   stepId: string;
   selectedId: string | null;
+  version: VersionKey; // which version of the A/B test is on screen
   past: Funnel[];
   future: Funnel[];
   lastKey: string | null;
@@ -38,6 +41,9 @@ export type Action =
   | { type: "addBlock"; blockType: BlockType; at?: Location }
   | { type: "updateProps"; id: string; patch: Props }
   | { type: "updateStyle"; id: string; patch: Partial<BlockStyle> }
+  | { type: "startTest"; id: string }
+  | { type: "endTest"; id: string; keep: VersionKey }
+  | { type: "showVersion"; version: VersionKey }
   | { type: "setUnlock"; id: string; unlock: Unlock | undefined }
   | { type: "move"; id: string; to: Location }
   | { type: "nudge"; id: string; dir: -1 | 1 }
@@ -60,7 +66,7 @@ function uniqueSlug(base: string, taken: string[]) {
 }
 
 export function initState(funnel: Funnel): EditorState {
-  return { funnel, stepId: funnel.steps[0].id, selectedId: null, past: [], future: [], lastKey: null, lastAt: 0 };
+  return { funnel, stepId: funnel.steps[0].id, selectedId: null, version: "a", past: [], future: [], lastKey: null, lastAt: 0 };
 }
 
 const currentStep = (s: EditorState) => s.funnel.steps.find((st) => st.id === s.stepId) ?? s.funnel.steps[0];
@@ -125,11 +131,16 @@ export function reducer(s: EditorState, a: Action): EditorState {
         s,
         withBlocks(s, (blocks) =>
           mapBlocks(blocks, a.id, (b) => {
+            // The gift is sent by the database, which knows one per form, so both versions share it.
+            if (b.test && (s.version === "b" || "gift" in a.patch)) {
+              const props = s.version === "a" || "gift" in a.patch ? { ...b.props, ...a.patch } : b.props;
+              return { ...b, props, test: { ...b.test, props: { ...b.test.props, ...a.patch } } };
+            }
             const next = { ...b, props: { ...b.props, ...a.patch } };
             return def?.lists ? resizeLists(next, def.lists(next.props)) : next;
           }),
         ),
-        `props:${a.id}:${Object.keys(a.patch).join(",")}`,
+        `props:${s.version}:${a.id}:${Object.keys(a.patch).join(",")}`,
       );
     }
     case "updateStyle":
@@ -138,6 +149,18 @@ export function reducer(s: EditorState, a: Action): EditorState {
         withBlocks(s, (blocks) => mapBlocks(blocks, a.id, (b) => ({ ...b, style: { ...DEFAULT_STYLE, ...b.style, ...a.patch } }))),
         `style:${a.id}:${Object.keys(a.patch).join(",")}`,
       );
+    // The second version starts as a copy, and is the one the artist now edits.
+    case "startTest": {
+      if (findTest(s.funnel)) return s;
+      const start = (b: Block) => ({ ...b, test: { id: newId(), props: structuredClone(b.props) } });
+      return commit(s, withBlocks(s, (blocks) => mapBlocks(blocks, a.id, start)), null, { version: "b" });
+    }
+    case "endTest": {
+      const end = ({ test, ...b }: Block): Block => (test && a.keep === "b" ? { ...b, props: test.props } : b);
+      return commit(s, withBlocks(s, (blocks) => mapBlocks(blocks, a.id, end)), null, { version: "a" });
+    }
+    case "showVersion":
+      return { ...s, version: a.version };
     case "setUnlock":
       return commit(
         s,

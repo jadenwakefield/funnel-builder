@@ -6,7 +6,7 @@ type Doc = Pick<Funnel, "name" | "theme" | "steps">;
 
 // The same text for the same content: the database gives keys back in its own
 // order, and an empty setting is the same as no setting.
-function text(v: unknown): string {
+export function text(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(text).join()}]`;
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
@@ -72,11 +72,14 @@ export function describeChanges(before: Doc, after: Doc, nameOf: (type: Block["t
     [...from].filter(([k, p]) => oldSteps.has(p.step.id) && newSteps.has(p.step.id) && test(k, p)).map(([, p]) => nameOf(p.block.type));
   say("Added", names(is, (k) => !was.has(k)));
   say("Removed", names(was, (k) => !is.has(k)));
-  say("Changed", names(is, (k, p) => was.has(k) && own(was.get(k)!.block) !== own(p.block)));
+  const testWas = (k: string) => was.get(k)?.block.test;
+  say("Changed", names(is, (k, { block: b }) => was.has(k) && (own(was.get(k)!.block) !== own(b) || (!!b.test && !!testWas(k) && text(b.test.props) !== text(testWas(k)!.props)))));
+  say("Started an A/B test on", names(is, (k, p) => !!p.block.test && !testWas(k)));
+  say("Ended the A/B test on", names(is, (k, p) => !p.block.test && !!testWas(k)));
 
   if (layout(before, after, is) !== layout(after, before, was)) out.push("Moved things around");
   if (after.steps.some((s) => oldSteps.has(s.id) && (oldSteps.get(s.id)!.name !== s.name || oldSteps.get(s.id)!.slug !== s.slug))) out.push("Renamed a page");
-  if (text(before.theme) !== text(after.theme)) out.push("Changed the look or share settings");
+  if (text(before.theme) !== text(after.theme)) out.push("Changed the look, share or ad settings");
   if (before.name !== after.name) out.push("Renamed the funnel");
   return out;
 }

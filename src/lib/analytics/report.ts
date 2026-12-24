@@ -1,5 +1,6 @@
 // The stats page's numbers for one funnel, from the rows of migration 0009's
 // functions. Pure, so Node's test runner can check it.
+import { findTest, judge, testWords, type Side, type Verdict, type VersionKey } from "../abtest.ts";
 import type { Block, Funnel } from "@/lib/types";
 import type { Action, Range } from "./stats.ts";
 
@@ -83,6 +84,27 @@ export function pressesOf(funnelId: string, rows: ActionRow[]): { id: string; la
     .filter((r) => r.funnel_id === funnelId && r.type === "click" && r.block_id !== null && r.label)
     .map((r) => ({ id: `${r.block_id}|${r.label}`, label: r.label as string, people: Number(r.visitors) }))
     .sort((a, b) => b.people - a.people || a.label.localeCompare(b.label));
+}
+
+// ---------- the A/B test ----------------------------------------------------------
+
+export type TestRow = { test_id: string; version: string; visitors: Count; joined: Count; pressed: Count; first_at: string };
+export type TestResult = { page: string; words: Record<VersionKey, string>; goal: "join" | "press"; a: Side; b: Side; verdict: Verdict };
+
+// The test on the live funnel, over its whole life. The goal is joining, or
+// pressing a button when the funnel has no form to join with.
+export function testOf(funnel: Pick<Funnel, "steps"> | null, rows: TestRow[], now: number): TestResult | null {
+  const test = funnel && findTest(funnel);
+  if (!test) return null;
+  const goal = funnel.steps.some((s) => has(s.blocks, (b) => b.type === "form")) ? "join" : "press";
+  const mine = rows.filter((r) => r.test_id === test.block.test.id);
+  const side = (v: VersionKey): Side => {
+    const r = mine.find((x) => x.version === v);
+    return { visitors: Number(r?.visitors ?? 0), wins: Number((goal === "join" ? r?.joined : r?.pressed) ?? 0) };
+  };
+  const [a, b] = [side("a"), side("b")];
+  const days = mine.length ? (now - Math.min(...mine.map((r) => Date.parse(r.first_at)))) / 86_400_000 : 0;
+  return { page: test.step.name, words: testWords(test.block), goal, a, b, verdict: judge(a, b, days) };
 }
 
 // ---------- visitors a day ------------------------------------------------------

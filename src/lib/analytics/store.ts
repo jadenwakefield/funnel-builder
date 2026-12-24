@@ -2,7 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { listMyFunnels, loadPublished, type FunnelSummary } from "@/lib/funnels";
-import { daysOf, pathOf, pressesOf, sourcesOf, todayIn, type ActionRow, type DayRow, type SourceRow } from "./report";
+import { daysOf, pathOf, pressesOf, sourcesOf, testOf, todayIn, type ActionRow, type DayRow, type SourceRow, type TestRow } from "./report";
 import { funnelNumbers, rangeStart, type FunnelNumbers, type Range, type SignupRow, type StatRow, type StepInfo } from "./stats";
 
 // The analytics page's reads, as the signed-in artist (RLS: own rows only).
@@ -17,15 +17,17 @@ export async function loadDetail(funnel: FunnelSummary, range: Range, zone: stri
   const now = new Date();
   const since = rangeStart(range, now)?.toISOString() ?? null;
   const supabase = await createClient();
-  const [sources, actions, days, live] = await Promise.all([
+  const [sources, actions, days, tests, live] = await Promise.all([
     supabase.rpc("funnel_sources", { p_since: since }).eq("funnel_id", funnel.id),
     supabase.rpc("funnel_action_stats", { p_since: since }).eq("funnel_id", funnel.id),
     supabase.rpc("funnel_days", { p_since: since, p_tz: zone }).eq("funnel_id", funnel.id),
+    supabase.rpc("funnel_tests", { p_funnel_id: funnel.id }), // database update 0010
     funnel.publishedAt ? loadPublished(funnel.slug) : null,
   ]);
   const actionRows = (actions.data ?? []) as ActionRow[];
   return {
     days: days.error ? null : daysOf(funnel.id, days.data as DayRow[], range, todayIn(zone, now)),
+    test: tests.error ? null : testOf(live, (tests.data ?? []) as TestRow[], now.getTime()),
     path: pathOf(funnel.id, live, actionRows),
     sources: sourcesOf(funnel.id, (sources.data ?? []) as SourceRow[]),
     presses: pressesOf(funnel.id, actionRows),

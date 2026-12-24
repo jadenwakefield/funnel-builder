@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { findTest, holdScript, pickVersion } from "@/lib/abtest";
 import { loadPublished } from "@/lib/funnels";
 import { shareMetadata } from "@/lib/share";
 import { PublicFunnel } from "./PublicFunnel";
@@ -33,5 +34,12 @@ async function PublicLoader({ params }: { params: Props["params"] }) {
   if (!funnel) notFound();
   const page = step ? funnel.steps.find((s) => s.slug === step[0]) : funnel.steps[0];
   if (!page) notFound();
-  return <PublicFunnel funnel={funnel} stepId={page.id} />;
+  const version = pickVersion();
+  const test = findTest(funnel)?.block.test;
+  return (
+    <>
+      {test && <script dangerouslySetInnerHTML={{ __html: holdScript(test.id, version) }} />}
+      <PublicFunnel funnel={funnel} stepId={page.id} version={version} />
+    </>
+  );
 }
