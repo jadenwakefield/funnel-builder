@@ -1,4 +1,6 @@
-import { mailLog } from "@/lib/mail/run";
+import { after } from "next/server";
+import { tellAdmins } from "@/lib/mail/admin";
+import { mailBase, mailLog } from "@/lib/mail/run";
 import { readReport, verifySignature } from "@/lib/mail/signature";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -28,6 +30,9 @@ export async function POST(request: Request) {
     mailLog("report_failed", { code: error.code, type: report.type });
     return new Response("Failed: retry", { status: 500 });
   }
-  if (paused) mailLog("artist_paused", { artist: paused });
+  if (paused) {
+    mailLog("artist_paused", { artist: paused });
+    after(() => tellAdmins(paused, mailBase(request)));
+  }
   return new Response(null, { status: 200 });
 }
