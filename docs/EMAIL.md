@@ -32,6 +32,30 @@ or 5 or more dead addresses that are over 4 in 100. Everyone else keeps sending.
 **The free plan's daily limit.** When Resend says the day's emails are used up,
 the rest wait and go out the next day by themselves.
 
+## Uploading a list
+
+CSV or pasted addresses, read in the browser (`src/lib/import.ts`), then saved
+500 at a time by `fan_import`. The artist must tick that these people agreed.
+Left out: doubles, broken addresses, addresses whose domain can't get email
+(`mail/domains.ts`), and anyone the file says has left. Existing fans keep what
+they told us.
+
+**Nobody comes back by being uploaded.** Removing a fan who unsubscribed, bounced
+or pressed "spam" leaves a scrambled copy of their address in `fan_blocks`, so
+uploading them again skips them. They come back only by joining from a page.
+
+## The admin page
+
+`/admin` lists every artist's sending, the ones to look at first on top. Open one
+to read their emails, leave a note (they see it on their Emails page), pause them
+or restart them. A restart also clears their old results, so they aren't paused
+again for the same thing. When the automatic pause stops someone, every admin gets
+an email.
+
+Admins are rows in `app_admins`, by account id. To add one, sign in once, then in
+the database: `insert into app_admins (user_id) select id from auth.users where
+email = '...';`. Everyone else sees "not found".
+
 ## On this computer
 
 With a local database, email only ever goes to the test inbox at
@@ -56,7 +80,11 @@ Until these are set, nothing is queued or sent, and the pages say so.
 3. Resend > Webhooks: add `{NEXT_PUBLIC_APP_URL}/api/email/webhook` with
    delivered, bounced, complained, failed and suppressed. Without it nothing
    stops a bad list, so don't open sending to artists before it works.
-4. Run the database updates before the code goes live.
+4. Run the database updates (0012, 0013, 0014) before the code goes live.
+5. Add yourself to `app_admins` (see The admin page).
+6. Terms: say artists are responsible for who they email, that the team can read
+   their emails, and that sending can be paused. The send page already says the
+   middle one.
 
 Not built: open and click tracking, automatic follow-ups, scheduled sending,
 pictures inside emails, connecting an artist's own Kit.

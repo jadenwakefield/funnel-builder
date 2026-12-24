@@ -346,6 +346,7 @@ export const form: BlockDef = {
       key: "welcome",
       label: "Email them when they join",
       kind: "toggle",
+      onIfUnset: true,
       help: "Sends a welcome email straight away, with the gift as a button. Set who it's from on the Emails page first.",
     },
     { key: "welcomeSubject", label: "Email subject", kind: "text", placeholder: `${WELCOME.subject}`, showIf: (p) => p.welcome !== false, help: `Leave empty for "${WELCOME.subject}" (or "${WELCOME_PLAIN.subject}" with no gift).` },
