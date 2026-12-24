@@ -188,6 +188,22 @@ try {
   must(await admin.from("fan_contacts").insert({ artist_id: a.id, email: leaver.email, consent_text: "Yes" }));
   check("joining from a page themselves clears it", must(await admin.from("fan_blocks").select().eq("artist_id", a.id)).length === 0);
 
+  // The admin side (0014).
+  const all = must(await admin.rpc("email_admin_artists"));
+  const row = all.find((x) => x.artist_id === a.id);
+  check("the admin list counts what each artist sends", row?.today > 0 && row.month >= row.today && row.complained > 0 && row.bounced > 0, JSON.stringify(row));
+  const read = must(await admin.rpc("email_admin_sent", { p_artist: a.id }));
+  check("and an admin can read every email", read.length > 0 && read.every((x) => x.subject && x.body) && !JSON.stringify(read).includes("@example.com"), JSON.stringify(read[0]));
+  check("artists can't see the admin list", !!(await a.client.rpc("email_admin_artists")).error && !!(await a.client.rpc("email_admin_sent", { p_artist: b.id })).error);
+  check("or who's an admin, or make themselves one", !!(await a.client.from("app_admins").select()).error && !!(await a.client.from("app_admins").insert({ user_id: a.id })).error);
+  const left = must(await admin.from("email_feedback").insert({ artist_id: a.id, body: "Nice one" }).select("id").single());
+  check("an artist reads their own notes and nobody else's", must(await a.client.from("email_feedback").select("body")).length === 1 && must(await b.client.from("email_feedback").select("body")).length === 0);
+  await b.client.rpc("read_email_feedback", { p_id: left.id });
+  const unread = must(await admin.from("email_feedback").select("read_at").eq("id", left.id).single()).read_at === null;
+  await a.client.rpc("read_email_feedback", { p_id: left.id });
+  check("only they can mark one as read", unread && !!must(await admin.from("email_feedback").select("read_at").eq("id", left.id).single()).read_at);
+  check("and can't write or change them", !!(await a.client.from("email_feedback").insert({ artist_id: a.id, body: "x" })).error && !!(await a.client.from("email_feedback").update({ body: "x" }).eq("id", left.id)).error);
+
   check("artists can't call it themselves", !!(await a.client.rpc("email_welcome", { p_token: fans[0].unsubscribe_token, p_subject: "x", p_body: "x", p_button_label: "", p_button_url: "" })).error);
 } finally {
   await admin.auth.admin.deleteUser(a.id);
