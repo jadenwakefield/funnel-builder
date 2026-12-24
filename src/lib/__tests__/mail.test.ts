@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fillName, renderMail, safeName } from "../mail/render.ts";
 import { readReport, sign, verifySignature } from "../mail/signature.ts";
+import { WELCOME, WELCOME_PLAIN, welcomeFor } from "../mail/welcome.ts";
 import { mailConfig, sendBatch, type MailConfig, type Outgoing } from "../mail/transport.ts";
 
 const sender = { fromName: "Test Artist", replyTo: "artist@x.test", address: "" };
@@ -37,6 +38,14 @@ test("every email says who it's from, how to reach them and how to leave", () =>
   const m = renderMail({ subject: "S", body: "B", buttonLabel: "Get it", buttonUrl: "https://x.test/song.zip" }, { ...sender, address: "1 Road, Town" }, reader);
   for (const part of [m.html, m.text]) for (const want of ["Test Artist", "artist@x.test", "1 Road, Town", reader.unsubscribeUrl, "https://x.test/song.zip"]) assert.ok(part.includes(want), want);
   assert.ok(!renderMail({ subject: "S", body: "B", buttonLabel: "Get it", buttonUrl: "song.zip" }, sender, reader).html.includes("Get it"));
+});
+
+test("the welcome email carries the gift, uses the artist's words, and can be switched off", () => {
+  const gift = "https://x.test/song.zip";
+  assert.deepEqual(welcomeFor({}, gift), { ...WELCOME, buttonLabel: "Get your download", buttonUrl: gift });
+  assert.deepEqual(welcomeFor({ welcomeSubject: "  " }, null), { ...WELCOME_PLAIN, buttonLabel: "", buttonUrl: "" });
+  assert.equal(welcomeFor({ welcomeSubject: "Yo", welcomeBody: "Ta" }, gift)?.subject, "Yo");
+  assert.equal(welcomeFor({ welcome: false }, gift), null);
 });
 
 test("a database on this computer never sends real email", () => {
