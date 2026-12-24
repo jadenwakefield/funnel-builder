@@ -38,6 +38,17 @@ export async function myEmail(id: string): Promise<EmailRow | null> {
   return data as EmailRow | null;
 }
 
+export type NoteRow = { id: string; email_id: string | null; body: string; read_at: string | null };
+
+// Notes left from the admin page: about one email, or every unread one.
+export async function myNotes(emailId?: string): Promise<NoteRow[]> {
+  await io();
+  const q = (await createClient()).from("email_feedback").select("id, email_id, body, read_at").order("created_at", { ascending: false }).limit(50);
+  const { data, error } = await (emailId ? q.eq("email_id", emailId) : q.is("read_at", null));
+  if (error) throw new Error(`notes: ${error.code}`);
+  return data;
+}
+
 export type EmailStats = { waiting: number; sent: number; delivered: number; bounced: number; complained: number; unsubscribed: number; notSent: number };
 
 // Keyed by email id. "welcome" is every welcome email together.

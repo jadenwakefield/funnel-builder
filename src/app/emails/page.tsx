@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { lastUsed } from "@/lib/funnels";
 import { canSend } from "@/lib/mail/run";
-import { myEmails, mySender, myStats } from "@/lib/mail/store";
+import { myEmails, myNotes, mySender, myStats } from "@/lib/mail/store";
 import { newEmail } from "./actions";
+import { Notes } from "./Notes";
 import { SenderForm } from "./SenderForm";
 
 export const metadata: Metadata = { title: "Emails · Funnel Builder" };
@@ -31,7 +32,7 @@ const day = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", y
 const BADGE = { draft: ["Draft", "bg-zinc-100 text-zinc-600"], sending: ["Sending", "bg-blue-100 text-blue-900"], sent: ["Sent", "bg-green-100 text-green-900"], stopped: ["Stopped", "bg-zinc-100 text-zinc-600"] } as const;
 
 async function Body() {
-  const [{ sender, loginEmail }, stats, last, emails] = await Promise.all([mySender(), myStats(), lastUsed(), myEmails()]);
+  const [{ sender, loginEmail }, stats, last, emails, notes] = await Promise.all([mySender(), myStats(), lastUsed(), myEmails(), myNotes()]);
   const welcome = stats.get("welcome");
   const n = (v: number) => v.toLocaleString("en-AU");
   return (
@@ -46,6 +47,7 @@ async function Body() {
           <strong>Your emails are paused.</strong> {sender.pause_reason ? `Why: ${sender.pause_reason}. ` : ""}Your fans and funnels are safe. We&apos;ll be in touch to sort it out.
         </p>
       )}
+      <Notes notes={notes} link />
       <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} />
       {sender && (
         <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">

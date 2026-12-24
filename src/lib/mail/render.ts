@@ -78,12 +78,14 @@ function inlineText(text: string): string {
     .join("");
 }
 
-export function renderMail(mail: Mail, sender: Sender, reader: Reader): { subject: string; html: string; text: string } {
+// `alert`: for our own messages to admins. Replaces the "you joined" line, and
+// has no unsubscribe link, because it isn't a fan email.
+export function renderMail(mail: Mail, sender: Sender, reader: Reader, alert?: string): { subject: string; html: string; text: string } {
   const subject = oneLine(fillName(mail.subject, reader.name));
   const paragraphs = fillName(mail.body, reader.name).replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const label = oneLine(mail.buttonLabel ?? "");
   const button = label && isWeb(mail.buttonUrl ?? "") ? { label, url: mail.buttonUrl! } : null;
-  const why = `You're getting this because you joined ${sender.fromName}'s list.`;
+  const why = alert ?? `You're getting this because you joined ${sender.fromName}'s list.`;
   const contact = [sender.fromName, sender.replyTo, oneLine(sender.address ?? "")].filter(Boolean).join(" · ");
 
   const p = (html: string) => `<p style="margin:0 0 18px">${html}</p>`;
@@ -94,11 +96,11 @@ export function renderMail(mail: Mail, sender: Sender, reader: Reader): { subjec
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px"><tr><td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.6;color:#18181b;text-align:left;word-break:break-word">
 ${paragraphs.map((x) => p(x.split("\n").map(inlineHtml).join("<br>"))).join("\n")}
 ${button ? `<p style="margin:26px 0 30px"><a href="${esc(button.url)}" style="display:inline-block;background:#18181b;color:#ffffff;font-weight:600;text-decoration:none;padding:14px 26px;border-radius:10px">${esc(button.label)}</a></p>` : ""}
-<p style="margin:34px 0 0;padding-top:18px;border-top:1px solid #e4e4e7;font-size:13px;line-height:1.5;color:#52525b">${esc(why)}<br>${esc(contact)}<br><a href="${esc(reader.unsubscribeUrl)}" style="color:#52525b;text-decoration:underline">Unsubscribe</a></p>
+<p style="margin:34px 0 0;padding-top:18px;border-top:1px solid #e4e4e7;font-size:13px;line-height:1.5;color:#52525b">${esc(why)}${alert ? "" : `<br>${esc(contact)}<br><a href="${esc(reader.unsubscribeUrl)}" style="color:#52525b;text-decoration:underline">Unsubscribe</a>`}</p>
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
 
-  const text = [...paragraphs.map((x) => x.split("\n").map(inlineText).join("\n")), ...(button ? [`${button.label}: ${button.url}`] : []), `--\n${why}\n${contact}\nUnsubscribe: ${reader.unsubscribeUrl}`].join("\n\n");
+  const text = [...paragraphs.map((x) => x.split("\n").map(inlineText).join("\n")), ...(button ? [`${button.label}: ${button.url}`] : []), alert ? `--\n${why}` : `--\n${why}\n${contact}\nUnsubscribe: ${reader.unsubscribeUrl}`].join("\n\n");
   return { subject, html, text };
 }

@@ -11,7 +11,7 @@ export type Outgoing = {
   subject: string;
   html: string;
   text: string;
-  unsubscribeUrl: string; // one press in the mail app (a POST), no page
+  unsubscribeUrl: string | null; // one press in the mail app (a POST), no page. null: not a fan email
 };
 
 export type Outcome = {
@@ -44,7 +44,7 @@ const forResend = (from: string, m: Outgoing) => ({
   subject: m.subject,
   html: m.html,
   text: m.text,
-  headers: unsubscribeHeaders(m.unsubscribeUrl),
+  headers: m.unsubscribeUrl ? unsubscribeHeaders(m.unsubscribeUrl) : undefined,
   tags: [{ name: "message", value: m.id }],
 });
 
@@ -86,7 +86,7 @@ export async function sendBatch(config: MailConfig, batch: string, messages: Out
           Subject: m.subject,
           HTML: m.html,
           Text: m.text,
-          Headers: unsubscribeHeaders(m.unsubscribeUrl),
+          Headers: m.unsubscribeUrl ? unsubscribeHeaders(m.unsubscribeUrl) : {},
         },
         {},
         fetchFn,

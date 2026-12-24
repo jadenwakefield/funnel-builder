@@ -6,8 +6,9 @@ import { cityKey, topCities } from "@/lib/cities";
 import { listMyFans } from "@/lib/fans";
 import { renderMail } from "@/lib/mail/render";
 import { canSend } from "@/lib/mail/run";
-import { myEmail, mySender, myStats } from "@/lib/mail/store";
+import { myEmail, myNotes, mySender, myStats } from "@/lib/mail/store";
 import { copyEmail, stopEmail } from "../actions";
+import { Notes } from "../Notes";
 import { Composer } from "./Composer";
 import { KeepFresh } from "./KeepFresh";
 import { Preview } from "./Preview";
@@ -45,7 +46,8 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
     return <Composer id={email.id} first={email} sender={sender} loginEmail={loginEmail} on={canSend()} everyone={fans.length} cities={topCities(fans)} />;
   }
 
-  const s = (await myStats()).get(email.id);
+  const [stats, notes] = await Promise.all([myStats(), myNotes(email.id)]);
+  const s = stats.get(email.id);
   const city = email.city && topCities([{ city: email.city, unsubscribedAt: null }]).find((c) => c.key === cityKey(email.city))?.name;
   const sending = email.status === "sending";
   const mail = renderMail(
@@ -64,6 +66,7 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
     <div className="grid gap-4 md:grid-cols-[1fr_400px]">
       <div className="space-y-4">
         {sending && <KeepFresh />}
+        <Notes notes={notes} />
         <section className="rounded-lg border border-zinc-200 bg-white p-4">
           <h2 className="text-lg font-semibold break-words">{email.subject}</h2>
           <p className="mt-1 text-sm text-zinc-600">
@@ -93,16 +96,16 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
             </form>
           </div>
         </section>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 bg-zinc-200 lg:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {numbers.map(([label, value, note]) => (
-            <div key={label} className="bg-white p-4">
+            <div key={label} className="rounded-lg border border-zinc-200 bg-white p-4">
               <dt className="text-sm text-zinc-600">{label}</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{n(value)}</dd>
               <dd className="text-xs text-zinc-500">{note}</dd>
             </div>
           ))}
           {(s?.notSent ?? 0) > 0 && (
-            <div className="bg-white p-4">
+            <div className="rounded-lg border border-zinc-200 bg-white p-4">
               <dt className="text-sm text-zinc-600">Not sent</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{n(s!.notSent)}</dd>
               <dd className="text-xs text-zinc-500">stopped, or the fan left first</dd>
