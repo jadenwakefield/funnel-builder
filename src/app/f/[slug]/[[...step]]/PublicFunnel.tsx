@@ -8,6 +8,7 @@ import type { Funnel } from "@/lib/types";
 import { LiveRuntime } from "@/runtime/context";
 import { BlockList, PageRoot } from "@/runtime/RenderPage";
 import { useTrackView } from "@/runtime/useTrackView";
+import { Pixel } from "@/unlock/ui/Pixel";
 
 // A/B test: the server picks a version, and this device keeps it from then on,
 // so a fan never sees the page change between visits or pages.
@@ -49,6 +50,8 @@ export function PublicFunnel({ funnel: published, stepId, version: picked }: { f
   );
   return (
     <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} version={version} track={track}>
+      {/* Meta counts each page itself, moves between pages included. */}
+      <Pixel id={funnel.theme.pixelId ?? ""} />
       <PageRoot theme={funnel.theme} className="min-h-dvh">
         {/* Each page fades in, so moving between steps feels like one flow. */}
         <div key={step.id} className="fb-fade">

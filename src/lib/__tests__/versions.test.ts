@@ -45,6 +45,6 @@ test("an A/B test: started, changed, ended", () => {
 });
 
 test("look, name and long lists", () => {
-  assert.deepEqual(diff(base, { ...base, name: "New", theme: { ...base.theme, accent: "#000" } }), ["Changed the look or share settings", "Renamed the funnel"]);
+  assert.deepEqual(diff(base, { ...base, name: "New", theme: { ...base.theme, accent: "#000" } }), ["Changed the look, share or ad settings", "Renamed the funnel"]);
   assert.deepEqual(diff(doc([]), doc([blk("1", "hero"), blk("2", "links"), blk("3", "form"), blk("4", "text"), blk("5", "text")])), ["Added Hero, Links and 2 more"]);
 });
