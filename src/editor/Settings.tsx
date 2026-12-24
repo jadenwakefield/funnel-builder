@@ -10,6 +10,7 @@ import { blockName, REGISTRY } from "@/blocks/registry";
 import { items } from "@/blocks/shared";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Field } from "@/blocks/types";
+import { isPixelId, pixelIdFrom } from "@/lib/checks";
 import { findTest, TESTABLE, type VersionKey } from "@/lib/abtest";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
@@ -31,11 +32,14 @@ function Row({ label, help, children }: { label: string; help?: string; children
   );
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm text-zinc-800">
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-blue-600" />
+      <span>
+        {label}
+        {help && <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{help}</span>}
+      </span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 accent-blue-600" />
     </label>
   );
 }
@@ -305,7 +309,7 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
         </Row>
       );
     case "toggle":
-      return <Toggle label={field.label} checked={v === true} onChange={onChange} />;
+      return <Toggle label={field.label} help={field.help} checked={value === undefined ? !!field.onIfUnset : v === true} onChange={onChange} />;
     case "colour":
       return (
         <Row label={field.label} help={field.help}>
@@ -734,6 +738,23 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
           value={funnel.theme.shareImage ?? ""}
           onChange={(v) => dispatch({ type: "updateTheme", patch: { shareImage: v } })}
         />
+      </section>
+      <section className="space-y-4 border-t border-zinc-200 pt-5">
+        <div>
+          <h3 className="text-sm font-bold text-zinc-900">Facebook and Instagram ads</h3>
+          <p className="mt-1 text-xs leading-snug text-zinc-500">
+            Running ads? Add your Meta Pixel and Meta sees which ads bring visits (PageView) and sign-ups (Lead).
+          </p>
+        </div>
+        <Row label="Meta Pixel ID (optional)" help="Paste the number, or the whole code from Meta. If you use it, say so in your privacy policy.">
+          <input
+            className={input}
+            value={funnel.theme.pixelId ?? ""}
+            onChange={(e) => dispatch({ type: "updateTheme", patch: { pixelId: pixelIdFrom(e.target.value) } })}
+            aria-invalid={!!funnel.theme.pixelId && !isPixelId(funnel.theme.pixelId)}
+          />
+          {!!funnel.theme.pixelId && !isPixelId(funnel.theme.pixelId) && <span className="block text-xs text-red-700">It&apos;s a number, 5 to 20 digits.</span>}
+        </Row>
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>

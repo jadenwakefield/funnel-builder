@@ -86,6 +86,8 @@ export type Theme = {
   shareTitle?: string;
   shareText?: string;
   shareImage?: string;
+  // The artist's Meta Pixel, for their ads. Digits only (pixelIdFrom in lib/checks.ts).
+  pixelId?: string;
 };
 
 export type Funnel = {

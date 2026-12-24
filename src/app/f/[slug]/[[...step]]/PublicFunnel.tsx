@@ -3,11 +3,12 @@
 import { funnelPath } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { findTest, keepVersion, keptVersion, withVersion, type VersionKey } from "@/lib/abtest";
+import { findTest, keepVersion, keptVersion, showPage, withVersion, type VersionKey } from "@/lib/abtest";
 import type { Funnel } from "@/lib/types";
 import { LiveRuntime } from "@/runtime/context";
 import { BlockList, PageRoot } from "@/runtime/RenderPage";
 import { useTrackView } from "@/runtime/useTrackView";
+import { Pixel } from "@/unlock/ui/Pixel";
 
 // A/B test: the server picks a version, and this device keeps it from then on,
 // so a fan never sees the page change between visits or pages.
@@ -22,7 +23,7 @@ function useVersion(testId: string | undefined, picked: VersionKey): VersionKey 
   }, [testId, version]);
   // The right version is on the page: show it (holdScript in abtest.ts).
   useLayoutEffect(() => {
-    if (!testId || (keptVersion(testId) ?? version) === version) document.documentElement.removeAttribute("data-fb-hold");
+    if (!testId || (keptVersion(testId) ?? version) === version) showPage();
   }, [testId, version]);
   return version;
 }
@@ -49,6 +50,8 @@ export function PublicFunnel({ funnel: published, stepId, version: picked }: { f
   );
   return (
     <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} version={version} track={track}>
+      {/* Meta counts each page itself, moves between pages included. */}
+      <Pixel id={funnel.theme.pixelId ?? ""} />
       <PageRoot theme={funnel.theme} className="min-h-dvh">
         {/* Each page fades in, so moving between steps feels like one flow. */}
         <div key={step.id} className="fb-fade">
