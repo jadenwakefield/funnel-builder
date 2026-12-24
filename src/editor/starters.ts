@@ -88,7 +88,7 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
       { display: "inline", consentText: "By joining, you agree to get emails from {from}. You can unsubscribe any time.", after: "step", afterStep: thanksId, ...props },
       style,
     );
-  const thanks = (message: string) => step("You're in", "thanks", [make("inbox", { message })], thanksId);
+  const thanks = (message: string) => step("You're in", "thanks", [make("inbox", { message }), make("button", { label: "Send it to a friend", action: "share" })], thanksId);
   const intro = (text: string) => make("text", { text }, { align: "center", textColour: "muted", width: "narrow" });
   const after30s = (mediaId: string): Unlock => ({ when: [{ kind: "listened", blockId: mediaId, seconds: 30 }], whileLocked: "show_locked", lockedLabel: "" });
 

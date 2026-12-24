@@ -188,6 +188,7 @@ test("tidy: always fits the database's check", () => {
   }
   assert.equal(tidy(5, 40), "");
   assert.equal(sourceName("tiktok"), "TikTok");
+  assert.equal(sourceName(sourceOf("?from=friend", "", "", []).source), "Shared by a fan");
   assert.equal(sourceName("blog.example.org"), "blog.example.org");
   assert.equal(sourceName("sydney show"), "Sydney show");
 });

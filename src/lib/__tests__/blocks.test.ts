@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { topCities } from "../cities.ts";
 import { serviceOf } from "../services.ts";
 import { showDay, today, upcoming } from "../shows.ts";
 
@@ -38,4 +39,10 @@ test("shows: soonest first, today's stays, yesterday's goes, no date goes last",
   const all = [s(""), s("2027-05-01"), s("2027-03-13"), s("2027-03-14")];
   assert.deepEqual(upcoming(all, now).map((x) => x.date), ["2027-03-14", "2027-05-01", ""]);
   assert.equal(upcoming(all, 0).length, 4); // before the clock is known
+});
+
+test("fans per city: spellings join up, unsubscribed fans don't count", () => {
+  const fan = (city: string | null, unsubscribedAt: string | null = null) => ({ city, unsubscribedAt });
+  const got = topCities([fan("sydney "), fan("Sydney, NSW"), fan("SYDNEY"), fan("Byron  bay"), fan("Perth"), fan("Perth"), fan("Hobart", "2026-01-01"), fan(""), fan(null)]);
+  assert.deepEqual(got.map((c) => [c.name, c.fans]), [["Sydney", 3], ["Perth", 2], ["Byron Bay", 1]]);
 });
