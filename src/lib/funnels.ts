@@ -50,11 +50,11 @@ export async function loadDraft(funnelId: string): Promise<DraftResult> {
 // The artist name and look from the funnel they worked on last, so a new one
 // starts out matching.
 export async function lastUsed(): Promise<{ artist: string; look: Partial<Theme> | null }> {
-  const [latest] = await listMyFunnels();
-  const draft = latest ? await loadDraft(latest.id) : null;
-  if (!draft) return { artist: "", look: null };
-  const names = draft.funnel.steps.flatMap((s) => allBlocks(s.blocks)).map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""));
-  const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = draft.funnel.theme;
+  // The name may be missing from the last one (a links page has none), so look a few back.
+  const drafts = (await Promise.all((await listMyFunnels()).slice(0, 4).map((f) => loadDraft(f.id)))).flatMap((d) => (d ? [d.funnel] : []));
+  if (drafts.length === 0) return { artist: "", look: null };
+  const names = drafts.flatMap((f) => f.steps.flatMap((s) => allBlocks(s.blocks))).map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""));
+  const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = drafts[0].theme;
   return {
     artist: names.find((n) => n && n !== "Your artist name") ?? "",
     look: { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont },

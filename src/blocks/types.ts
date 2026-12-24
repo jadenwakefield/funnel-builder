@@ -32,7 +32,7 @@ export type Field = FieldBase &
     | { kind: "textarea"; placeholder?: string; rows?: number }
     | { kind: "number"; min?: number; max?: number; step?: number; suffix?: string }
     | { kind: "select"; options: { value: string; label: string }[] }
-    | { kind: "toggle" }
+    | { kind: "toggle"; onIfUnset?: boolean } // onIfUnset: a block made before this setting existed counts as on
     | { kind: "colour" }
     | { kind: "step" } // pick a step in this funnel
     | { kind: "block"; types: BlockType[] } // pick a block on this step

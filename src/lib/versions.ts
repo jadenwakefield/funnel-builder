@@ -79,7 +79,7 @@ export function describeChanges(before: Doc, after: Doc, nameOf: (type: Block["t
 
   if (layout(before, after, is) !== layout(after, before, was)) out.push("Moved things around");
   if (after.steps.some((s) => oldSteps.has(s.id) && (oldSteps.get(s.id)!.name !== s.name || oldSteps.get(s.id)!.slug !== s.slug))) out.push("Renamed a page");
-  if (text(before.theme) !== text(after.theme)) out.push("Changed the look or share settings");
+  if (text(before.theme) !== text(after.theme)) out.push("Changed the look, share or ad settings");
   if (before.name !== after.name) out.push("Renamed the funnel");
   return out;
 }

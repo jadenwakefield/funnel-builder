@@ -97,3 +97,43 @@ a tip, where they came from, what they press, and links to share.
 - An older slip in the Artist OS sign-in: about 1 in 60 double taps on a first
   visit said "belongs to a different account". Nobody could get in wrongly; only
   the message was wrong. Database update `0011_sign_in_double_tap.sql` fixes it.
+
+## 8. Review (`premium-8-review`)
+
+- "Before you go live" now gives a tip when a form promises something ("Send it to
+  me", or a Reward card) but no gift link is set.
+- A new funnel remembers the artist's name even if the last one was a links page.
+- A/B tests: the page waits for a returning fan's version without a React warning.
+
+## 9. Your fans (`premium-9-fans`)
+
+- Every fan is loaded. The page and the spreadsheet used to stop at 1,000
+  without saying so.
+- Search by name, email, mobile, city or funnel, and see how many fans are in
+  each city (from forms that ask for one).
+- If the fans can't be loaded, the page and the download say so. They never show
+  or save a short list as if it were everyone.
+
+## 10. Meta Pixel (`premium-10-pixel`)
+
+- Each funnel can have its artist's own Meta Pixel (funnel settings, "Facebook and
+  Instagram ads"). Paste the number or Meta's whole code.
+- Meta is told about visits (PageView) and sign-ups (Lead). The fan's name, email
+  and mobile are never passed to it by the funnel.
+- Saved with the look (`theme.pixelId`), so no database change. A wrong number is
+  caught in "Before you go live".
+- Not in the artist's preview.
+
+## 11. Fans share it (`premium-11-share`)
+
+- Any button can open the phone's share menu ("Let fans share this with a
+  friend"). Where there's no share menu, it copies the link and says so.
+- Friends start at the funnel's first page. The link ends in `?from=friend`, so
+  the stats count them as "Shared by a fan".
+- New funnels made from a starter have "Send it to a friend" on their "You're in" page.
+
+## 12. Faster first look (`premium-12-speed`)
+
+- The Hero's photo is marked as urgent, so phones fetch it before anything less
+  important. A fan's page is about 169 kB of code (compressed), nearly all of it
+  the framework.
