@@ -118,6 +118,11 @@ export async function sendEmail(id: string, words: EmailWords): Promise<Result> 
   return { ok: true };
 }
 
+export async function gotNote(id: string): Promise<void> {
+  if (UUID.test(id)) await (await createClient()).rpc("read_email_feedback", { p_id: id });
+  refresh();
+}
+
 export async function stopEmail(id: string): Promise<void> {
   if (UUID.test(id)) await (await createClient()).rpc("stop_email", { p_email_id: id });
   refresh();
