@@ -6,7 +6,9 @@
 // The editor uses the same context in "editor" mode, where nothing ticks.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { VersionKey } from "@/lib/abtest";
 import type { Block, Funnel, Step, Trigger } from "@/lib/types";
+import type { Track } from "@/runtime/useTrackView";
 
 export type RuntimeState = {
   startedAt: number;
@@ -35,13 +37,17 @@ export type Runtime = {
   isPreview: boolean;
   previewUnlocked: boolean;
   funnel: Funnel;
+  version?: VersionKey; // public page: which half of an A/B test this fan sees
   step: Step;
   state: RuntimeState;
   openFormId: string | null;
   addListened: (blockId: string, seconds: number) => void;
   startApproxListen: (blockId: string) => void;
-  click: (blockId: string) => void;
-  join: (fan?: Fan) => void;
+  // label: which button or link it was, for the stats (blocks can hold several).
+  click: (blockId: string, label?: string) => void;
+  // The form opened, or a fan started filling it in (stats only).
+  formSeen: (blockId: string) => void;
+  join: (fan?: Fan, formId?: string) => void;
   rememberUnlock: (blockId: string) => void;
   // Go to a step and open a pop-up form there ("Wrong email? Change it").
   reopenForm: (formId: string, stepId: string) => void;
@@ -96,6 +102,7 @@ export function EditorRuntime({
       addListened: noop,
       startApproxListen: noop,
       click: noop,
+      formSeen: noop,
       join: noop,
       rememberUnlock: noop,
       reopenForm: noop,
@@ -114,12 +121,16 @@ export function LiveRuntime({
   step,
   onGoToStep,
   isPreview,
+  version,
+  track = noop,
   children,
 }: {
   funnel: Funnel;
   step: Step;
   onGoToStep: (stepId: string) => void;
   isPreview: boolean;
+  version?: VersionKey;
+  track?: Track; // the public page's stats (useTrackView); nothing in the preview
   children: ReactNode;
 }) {
   const joinedKey = `fb:joined:${funnel.id}`;
@@ -158,36 +169,42 @@ export function LiveRuntime({
   }, [joinedKey, unlockedKey, fanKey, openKey, isPreview, step.id]);
 
   const addListened = useCallback((blockId: string, seconds: number) => {
+    track("play", blockId);
     setState((s) => ({
       ...s,
       listened: { ...s.listened, [blockId]: (s.listened[blockId] ?? 0) + seconds },
       lastListenAt: { ...s.lastListenAt, [blockId]: Date.now() },
     }));
-  }, []);
+  }, [track]);
   const startApproxListen = useCallback((blockId: string) => {
+    track("play", blockId);
     setState((s) =>
       s.listenStartedAt[blockId] ? s : { ...s, listenStartedAt: { ...s.listenStartedAt, [blockId]: Date.now() } },
     );
-  }, []);
-  const click = useCallback((blockId: string) => {
+  }, [track]);
+  const click = useCallback((blockId: string, label?: string) => {
+    track("click", blockId, label);
     setState((s) => ({ ...s, clicked: { ...s.clicked, [blockId]: true } }));
-  }, []);
+  }, [track]);
+  const formSeen = useCallback((blockId: string) => track("form", blockId), [track]);
   const join = useCallback(
-    (fan?: Fan) => {
+    (fan?: Fan, formId?: string) => {
+      track("join", formId);
       (isPreview ? sessionStorage : localStorage).setItem(joinedKey, "1");
       if (fan) sessionStorage.setItem(fanKey, JSON.stringify(fan));
       setState((s) => ({ ...s, joined: true, fan: fan ?? s.fan }));
     },
-    [joinedKey, fanKey, isPreview],
+    [joinedKey, fanKey, isPreview, track],
   );
   const rememberUnlock = useCallback(
     (blockId: string) => {
       if (isPreview) return;
       const all = readJson<Record<string, true>>(localStorage, unlockedKey) ?? {};
       if (all[blockId]) return;
+      track("unlock", blockId);
       localStorage.setItem(unlockedKey, JSON.stringify({ ...all, [blockId]: true }));
     },
-    [unlockedKey, isPreview],
+    [unlockedKey, isPreview, track],
   );
   const reopenForm = useCallback(
     (formId: string, stepId: string) => {
@@ -212,12 +229,14 @@ export function LiveRuntime({
       isPreview,
       previewUnlocked: false,
       funnel,
+      version,
       step,
       state,
       openFormId,
       addListened,
       startApproxListen,
       click,
+      formSeen,
       join,
       rememberUnlock,
       reopenForm,
@@ -226,7 +245,7 @@ export function LiveRuntime({
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, step, isPreview, state, openFormId, addListened, startApproxListen, click, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
+    [funnel, version, step, isPreview, state, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -56,7 +56,7 @@ export const links: BlockDef = {
                 href={r.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => (rt.mode === "live" ? rt.click(block.id) : e.preventDefault())}
+                onClick={(e) => (rt.mode === "live" ? rt.click(block.id, r.name) : e.preventDefault())}
                 className="group flex min-h-16 items-center gap-4 px-5 py-3 transition hover:bg-[color-mix(in_srgb,var(--fb-text)_5%,transparent)]"
               >
                 <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: r.service.colour || "var(--fb-accent)" }} />

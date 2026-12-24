@@ -57,7 +57,7 @@ export function PublishDialog({
             <X className="size-5" />
           </button>
           {view.kind === "live" ? (
-            <Live slug={view.slug} />
+            <Live slug={view.slug} id={funnel.id} />
           ) : (
             <Checklist issues={issues} funnel={funnel} thenPublish={view.thenPublish} publishing={publishing} onClose={onClose} onPublish={onPublish} onJump={onJump} />
           )}
@@ -138,7 +138,7 @@ function IssueList({ issues, funnel, onJump, icon }: { issues: Issue[]; funnel: 
   );
 }
 
-function Live({ slug }: { slug: string }) {
+function Live({ slug, id }: { slug: string; id: string }) {
   const [copied, setCopied] = useState(false);
   const link = fullLink(slug);
   const copy = () =>
@@ -166,6 +166,13 @@ function Live({ slug }: { slug: string }) {
           See it as a fan <ExternalLink className="size-4 text-zinc-400" aria-hidden />
         </a>
       </div>
+      <p className="mt-5 text-sm text-zinc-600">
+        Sharing it in a few places?{" "}
+        <a href={`/analytics?funnel=${id}#share`} target="_blank" rel="noopener" className="font-medium text-blue-700 hover:underline">
+          Get a link and QR code for each
+        </a>
+        , and see which brings the most fans.
+      </p>
     </div>
   );
 }

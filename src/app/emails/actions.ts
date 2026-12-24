@@ -1,0 +1,129 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { builderBase } from "@/app/connections/origin";
+import { cityKey } from "@/lib/cities";
+import { EMAIL } from "@/lib/consent";
+import { listMyFans } from "@/lib/fans";
+import { renderMail, whatsWrong } from "@/lib/mail/render";
+import { canSend, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
+import { mySender, type EmailWords } from "@/lib/mail/store";
+import { createClient } from "@/lib/supabase/server";
+
+// The Emails pages' buttons. The artist always comes from the session, and the
+// database checks every email is theirs and still a draft (migration 0012).
+
+export type FormState = { error?: string; saved?: boolean };
+export type Result = { ok: true; message?: string } | { ok: false; error: string };
+
+const FAILED = "That didn't work. Try again.";
+const OFF = "Emails aren't switched on for this builder yet.";
+const UUID = /^[0-9a-f-]{36}$/i;
+const field = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+
+export async function saveSender(_prev: FormState, form: FormData): Promise<FormState> {
+  const name = field(form, "from_name").replace(/\s+/g, " ");
+  const replyTo = field(form, "reply_to").toLowerCase();
+  const address = field(form, "address").replace(/\s+/g, " ");
+  if (!name || name.length > 60 || /[<>"]/.test(name)) return { error: "Enter the name fans know you by, up to 60 characters, without < > or quote marks." };
+  if (!EMAIL.test(replyTo) || /[<>",;]/.test(replyTo)) return { error: "Enter a real email address for replies." };
+  if (address.length > 200) return { error: "Keep the postal address under 200 characters." };
+  const { error } = await (await createClient()).rpc("save_email_account", { p_from_name: name, p_reply_to: replyTo, p_address: address });
+  if (error) return { error: "That didn't save. Try again." };
+  refresh();
+  return { saved: true };
+}
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+function tidy(w: EmailWords): EmailWords {
+  const url = text(w.button_url, 2000).trim();
+  return {
+    subject: text(w.subject, 150),
+    body: text(w.body, 20000),
+    button_label: text(w.button_label, 40),
+    button_url: /^https?:\/\//i.test(url) ? url : "",
+    city: cityKey(text(w.city, 80)),
+  };
+}
+
+export async function newEmail(): Promise<void> {
+  const { data, error } = await (await createClient()).from("emails").insert({ body: "Hi {name},\n\n" }).select("id").single();
+  if (error) throw new Error(`new email: ${error.code}`);
+  redirect(`/emails/${data.id}`);
+}
+
+// A sent email's words, as a new draft.
+export async function copyEmail(id: string): Promise<void> {
+  const db = await createClient();
+  const { data: from } = await db.from("emails").select("subject, body, button_label, button_url, city").eq("id", id).maybeSingle();
+  if (!from) return;
+  const { data, error } = await db.from("emails").insert(from).select("id").single();
+  if (error) throw new Error(`copy email: ${error.code}`);
+  redirect(`/emails/${data.id}`);
+}
+
+export async function saveEmail(id: string, words: EmailWords): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: FAILED };
+  const { data, error } = await (await createClient()).from("emails").update({ ...tidy(words), updated_at: new Date().toISOString() }).eq("id", id).select("id");
+  if (error) return { ok: false, error: "That didn't save. Check your internet." };
+  return data.length ? { ok: true } : { ok: false, error: "This email has already been sent. Refresh the page." };
+}
+
+export async function deleteEmail(id: string): Promise<void> {
+  if (UUID.test(id)) await (await createClient()).from("emails").delete().eq("id", id);
+  redirect("/emails");
+}
+
+// To the artist's own login address, and nobody else.
+export async function sendTest(id: string, words: EmailWords): Promise<Result> {
+  if (!canSend()) return { ok: false, error: OFF };
+  const w = tidy(words);
+  const { sender, loginEmail } = await mySender();
+  if (!sender) return { ok: false, error: "First set who your emails are from, on the Emails page." };
+  if (sender.paused_at) return { ok: false, error: "Your emails are paused." };
+  const saved = await saveEmail(id, words);
+  if (!saved.ok) return saved;
+  const unsubscribeUrl = `${await builderBase()}/u/test`;
+  const mail = renderMail({ subject: `Test: ${w.subject || "(no subject)"}`, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url }, { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address }, { name: null, unsubscribeUrl });
+  const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, replyTo: sender.reply_to, unsubscribeUrl });
+  return problem ? { ok: false, error: problem } : { ok: true, message: `Sent to ${loginEmail}. Check how it looks on your phone.` };
+}
+
+const REASONS: Record<string, string> = {
+  "already sent": "This email has already been sent.",
+  "no sender": "First set who your emails are from, on the Emails page.",
+  "sending paused": "Your emails are paused, so this wasn't sent.",
+  "nobody to send to": "There's nobody to send this to yet.",
+  "empty email": "Add a subject and some words first.",
+};
+
+export async function sendEmail(id: string, words: EmailWords): Promise<Result> {
+  if (!canSend()) return { ok: false, error: OFF };
+  const w = tidy(words);
+  const wrong = whatsWrong({ subject: w.subject, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url });
+  if (wrong) return { ok: false, error: wrong };
+  const saved = await saveEmail(id, words);
+  if (!saved.ok) return saved;
+  const ids = w.city ? (await listMyFans()).filter((f) => cityKey(f.city) === w.city).map((f) => f.id) : null;
+  const { data, error } = await (await createClient()).rpc("send_email", { p_email_id: id, p_fans: ids });
+  if (error) return { ok: false, error: REASONS[error.message] ?? FAILED };
+  mailLog("queued", { email: id, fans: data });
+  const base = await builderBase();
+  after(() => runQueue(base));
+  refresh();
+  return { ok: true };
+}
+
+export async function gotNote(id: string): Promise<void> {
+  if (UUID.test(id)) await (await createClient()).rpc("read_email_feedback", { p_id: id });
+  refresh();
+}
+
+export async function stopEmail(id: string): Promise<void> {
+  if (UUID.test(id)) await (await createClient()).rpc("stop_email", { p_email_id: id });
+  refresh();
+}

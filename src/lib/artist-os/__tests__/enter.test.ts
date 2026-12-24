@@ -132,6 +132,30 @@ test("two uses at once: only one gets in", async () => {
   assert.equal((await Promise.all(browsers.map(who))).filter(Boolean).length, 1);
 });
 
+// Tapping "Funnels" twice on a first visit makes two passes for one artist.
+// Repeated, as the slip (0011) only showed about once in 60 tries.
+test("two passes at once for a new link: both get in, never a wrong 'clash'", async () => {
+  const answers = await Promise.all(
+    Array.from({ length: 12 }, async () => {
+      const email = newEmail("tap");
+      await makeAccount(email);
+      const sub = randomUUID();
+      const claim = () =>
+        admin.rpc("claim_artist_os_pass", {
+          p_pass_id: randomUUID(),
+          p_expires_at: new Date(Date.now() + 60_000).toISOString(),
+          p_artist_os_user_id: sub,
+          p_email: email,
+          p_email_confirmed: true,
+          p_current_user_id: null,
+          p_switch_ok: false,
+        });
+      return (await Promise.all(Array.from({ length: 5 }, claim))).map((r) => (r.data as { status: string } | null)?.status ?? r.error?.code);
+    }),
+  );
+  assert.deepEqual([...new Set(answers.flat())], ["ok"]);
+});
+
 test("a changed pass, a wrong secret and an unsigned pass are refused", async () => {
   const [head, , sig] = (await makePass()).split(".");
   const [, otherBody] = (await makePass()).split(".");

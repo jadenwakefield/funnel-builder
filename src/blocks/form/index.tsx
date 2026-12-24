@@ -7,8 +7,10 @@ import type { BlockDef } from "../types";
 import { bool, premiumButton, shineClass, str } from "../shared";
 import type { Block } from "@/lib/types";
 import { suggestEmail } from "@/lib/email";
+import { WELCOME, WELCOME_PLAIN } from "@/lib/mail/welcome";
 import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
 import { appUrl } from "@/lib/site";
+import { track as tellMeta } from "@/unlock/ui/Pixel";
 
 const THANKS = "You're in. Thanks for joining.";
 // Forms made before single opt-in say "check your inbox to confirm".
@@ -51,6 +53,14 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
   const email = useRef<HTMLInputElement>(null);
 
+  // Stats: a pop-up or card form counts as opened when it shows, one on the
+  // page when they start filling it in.
+  const { formSeen } = rt;
+  const opens = p.display === "popup" || p.display === "card";
+  useEffect(() => {
+    if (opens) formSeen(block.id);
+  }, [opens, formSeen, block.id]);
+
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (rt.mode !== "live" || sending) return;
@@ -81,6 +91,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
             slug: rt.funnel.slug,
             stepId: rt.step.id,
             formId: block.id,
+            version: rt.version,
             email: typed,
             name,
             phone,
@@ -91,13 +102,15 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
         const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; error?: string } | null;
         if (!res.ok) throw new Error(json?.error ?? "Couldn't save that. Try again.");
         fan = { ...fan, token: json?.token, gift: json?.gift };
+        // A sign-up from an ad. Nothing about the fan is sent.
+        if (rt.funnel.theme.pixelId) tellMeta("Lead");
       } catch (err) {
         setSending(false);
         return setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "No connection. Check your internet and try again.");
       }
       setSending(false);
     }
-    rt.join(fan);
+    rt.join(fan, block.id);
     if (inCard) {
       onDone?.();
     } else if (p.after === "step" && str(p.afterStep)) {
@@ -121,7 +134,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 text-left">
+    <form onSubmit={onSubmit} onFocus={() => formSeen(block.id)} noValidate className="flex flex-col gap-3 text-left">
       {(str(p.heading) || str(p.intro)) && (
         <div className="mb-2 text-center">
           {str(p.heading) && <p className="text-[1.6rem] leading-tight font-bold tracking-tight text-balance">{str(p.heading)}</p>}
@@ -283,6 +296,9 @@ export const form: BlockDef = {
     successMessage: THANKS,
     afterStep: "",
     gift: "",
+    welcome: true,
+    welcomeSubject: "",
+    welcomeBody: "",
   }),
   fields: [
     { key: "heading", label: "Heading (optional)", kind: "text" },
@@ -325,6 +341,23 @@ export const form: BlockDef = {
       kind: "url",
       placeholder: "https://... (a file or link)",
       help: "Shown as a download button as soon as they join. It's kept off the page until then.",
+    },
+    {
+      key: "welcome",
+      label: "Email them when they join",
+      kind: "toggle",
+      onIfUnset: true,
+      help: "Sends a welcome email straight away, with the gift as a button. Set who it's from on the Emails page first.",
+    },
+    { key: "welcomeSubject", label: "Email subject", kind: "text", placeholder: `${WELCOME.subject}`, showIf: (p) => p.welcome !== false, help: `Leave empty for "${WELCOME.subject}" (or "${WELCOME_PLAIN.subject}" with no gift).` },
+    {
+      key: "welcomeBody",
+      label: "Email words",
+      kind: "textarea",
+      rows: 7,
+      placeholder: WELCOME.body,
+      showIf: (p) => p.welcome !== false,
+      help: "{name} becomes their first name. Leave empty to send the words shown here.",
     },
   ],
   summary: (p) => (p.display === "popup" ? "Pop-up form" : p.display === "card" ? "Form in the Reward card" : str(p.heading) || "Email form"),
