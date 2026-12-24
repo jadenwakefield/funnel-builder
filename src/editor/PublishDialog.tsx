@@ -49,7 +49,7 @@ export function PublishDialog({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby="publish-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/50"
+      className="m-auto whitespace-normal w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/50"
     >
       {view && (
         <div className="relative flex max-h-[80dvh] flex-col">
