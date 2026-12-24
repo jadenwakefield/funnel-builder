@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildStarter, fillStarter, STARTERS, type StarterDetails, type StarterKind } from "../../editor/starters.ts";
+import { checkFunnel } from "../checks.ts";
+import { addressProblem } from "../site.ts";
+import { slugify } from "../slug.ts";
+import type { Block, BlockType } from "../types.ts";
+
+let n = 0;
+const newBlock = (type: BlockType): Block => ({
+  id: `b${++n}`,
+  type,
+  props: {},
+  style: { align: "left", spaceAbove: "m", spaceBelow: "m", width: "normal", textColour: "text", hideOnPhone: false, hideOnDesktop: false },
+});
+const now = Date.parse("2026-12-24T00:00:00Z");
+const LINK: Partial<Record<StarterKind, string>> = {
+  video: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  song: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+  links: "https://open.spotify.com/artist/4uLU6hMCjMI75M1A2tKUQC",
+  merch: "https://shop.example.com/tee",
+};
+const make = (kind: StarterKind, d: StarterDetails) => fillStarter(buildStarter(kind, newBlock), d);
+const full = (kind: StarterKind) => make(kind, { artist: "Sam Lee", title: "Long Way Home", link: LINK[kind], date: "2027-03-01T00:00:00.000Z" });
+
+test("with the details filled in, only what the artist must add is left to fix", () => {
+  const left = Object.fromEntries(STARTERS.map((s) => [s.kind, checkFunnel(full(s.kind), now).filter((i) => i.level === "fix").map((i) => i.message)]));
+  assert.deepEqual(left, {
+    video: [],
+    song: [],
+    soon: [],
+    links: [],
+    tour: ["There are no shows yet."],
+    merch: ["There are no questions with answers yet."],
+    list: [],
+    blank: [],
+  });
+});
+
+test("every page is reached, and every starter but blank collects fans and says how to leave", () => {
+  for (const s of STARTERS.filter((x) => x.kind !== "blank")) {
+    const said = checkFunnel(full(s.kind), now).map((i) => i.message).join("\n");
+    assert.doesNotMatch(said, /Nothing leads to|no email form|unsubscribe/, s.kind);
+  }
+});
+
+test("no gaps are left in the words, filled or not", () => {
+  for (const s of STARTERS) {
+    for (const f of [full(s.kind), make(s.kind, {})]) assert.doesNotMatch(JSON.stringify(f), /\{(artist|title|link|date|photo|from)\}/, s.kind);
+  }
+});
+
+test("left empty, the example words are pointed out before going live", () => {
+  const said = checkFunnel(make("video", {}), now).map((i) => i.message).join("\n");
+  assert.match(said, /Your artist name/);
+  assert.match(said, /Your title/);
+  assert.match(JSON.stringify(make("video", {})), /get emails from us\./);
+});
+
+test("what the artist types is kept exactly, even if it looks like a gap", () => {
+  const hero = make("video", { artist: "{title}", title: "$& \"Home\"" }).steps[0].blocks[0];
+  assert.equal(hero.props.artist, "{title}");
+  assert.equal(hero.props.title, "$& \"Home\"");
+});
+
+test("web addresses come from the title and are always allowed", () => {
+  assert.equal(full("video").slug, "long-way-home");
+  assert.equal(make("links", { artist: "Sam Lee" }).slug, "sam-lee");
+  assert.equal(make("list", { title: "List" }).slug, "list-join-the-list"); // "list" is the site's own page
+  for (const title of ["X", "Unlock", "!!!", "日本", "a".repeat(100), `${"a".repeat(59)} b`]) {
+    for (const s of STARTERS) assert.equal(addressProblem(make(s.kind, { title }).slug), null, `${s.kind}: ${title}`);
+  }
+  assert.equal(slugify("Café Don't Stop"), "cafe-dont-stop");
+});

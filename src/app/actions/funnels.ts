@@ -9,6 +9,7 @@ import { RESERVED_ADDRESSES } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { newStepId } from "@/lib/tree";
 import type { Funnel } from "@/lib/types";
+import { DEFAULT_THEME } from "@/editor/theme";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -102,6 +103,28 @@ export async function saveDraft(funnelId: string, draft: Funnel): Promise<Result
   const supabase = await createClient();
   const { error } = await supabase.rpc("save_funnel_draft", { p_funnel_id: funnelId, p_doc: checked.doc });
   return error ? { ok: false, error: friendly(error) } : { ok: true };
+}
+
+export type Version = { id: string; publishedAt: string; funnel: Funnel };
+
+// The last 20 times this funnel went live (RLS: the artist's own only).
+export async function listVersions(funnelId: string): Promise<Result<{ versions: Version[] }>> {
+  if (!UUID.test(funnelId)) return { ok: false, error: "This funnel wasn't found." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("funnel_versions")
+    .select("id, published_at, content")
+    .eq("funnel_id", funnelId)
+    .order("published_at", { ascending: false })
+    .limit(20);
+  if (error) return { ok: false, error: "Couldn't load your versions. Try again." };
+  return {
+    ok: true,
+    versions: data.map((v) => {
+      const f = v.content as Funnel;
+      return { id: v.id, publishedAt: v.published_at, funnel: { ...f, theme: { ...DEFAULT_THEME, ...f.theme } } };
+    }),
+  };
 }
 
 export async function publishFunnel(funnelId: string, draft: Funnel): Promise<Result<{ slug: string; publishedAt: string }>> {

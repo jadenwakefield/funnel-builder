@@ -3,8 +3,9 @@
 // this file is pure state.
 
 import { DEFAULT_STYLE, newBlock, REGISTRY } from "@/blocks/registry";
-import { DEFAULT_THEME } from "./theme";
-export { DEFAULT_THEME };
+import { findTest, type VersionKey } from "@/lib/abtest";
+import { slugify } from "@/lib/slug";
+import { buildStarter, fillStarter } from "./starters";
 import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock } from "@/lib/types";
 import {
   canContain,
@@ -27,6 +28,7 @@ export type EditorState = {
   funnel: Funnel;
   stepId: string;
   selectedId: string | null;
+  version: VersionKey; // which version of the A/B test is on screen
   past: Funnel[];
   future: Funnel[];
   lastKey: string | null;
@@ -39,6 +41,9 @@ export type Action =
   | { type: "addBlock"; blockType: BlockType; at?: Location }
   | { type: "updateProps"; id: string; patch: Props }
   | { type: "updateStyle"; id: string; patch: Partial<BlockStyle> }
+  | { type: "startTest"; id: string }
+  | { type: "endTest"; id: string; keep: VersionKey }
+  | { type: "showVersion"; version: VersionKey }
   | { type: "setUnlock"; id: string; unlock: Unlock | undefined }
   | { type: "move"; id: string; to: Location }
   | { type: "nudge"; id: string; dir: -1 | 1 }
@@ -54,17 +59,6 @@ export type Action =
   | { type: "redo" }
   | { type: "replace"; funnel: Funnel };
 
-export function slugify(s: string) {
-  return (
-    s
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "page"
-  );
-}
-
 function uniqueSlug(base: string, taken: string[]) {
   let slug = base;
   for (let i = 2; taken.includes(slug); i++) slug = `${base}-${i}`;
@@ -72,7 +66,7 @@ function uniqueSlug(base: string, taken: string[]) {
 }
 
 export function initState(funnel: Funnel): EditorState {
-  return { funnel, stepId: funnel.steps[0].id, selectedId: null, past: [], future: [], lastKey: null, lastAt: 0 };
+  return { funnel, stepId: funnel.steps[0].id, selectedId: null, version: "a", past: [], future: [], lastKey: null, lastAt: 0 };
 }
 
 const currentStep = (s: EditorState) => s.funnel.steps.find((st) => st.id === s.stepId) ?? s.funnel.steps[0];
@@ -137,11 +131,16 @@ export function reducer(s: EditorState, a: Action): EditorState {
         s,
         withBlocks(s, (blocks) =>
           mapBlocks(blocks, a.id, (b) => {
+            // The gift is sent by the database, which knows one per form, so both versions share it.
+            if (b.test && (s.version === "b" || "gift" in a.patch)) {
+              const props = s.version === "a" || "gift" in a.patch ? { ...b.props, ...a.patch } : b.props;
+              return { ...b, props, test: { ...b.test, props: { ...b.test.props, ...a.patch } } };
+            }
             const next = { ...b, props: { ...b.props, ...a.patch } };
             return def?.lists ? resizeLists(next, def.lists(next.props)) : next;
           }),
         ),
-        `props:${a.id}:${Object.keys(a.patch).join(",")}`,
+        `props:${s.version}:${a.id}:${Object.keys(a.patch).join(",")}`,
       );
     }
     case "updateStyle":
@@ -150,6 +149,18 @@ export function reducer(s: EditorState, a: Action): EditorState {
         withBlocks(s, (blocks) => mapBlocks(blocks, a.id, (b) => ({ ...b, style: { ...DEFAULT_STYLE, ...b.style, ...a.patch } }))),
         `style:${a.id}:${Object.keys(a.patch).join(",")}`,
       );
+    // The second version starts as a copy, and is the one the artist now edits.
+    case "startTest": {
+      if (findTest(s.funnel)) return s;
+      const start = (b: Block) => ({ ...b, test: { id: newId(), props: structuredClone(b.props) } });
+      return commit(s, withBlocks(s, (blocks) => mapBlocks(blocks, a.id, start)), null, { version: "b" });
+    }
+    case "endTest": {
+      const end = ({ test, ...b }: Block): Block => (test && a.keep === "b" ? { ...b, props: test.props } : b);
+      return commit(s, withBlocks(s, (blocks) => mapBlocks(blocks, a.id, end)), null, { version: "a" });
+    }
+    case "showVersion":
+      return { ...s, version: a.version };
     case "setUnlock":
       return commit(
         s,
@@ -230,7 +241,7 @@ export function reducer(s: EditorState, a: Action): EditorState {
       return fixSelection({ ...s, funnel: next, past: [...s.past, s.funnel], future: rest, lastKey: null });
     }
     case "replace":
-      return initState(a.funnel);
+      return commit(s, a.funnel, null, { stepId: (a.funnel.steps.find((st) => st.id === s.stepId) ?? a.funnel.steps[0]).id, selectedId: null });
   }
 }
 
@@ -243,92 +254,5 @@ function fixSelection(s: EditorState): EditorState {
 
 // ---------- starter funnel -------------------------------------------------
 
-function make(type: BlockType, props: Props = {}, extra: Partial<Block> = {}): Block {
-  const b = newBlock(type);
-  return { ...b, props: { ...b.props, ...props }, ...extra };
-}
-
-const centred = (more: Partial<BlockStyle> = {}): BlockStyle => ({ ...DEFAULT_STYLE, align: "center", ...more });
-
-export type StarterKind = "song" | "video";
-
-// "Song or music video → inbox → merch": shows the main features. Anyone can
-// change all of it. The video one is for fans sent a link to a music video.
-export function starterFunnel(kind: StarterKind = "song"): Funnel {
-  const inboxId = newStepId();
-  const merchId = newStepId();
-  const song = kind === "video" ? make("video", { title: "Music video" }) : make("music", { title: "New single" });
-  const form = make("form", {
-    display: "popup",
-    heading: kind === "video" ? "Where should we send your fan pack?" : "Where should we send your free download?",
-    after: "step",
-    afterStep: inboxId,
-  });
-  const giftButton = make(
-    "button",
-    { label: "Get the free download", action: "form", form: form.id },
-    {
-      style: centred(),
-      unlock: {
-        when: [{ kind: "listened", blockId: song.id, seconds: 30 }],
-        whileLocked: "show_locked",
-        lockedLabel: "Keep listening to unlock",
-      },
-    },
-  );
-
-  return {
-    id: newId(),
-    name: kind === "video" ? "Music video" : "New single",
-    slug: kind === "video" ? "music-video" : "new-single",
-    theme: DEFAULT_THEME,
-    steps: [
-      {
-        id: newStepId(),
-        name: kind === "video" ? "Watch" : "Listen",
-        slug: kind === "video" ? "watch" : "listen",
-        type: "page",
-        blocks:
-          kind === "video"
-            ? [
-                make("hero", { title: "Song title", eyebrow: "Watch the official music video" }),
-                song,
-                make(
-                  "reward",
-                  { label: "Get the fan pack", action: "form", form: form.id },
-                  { unlock: { when: [{ kind: "listened", blockId: song.id, seconds: 30 }], whileLocked: "show_locked", lockedLabel: "" } },
-                ),
-                form,
-              ]
-            : [
-                make("heading", { text: "New single out now", size: "big" }, { style: centred() }),
-                make("text", { text: "Press play. Listen for 30 seconds and the free download unlocks." }, { style: centred({ textColour: "muted" }) }),
-                song,
-                giftButton,
-                form,
-              ],
-      },
-      {
-        id: inboxId,
-        name: "You're in",
-        slug: "thanks",
-        type: "page",
-        blocks: [
-          make("inbox", {}),
-          make("button", { label: "Grab the shirt", action: "step", step: merchId }, { style: centred({ width: "narrow", spaceAbove: "l" }) }),
-        ],
-      },
-      {
-        id: merchId,
-        name: "Merch",
-        slug: "merch",
-        type: "page",
-        blocks: [
-          make("heading", { text: "Only this week", size: "medium" }, { style: centred() }),
-          make("countdown", { mode: "evergreen", minutes: 15, atZero: "message", message: "The offer has ended." }, { style: centred() }),
-          make("offer", {}, { style: { ...DEFAULT_STYLE, spaceAbove: "m" } }),
-        ],
-      },
-    ],
-  };
-}
+// "Start again" in the editor. New funnels pick a starter at /new.
+export const starterFunnel = (): Funnel => fillStarter(buildStarter("song", newBlock), {});

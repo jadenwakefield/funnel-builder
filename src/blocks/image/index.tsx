@@ -1,6 +1,6 @@
 import { Image as Icon } from "lucide-react";
 import type { BlockDef } from "../types";
-import { Placeholder, str } from "../shared";
+import { imageOr, Placeholder, str } from "../shared";
 
 export const image: BlockDef = {
   type: "image",
@@ -24,8 +24,8 @@ export const image: BlockDef = {
   ],
   summary: (p) => str(p.alt) || "Image",
   Render: ({ block }) => {
-    const src = str(block.props.src);
-    if (!/^https?:\/\//.test(src)) return <Placeholder>Upload a photo in the settings.</Placeholder>;
+    const src = imageOr(block.props.src, "");
+    if (!src) return <Placeholder>Upload a photo in the settings.</Placeholder>;
     const img = (
       // eslint-disable-next-line @next/next/no-img-element -- images come from any host the user picks
       <img

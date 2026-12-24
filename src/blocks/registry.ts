@@ -19,10 +19,23 @@ import { section } from "./section";
 import { hero } from "./hero";
 import { reward } from "./reward";
 import { inbox } from "./inbox";
+import { links } from "./links";
+import { shows } from "./shows";
+import { quotes } from "./quotes";
+import { faq } from "./faq";
+import { bar } from "./bar";
 
-export const BLOCKS: BlockDef[] = [hero, heading, text, image, video, music, button, form, countdown, offer, spacer, columns, section, reward, inbox];
+export const BLOCKS: BlockDef[] = [
+  hero, heading, text, quotes, faq,
+  image, video, music,
+  button, form, reward, inbox, links, shows, offer, countdown, bar,
+  spacer, columns, section,
+];
 
 export const REGISTRY = Object.fromEntries(BLOCKS.map((b) => [b.type, b])) as Record<BlockType, BlockDef>;
+
+// A block's name in the editor. An old version may hold a type that's gone.
+export const blockName = (type: BlockType) => REGISTRY[type]?.label ?? type;
 
 export const DEFAULT_STYLE: BlockStyle = {
   align: "left",

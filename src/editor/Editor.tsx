@@ -8,8 +8,10 @@ import {
   ArrowDown,
   ChevronLeft,
   ArrowUp,
+  CircleCheck,
   Eye,
   ExternalLink,
+  History,
   LayoutList,
   Lock,
   Monitor,
@@ -20,24 +22,30 @@ import {
   Smartphone,
   Tablet,
   Trash2,
+  TriangleAlert,
   Undo2,
   Unlock,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
 import { publishFunnel, saveDraft } from "@/app/actions/funnels";
-import { BLOCKS } from "@/blocks/registry";
+import { BLOCKS, blockName } from "@/blocks/registry";
+import { settleTest, withVersion } from "@/lib/abtest";
+import { checkFunnel, type Issue } from "@/lib/checks";
 import type { BlockType, Funnel } from "@/lib/types";
 import { findBlock, type ListRef } from "@/lib/tree";
+import { describeChanges } from "@/lib/versions";
 import { Canvas, type Device } from "./Canvas";
 import { Settings } from "./Settings";
 import { draftChannel } from "./channel";
+import { HistoryDialog } from "./HistoryDialog";
+import { PublishDialog, type PublishView } from "./PublishDialog";
 import { initState, reducer, starterFunnel, type Action, type EditorState } from "./store";
 
 export type SaveStatus = { kind: "saved" } | { kind: "saving" } | { kind: "error"; message: string };
 
-export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt: string | null }) {
+export function Editor({ initial, publishedAt, live }: { initial: Funnel; publishedAt: string | null; live: Funnel | null }) {
   const [state, dispatch] = useReducer(reducer, initial, initState);
   const [device, setDevice] = useState<Device>("phone");
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
@@ -104,6 +112,17 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [save.kind]);
 
+  // From the publish checklist: open the page, select the block, bring it into view.
+  const shown = useMemo(() => withVersion(funnel, state.version), [funnel, state.version]);
+  const jumpTo = useCallback((issue: Issue) => {
+    dispatch({ type: "selectStep", stepId: issue.stepId });
+    if (!issue.blockId) return;
+    dispatch({ type: "select", id: issue.blockId });
+    dispatch({ type: "showVersion", version: issue.version ?? "a" });
+    setSheet("right");
+    setTimeout(() => document.getElementById(`fb-${issue.blockId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }, []);
+
   // Keyboard: undo/redo, delete, escape. Not while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,11 +164,13 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
         save={save}
         funnelId={funnelId}
         initialPublishedAt={publishedAt}
+        initialLive={live}
         device={device}
         setDevice={setDevice}
         previewUnlocked={previewUnlocked}
         setPreviewUnlocked={setPreviewUnlocked}
         stepId={step.id}
+        onJump={jumpTo}
       />
 
       <div className="relative flex min-h-0 flex-1">
@@ -160,8 +181,8 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
 
         <main className="min-w-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
           <Canvas
-            funnel={funnel}
-            step={step}
+            funnel={shown}
+            step={shown.steps.find((s) => s.id === step.id) ?? step}
             selectedId={state.selectedId}
             device={device}
             previewUnlocked={previewUnlocked}
@@ -172,7 +193,7 @@ export function Editor({ initial, publishedAt }: { initial: Funnel; publishedAt:
         </main>
 
         <Panel side="right" open={sheet === "right"} onClose={() => setSheet(null)} title={selected ? "Block settings" : "Page settings"}>
-          <Settings key={selected?.id ?? "page"} funnel={funnel} step={step} block={selected} dispatch={dispatch} />
+          <Settings key={selected?.id ?? "page"} funnel={funnel} step={step} block={selected} version={state.version} dispatch={dispatch} />
         </Panel>
       </div>
 
@@ -197,22 +218,26 @@ function TopBar({
   save,
   funnelId,
   initialPublishedAt,
+  initialLive,
   device,
   setDevice,
   previewUnlocked,
   setPreviewUnlocked,
   stepId,
+  onJump,
 }: {
   state: EditorState;
   dispatch: Dispatch<Action>;
   save: SaveStatus;
   funnelId: string;
   initialPublishedAt: string | null;
+  initialLive: Funnel | null;
   device: Device;
   setDevice: (d: Device) => void;
   previewUnlocked: boolean;
   setPreviewUnlocked: (v: boolean) => void;
   stepId: string;
+  onJump: (issue: Issue) => void;
 }) {
   const devices: { id: Device; label: string; icon: typeof Smartphone }[] = [
     { id: "phone", label: "Phone", icon: Smartphone },
@@ -222,13 +247,25 @@ function TopBar({
   const iconBtn = "rounded-md p-2 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent";
   const [publishing, startPublish] = useTransition();
   const [published, setPublished] = useState<{ at: string | null; slug: string; error?: string }>({ at: initialPublishedAt, slug: state.funnel.slug });
+  const [view, setView] = useState<PublishView | null>(null);
+  // Checked as the artist edits, a beat behind the typing so it never slows it.
+  const checking = useDeferredValue(state.funnel);
+  const issues = useMemo(() => checkFunnel(checking), [checking]);
+  const toFix = issues.filter((i) => i.level === "fix").length;
+  const [live, setLive] = useState(initialLive);
+  const upToDate = useMemo(() => !!live && describeChanges(live, checking, blockName).length === 0, [live, checking]);
+  const [showHistory, setShowHistory] = useState(false);
   const publish = () =>
     startPublish(async () => {
+      const sent = settleTest(state.funnel, live);
       try {
-        const res = await publishFunnel(funnelId, state.funnel);
+        const res = await publishFunnel(funnelId, sent);
+        if (res.ok) setLive(sent);
         setPublished(res.ok ? { at: res.publishedAt, slug: res.slug } : { ...published, error: res.error });
+        setView(res.ok ? { kind: "live", slug: res.slug } : null);
       } catch {
         setPublished({ ...published, error: "Couldn't publish. Check your connection and try again." });
+        setView(null);
       }
     });
   return (
@@ -258,7 +295,7 @@ function TopBar({
         )
       )}
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex max-w-full items-center gap-1 whitespace-nowrap">
         <button type="button" className={iconBtn} title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!state.past.length} onClick={() => dispatch({ type: "undo" })}>
           <Undo2 className="size-4" />
         </button>
@@ -297,9 +334,9 @@ function TopBar({
           type="button"
           title="Start again with the example funnel"
           aria-label="Start again"
-          className={iconBtn}
+          className={`${iconBtn} hidden sm:block`}
           onClick={() => {
-            if (window.confirm("Start again with the example funnel? This replaces every page of this draft. The live funnel stays as it is until you publish.")) {
+            if (window.confirm("Start again with the example funnel? This replaces every page of this draft. The live funnel stays as it is until you publish, and Undo brings your draft back.")) {
               const { id, name, slug } = state.funnel;
               dispatch({ type: "replace", funnel: { ...starterFunnel(), id, name, slug } });
             }
@@ -307,25 +344,64 @@ function TopBar({
         >
           <RotateCcw className="size-4" />
         </button>
+        {published.at && (
+          <button type="button" title="Versions: see or bring back an earlier one" aria-label="Versions" className={iconBtn} onClick={() => setShowHistory(true)}>
+            <History className="size-4" />
+          </button>
+        )}
+        {showHistory && (
+          <HistoryDialog
+            draft={state.funnel}
+            onClose={() => setShowHistory(false)}
+            onRestore={(old) => {
+              // The funnel keeps its own id and web address.
+              const { id, slug } = state.funnel;
+              dispatch({ type: "replace", funnel: { ...old, id, slug } });
+              setShowHistory(false);
+            }}
+          />
+        )}
 
         <a
           href={`/edit/${funnelId}/preview/${stepId}`}
           target="_blank"
           rel="noopener"
-          className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"
+          aria-label="Preview"
+          className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-2.5 py-1.5 text-sm font-medium hover:bg-zinc-50 sm:px-3"
         >
-          <Eye className="size-4" /> Preview
-          <ExternalLink className="size-3 text-zinc-400" />
+          <Eye className="size-4" /> <span className="hidden sm:inline">Preview</span>
+          <ExternalLink className="hidden size-3 text-zinc-400 sm:block" />
         </a>
         <button
           type="button"
-          disabled={publishing}
-          onClick={publish}
-          title="Put this draft live at its web address"
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          onClick={() => setView({ kind: "check", thenPublish: false })}
+          title="What to check before you go live"
+          className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium ${toFix ? "bg-amber-100 text-amber-900 hover:bg-amber-200" : "text-green-800 hover:bg-green-50"}`}
         >
-          {publishing ? "Publishing…" : published.at ? "Publish changes" : "Publish"}
+          {toFix ? <TriangleAlert className="size-4" aria-hidden /> : <CircleCheck className="size-4" aria-hidden />}
+          {toFix ? `${toFix} to fix` : "Ready"}
         </button>
+        <button
+          type="button"
+          disabled={publishing || upToDate}
+          onClick={() => (checkFunnel(state.funnel).some((i) => i.level === "fix") ? setView({ kind: "check", thenPublish: true }) : publish())}
+          title={upToDate ? "Fans already see this version" : "Put this draft live at its web address"}
+          className={`rounded-md px-3 py-1.5 text-sm font-semibold ${upToDate && !publishing ? "bg-zinc-100 text-zinc-600" : "bg-blue-600 text-white disabled:opacity-60"}`}
+        >
+          {publishing ? "Publishing…" : upToDate ? "Published" : <>Publish{published.at && <span className="hidden sm:inline"> changes</span>}</>}
+        </button>
+        <PublishDialog
+          view={view}
+          issues={issues}
+          funnel={state.funnel}
+          publishing={publishing}
+          onClose={() => setView(null)}
+          onPublish={publish}
+          onJump={(issue) => {
+            setView(null);
+            onJump(issue);
+          }}
+        />
       </div>
     </header>
   );
@@ -416,7 +492,7 @@ function Palette({ onAdd, targeted }: { onAdd: (type: BlockType) => void; target
                 key={b.type}
                 type="button"
                 onClick={() => onAdd(b.type)}
-                className="flex items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-left text-sm font-medium hover:border-blue-400 hover:bg-blue-50"
+                className="flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 py-2 text-left text-[13px] font-medium hover:border-blue-400 hover:bg-blue-50"
               >
                 <b.icon className="size-4 shrink-0 text-zinc-500" />
                 <span className="truncate">{b.label}</span>

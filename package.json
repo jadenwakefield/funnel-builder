@@ -8,12 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "test:email": "node --env-file=.env.local scripts/test-email.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "test:unlock": "node --test \"src/unlock/__tests__/*.test.ts\" \"src/lib/connect/__tests__/*.test.ts\"",
-    "test:analytics": "node --test \"src/lib/analytics/__tests__/*.test.ts\""
+    "test:analytics": "node --test \"src/lib/analytics/__tests__/*.test.ts\"",
+    "test:checks": "node --test \"src/lib/__tests__/*.test.ts\"",
+    "test:artist-os": "node --env-file=.env.local --test \"src/lib/artist-os/__tests__/*.test.ts\"",
+    "fake:artist-os": "node --env-file=.env.local scripts/fake-artist-os.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -25,12 +29,14 @@
     "@stripe/stripe-js": "^10.5.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "jose": "^6.3.1",
     "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "stripe": "^23.3.0",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
