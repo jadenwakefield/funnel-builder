@@ -93,16 +93,16 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
             </form>
           </div>
         </section>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 bg-zinc-200 lg:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {numbers.map(([label, value, note]) => (
-            <div key={label} className="bg-white p-4">
+            <div key={label} className="rounded-lg border border-zinc-200 bg-white p-4">
               <dt className="text-sm text-zinc-600">{label}</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{n(value)}</dd>
               <dd className="text-xs text-zinc-500">{note}</dd>
             </div>
           ))}
           {(s?.notSent ?? 0) > 0 && (
-            <div className="bg-white p-4">
+            <div className="rounded-lg border border-zinc-200 bg-white p-4">
               <dt className="text-sm text-zinc-600">Not sent</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{n(s!.notSent)}</dd>
               <dd className="text-xs text-zinc-500">stopped, or the fan left first</dd>

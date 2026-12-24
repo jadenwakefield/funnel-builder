@@ -169,6 +169,25 @@ try {
   must(await admin.rpc("email_welcome", { p_token: fresh.unsubscribe_token, p_subject: "x", p_body: "x", p_button_label: "", p_button_url: "" }));
   must(await admin.from("fan_contacts").delete().eq("id", fresh.id));
   check("removing a fan stops what's waiting for them", (await claim()) === null);
+  // Uploading a list (0013).
+  const upload = (who, rows, agreed = true) => who.client.rpc("fan_import", { p_rows: rows, p_agreed: agreed });
+  const up = (name, more = {}) => ({ email: `${name}-${run}@example.com`, ...more });
+  check("uploading needs the artist to say they agreed", (await upload(a, [up("up1")], false)).error?.message === "not agreed");
+  check("visitors can't upload", !!(await upload({ client: anon }, [up("up1")])).error);
+  const one = await upload(a, [up("up1", { name: "Sam", city: "Perth" }), { email: ` UP1-${run}@Example.com` }, { email: "nope" }, up("up2"), { email: leaver.email }, { email: fans[41].email, name: "New" }]);
+  check("adds new people once, and says who was there or had left", JSON.stringify(one.data) === JSON.stringify({ left: 1, added: 2, already: 1 }), JSON.stringify(one.data ?? one.error));
+  const got = must(await a.client.from("fan_contacts").select("name, city, source, consent_text").eq("email", up("up1").email).single());
+  check("and records where the consent came from", got.name === "Sam" && got.source === "import" && /^Uploaded by the artist on \d/.test(got.consent_text), JSON.stringify(got));
+  const stay = must(await a.client.from("fan_contacts").select("id, unsubscribed_at").eq("email", leaver.email).single());
+  check("someone who unsubscribed stays unsubscribed", !!stay.unsubscribed_at);
+  must(await a.client.from("fan_contacts").delete().eq("id", stay.id));
+  const back = await upload(a, [{ email: leaver.email }]);
+  check("even if they're removed and uploaded again", back.data?.added === 0 && back.data.left === 1, JSON.stringify(back.data ?? back.error));
+  check("another artist's list isn't affected", (await upload(b, [{ email: leaver.email }])).data?.added === 1);
+  check("the mark left behind isn't readable, and isn't the address", !!(await a.client.from("fan_blocks").select()).error && !JSON.stringify(must(await admin.from("fan_blocks").select().eq("artist_id", a.id))).includes(leaver.email));
+  must(await admin.from("fan_contacts").insert({ artist_id: a.id, email: leaver.email, consent_text: "Yes" }));
+  check("joining from a page themselves clears it", must(await admin.from("fan_blocks").select().eq("artist_id", a.id)).length === 0);
+
   check("artists can't call it themselves", !!(await a.client.rpc("email_welcome", { p_token: fans[0].unsubscribe_token, p_subject: "x", p_body: "x", p_button_label: "", p_button_url: "" })).error);
 } finally {
   await admin.auth.admin.deleteUser(a.id);
