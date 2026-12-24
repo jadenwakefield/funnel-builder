@@ -32,11 +32,14 @@ function Row({ label, help, children }: { label: string; help?: string; children
   );
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm text-zinc-800">
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-blue-600" />
+      <span>
+        {label}
+        {help && <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{help}</span>}
+      </span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 accent-blue-600" />
     </label>
   );
 }
@@ -306,7 +309,7 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
         </Row>
       );
     case "toggle":
-      return <Toggle label={field.label} checked={v === true} onChange={onChange} />;
+      return <Toggle label={field.label} help={field.help} checked={value === undefined ? !!field.onIfUnset : v === true} onChange={onChange} />;
     case "colour":
       return (
         <Row label={field.label} help={field.help}>
