@@ -19,6 +19,25 @@ export async function mySender(): Promise<{ loginEmail: string; sender: SenderRo
   return { loginEmail: user.email ?? "", sender: data as SenderRow | null };
 }
 
+export type EmailWords = { subject: string; body: string; button_label: string; button_url: string; city: string };
+export type EmailRow = EmailWords & { id: string; status: "draft" | "sending" | "sent" | "stopped"; total: number; sent_at: string | null; updated_at: string };
+const EMAIL_COLUMNS = "id, subject, body, button_label, button_url, city, status, total, sent_at, updated_at";
+
+export async function myEmails(): Promise<EmailRow[]> {
+  await io();
+  const { data, error } = await (await createClient()).from("emails").select(EMAIL_COLUMNS).order("created_at", { ascending: false }).limit(200);
+  if (error) throw new Error(`emails: ${error.code}`);
+  return data as EmailRow[];
+}
+
+export async function myEmail(id: string): Promise<EmailRow | null> {
+  await io();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data, error } = await (await createClient()).from("emails").select(EMAIL_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`email: ${error.code}`);
+  return data as EmailRow | null;
+}
+
 export type EmailStats = { waiting: number; sent: number; delivered: number; bounced: number; complained: number; unsubscribed: number; notSent: number };
 
 // Keyed by email id. "welcome" is every welcome email together.

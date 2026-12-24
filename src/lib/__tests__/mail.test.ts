@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fillName, renderMail, safeName } from "../mail/render.ts";
+import { fillName, renderMail, safeName, whatsWrong } from "../mail/render.ts";
 import { readReport, sign, verifySignature } from "../mail/signature.ts";
 import { WELCOME, WELCOME_PLAIN, welcomeFor } from "../mail/welcome.ts";
 import { mailConfig, sendBatch, type MailConfig, type Outgoing } from "../mail/transport.ts";
@@ -38,6 +38,13 @@ test("every email says who it's from, how to reach them and how to leave", () =>
   const m = renderMail({ subject: "S", body: "B", buttonLabel: "Get it", buttonUrl: "https://x.test/song.zip" }, { ...sender, address: "1 Road, Town" }, reader);
   for (const part of [m.html, m.text]) for (const want of ["Test Artist", "artist@x.test", "1 Road, Town", reader.unsubscribeUrl, "https://x.test/song.zip"]) assert.ok(part.includes(want), want);
   assert.ok(!renderMail({ subject: "S", body: "B", buttonLabel: "Get it", buttonUrl: "song.zip" }, sender, reader).html.includes("Get it"));
+});
+
+test("an email that isn't ready says why", () => {
+  const ok = { subject: "New song", body: "Hi {name},\n\nIt's out." };
+  assert.equal(whatsWrong(ok), null);
+  assert.equal(whatsWrong({ ...ok, buttonLabel: "Listen", buttonUrl: "https://x.test" }), null);
+  for (const bad of [{ ...ok, subject: " " }, { ...ok, body: "Hi {name},\n\n" }, { ...ok, body: "Hi {first name}, it's out" }, { ...ok, buttonLabel: "Listen" }, { ...ok, buttonUrl: "https://x.test" }]) assert.ok(whatsWrong(bad), JSON.stringify(bad));
 });
 
 test("the welcome email carries the gift, uses the artist's words, and can be switched off", () => {

@@ -36,6 +36,19 @@ export function fillName(text: string, name: string | null | undefined): string 
 
 export const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ").trim();
 
+// Why an email isn't ready to send, or null if it is.
+export function whatsWrong(mail: Mail): string | null {
+  if (!mail.subject.trim()) return "Add a subject first.";
+  if (!mail.body.replace(/^\s*(hi|hey|hello)\s*\{name\},?/i, "").trim()) return "Write something in your email first.";
+  const odd = `${mail.subject} ${mail.body}`.match(/\{(?!name\})[^{}\n]{1,30}\}/i);
+  if (odd) return `Fans would see "${odd[0]}" as it is. Only {name} is filled in.`;
+  const label = !!mail.buttonLabel?.trim();
+  const url = mail.buttonUrl?.trim() ?? "";
+  if (label && !isWeb(url)) return "Your button needs a full link, like https://example.com.";
+  if (!label && url) return "Give your button some words, or take its link out.";
+  return null;
+}
+
 const INLINE = /(\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s<>"')]+[^\s<>"').,!?])/g;
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
