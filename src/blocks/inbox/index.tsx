@@ -53,7 +53,7 @@ export const inbox: BlockDef = {
         live={live}
         fan={live ? rt.state.fan : SAMPLE}
         onChangeEmail={form ? () => rt.reopenForm(form.formId, form.stepId) : undefined}
-        onExtra={() => rt.click(block.id)}
+        onExtra={() => rt.click(block.id, str(block.props.extraLabel))}
       />
     );
   },

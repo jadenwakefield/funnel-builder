@@ -20,5 +20,5 @@ async function EditorLoader({ params }: { params: PageProps<"/edit/[funnelId]">[
   const { funnelId } = await params;
   const draft = await loadDraft(funnelId);
   if (!draft || draft.funnel.steps.length === 0) notFound();
-  return <Editor initial={draft.funnel} publishedAt={draft.publishedAt} />;
+  return <Editor initial={draft.funnel} publishedAt={draft.publishedAt} live={draft.live} />;
 }

@@ -1,6 +1,7 @@
 // Visit analytics: the pure parts (no database, no browser), so they can be
 // tested with Node's own test runner. Used by /api/track, the page tracker
 // and the analytics page.
+import { tidy, type Source } from "./source.ts";
 
 export const RANGES = { "7d": "Last 7 days", "30d": "Last 30 days", all: "All time" } as const;
 export type Range = keyof typeof RANGES;
@@ -28,20 +29,27 @@ export function isBot(userAgent: string | null | undefined): boolean {
 // A visit is page views with no gap longer than this.
 export const VISIT_GAP_MS = 30 * 60 * 1000;
 
-export type VisitMark = { id: string; at: number };
+// from: where the visit started. It stays the same for every page of the visit.
+export type VisitMark = { id: string; at: number; from?: Source };
 
 // Keep the current visit if the fan was here recently, or start a new one.
 export function nextVisit(prev: VisitMark | null, now: number, makeId: () => string): VisitMark {
-  if (prev && typeof prev.id === "string" && now - prev.at >= 0 && now - prev.at < VISIT_GAP_MS) return { id: prev.id, at: now };
+  if (prev && typeof prev.id === "string" && now - prev.at >= 0 && now - prev.at < VISIT_GAP_MS) return { ...prev, at: now };
   return { id: makeId(), at: now };
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_SECONDS = 3 * 60 * 60;
 
+// What fans do on a page. "form": the form opened, or they started filling it in.
+// "test": which version of an A/B test they were shown (abtest.ts).
+export const ACTIONS = ["play", "unlock", "form", "join", "click", "test"] as const;
+export type Action = (typeof ACTIONS)[number];
+
 // What /api/track accepts. Anything else is ignored.
 export type TrackBody =
-  | { t: "view"; funnelId: string; stepId: string; visitorId: string; visitId: string; viewId: string }
+  | { t: "view"; funnelId: string; stepId: string; visitorId: string; visitId: string; viewId: string; source: string; campaign: string }
+  | { t: "do"; viewId: string; action: Action; blockId: string; label: string }
   | { t: "time"; viewId: string; seconds: number };
 
 export function parseTrackBody(raw: unknown): TrackBody | null {
@@ -51,7 +59,14 @@ export function parseTrackBody(raw: unknown): TrackBody | null {
   if (b.t === "view") {
     const [funnelId, stepId, visitorId, visitId, viewId] = [id(b.f), id(b.s), id(b.vr), id(b.vs), id(b.v)];
     if (!funnelId || !stepId || !visitorId || !visitId || !viewId) return null;
-    return { t: "view", funnelId, stepId, visitorId, visitId, viewId };
+    return { t: "view", funnelId, stepId, visitorId, visitId, viewId, source: tidy(b.src, 40), campaign: tidy(b.cmp, 60) };
+  }
+  if (b.t === "do") {
+    const viewId = id(b.v);
+    const action = ACTIONS.find((a) => a === b.a);
+    if (!viewId || !action) return null;
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+    return { t: "do", viewId, action, blockId: text(b.b, 40), label: text(b.l, 80) };
   }
   if (b.t === "time") {
     const viewId = id(b.v);
@@ -82,8 +97,8 @@ export function formatDuration(seconds: number | null): string {
 
 export function formatPercent(rate: number | null): string {
   if (rate === null) return "–";
-  const p = rate * 100;
-  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
+  const p = rate < 1 ? Math.min(99, rate * 100) : rate * 100; // "100%" only when it's everyone
+  return `${p >= 9.95 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
 }
 
 // Rows from funnel_stats(): step_id null is the funnel's own total.

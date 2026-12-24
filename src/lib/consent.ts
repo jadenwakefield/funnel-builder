@@ -2,7 +2,7 @@
 // Shared by the page (what the fan reads) and the server (what gets saved),
 // so the saved wording is always what the fan saw.
 
-import type { Props } from "@/lib/types";
+import type { Props } from "./types";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 

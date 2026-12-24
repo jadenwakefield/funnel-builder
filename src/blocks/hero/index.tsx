@@ -51,7 +51,14 @@ export const hero: BlockDef = {
       >
         {image && (
           // eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks
-          <img src={image} alt="" aria-hidden onError={onCoverError} className="absolute inset-0 size-full object-cover object-center" />
+          <img src={image} alt="" aria-hidden fetchPriority="high" onError={onCoverError} className="absolute inset-0 size-full object-cover object-center" />
+        )}
+        {!image && (
+          // No photo yet: a glow in the brand colour, so the top is never just empty.
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(75%_55%_at_68%_22%,color-mix(in_srgb,var(--fb-accent)_32%,transparent),transparent_70%),radial-gradient(60%_45%_at_15%_55%,color-mix(in_srgb,var(--fb-accent)_12%,transparent),transparent_70%)]"
+          />
         )}
         {/* Darken the top for the name, fade the bottom into the page. */}
         <div
@@ -66,7 +73,7 @@ export const hero: BlockDef = {
           )}
           {str(p.artist) && (
             <>
-              <p className="pl-[0.4em] font-[family-name:var(--font-display),Georgia,serif] text-[15px] tracking-[0.4em] uppercase drop-shadow-[0_1px_8px_rgb(0_0_0/0.6)]">
+              <p className="pl-[0.4em] font-[family-name:var(--font-display),Georgia,serif] text-[15px] tracking-[0.4em] uppercase drop-shadow-[0_1px_8px_color-mix(in_srgb,var(--fb-bg)_60%,transparent)]">
                 {str(p.artist)}
               </p>
               <span aria-hidden className="h-px w-10 bg-[linear-gradient(90deg,transparent,var(--fb-accent),transparent)]" />
@@ -75,11 +82,11 @@ export const hero: BlockDef = {
         </div>
         <div className="relative px-5 pb-4">
           {str(p.eyebrow) && (
-            <p className="text-[15px] tracking-wide text-[color-mix(in_srgb,var(--fb-text)_88%,transparent)] drop-shadow-[0_1px_8px_rgb(0_0_0/0.7)] @xl:text-lg">
+            <p className="text-[15px] tracking-wide text-[color-mix(in_srgb,var(--fb-text)_88%,transparent)] drop-shadow-[0_1px_8px_color-mix(in_srgb,var(--fb-bg)_70%,transparent)] @xl:text-lg">
               {str(p.eyebrow)}
             </p>
           )}
-          <h1 className="mt-1 font-[family-name:var(--font-display),Georgia,serif] text-[3.25rem] leading-[1.05] font-medium tracking-tight text-balance italic [text-shadow:0_2px_24px_rgb(0_0_0/0.6),0_0_40px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)] @xl:text-7xl">
+          <h1 className="mt-1 font-[family-name:var(--font-display),Georgia,serif] text-[3.25rem] leading-[1.05] font-medium tracking-tight text-balance italic [text-shadow:0_2px_24px_color-mix(in_srgb,var(--fb-bg)_60%,transparent),0_0_40px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)] @xl:text-7xl">
             {str(p.title)}
           </h1>
         </div>
