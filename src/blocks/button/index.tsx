@@ -5,6 +5,7 @@ import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
 import { allBlocks, findBlock } from "@/lib/tree";
+import { funnelUrl } from "@/lib/site";
 
 export const ACTIONS = [
   { value: "next", label: "Go to the next step" },
@@ -12,6 +13,7 @@ export const ACTIONS = [
   { value: "url", label: "Open a link" },
   { value: "scroll", label: "Scroll to a block" },
   { value: "form", label: "Open an email form" },
+  { value: "share", label: "Let fans share this with a friend" },
 ];
 
 // What a button does when pressed. The Reward card's button uses the same list.
@@ -54,6 +56,37 @@ function openFormBlock(rt: Runtime, id: string) {
   el?.querySelector<HTMLInputElement>('input:not([tabindex="-1"])')?.focus({ preventScroll: true });
 }
 
+// A short message at the bottom of the screen.
+function say(message: string) {
+  document.getElementById("fb-say")?.remove();
+  const el = document.createElement("div");
+  el.id = "fb-say";
+  el.setAttribute("role", "status");
+  el.className = "fixed inset-x-4 bottom-24 z-50 mx-auto w-fit max-w-sm rounded-full bg-white px-5 py-3 text-center text-sm font-semibold break-words text-zinc-900 shadow-xl";
+  document.body.append(el);
+  el.textContent = message;
+  setTimeout(() => el.remove(), 4000);
+}
+
+// Opens the phone's own share menu, or copies the link where there isn't one.
+// Friends always start at the first page, and count as "Shared by a fan" in the stats.
+async function share(rt: Runtime) {
+  const url = `${new URL(funnelUrl(rt.funnel.slug), window.location.origin)}?from=friend`;
+  const hero = allBlocks(rt.funnel.steps[0]?.blocks ?? []).find((b) => b.type === "hero");
+  const title = rt.funnel.theme.shareTitle || str(hero?.props.title);
+  try {
+    if (navigator.share) return await navigator.share(title ? { title, url } : { url });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") return; // they closed the menu
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Link copied. Paste it to a friend.");
+  } catch {
+    say(url);
+  }
+}
+
 export function runAction(rt: Runtime, blockId: string, p: Props) {
   if (rt.mode !== "live") return;
   rt.click(blockId, str(p.label) || str(p.buttonLabel));
@@ -69,6 +102,8 @@ export function runAction(rt: Runtime, blockId: string, p: Props) {
       else window.location.href = url;
       return;
     }
+    case "share":
+      return void share(rt);
     case "scroll":
       return document.getElementById(`fb-${str(p.target)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     case "form": {

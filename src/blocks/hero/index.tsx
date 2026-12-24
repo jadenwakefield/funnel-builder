@@ -51,7 +51,7 @@ export const hero: BlockDef = {
       >
         {image && (
           // eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks
-          <img src={image} alt="" aria-hidden onError={onCoverError} className="absolute inset-0 size-full object-cover object-center" />
+          <img src={image} alt="" aria-hidden fetchPriority="high" onError={onCoverError} className="absolute inset-0 size-full object-cover object-center" />
         )}
         {!image && (
           // No photo yet: a glow in the brand colour, so the top is never just empty.

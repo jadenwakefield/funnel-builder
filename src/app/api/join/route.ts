@@ -1,12 +1,16 @@
+import { after } from "next/server";
 import { withVersion } from "@/lib/abtest";
 import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
+import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
+import { welcomeFor } from "@/lib/mail/welcome";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Block, Funnel } from "@/lib/types";
 
 // A fan presses the button on a live funnel's email form. Single opt-in
 // (Jaden, 12 Dec): pressing the button under the consent line is the yes,
-// so the fan is saved straight away and no "confirm" email is sent.
+// so the fan is saved straight away and no "confirm" email is sent. They get a
+// welcome email with their download instead (docs/EMAIL.md).
 // The artist comes from the published funnel inside fan_join(), never from
 // the browser, and the consent saved is the line this server works out from
 // the published form, not anything the browser sends.
@@ -81,5 +85,14 @@ export async function POST(request: Request) {
     return fail("Couldn't save that. Try again.", 500);
   }
   const out = data as { token: string; gift: string | null };
-  return Response.json({ ok: true, token: out.token, gift: out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null }, { headers });
+  const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
+
+  // The fan is saved and has their gift on the page, whatever happens here.
+  const mail = canSend() ? welcomeFor(form.props, gift) : null;
+  if (mail) {
+    const queued = await admin.rpc("email_welcome", { p_token: out.token, p_subject: mail.subject, p_body: mail.body, p_button_label: mail.buttonLabel, p_button_url: mail.buttonUrl });
+    if (queued.error) mailLog("welcome_failed", { code: queued.error.code });
+    else if (queued.data) after(() => runQueue(mailBase(request)));
+  }
+  return Response.json({ ok: true, token: out.token, gift }, { headers });
 }

@@ -82,6 +82,7 @@ export function FanList({ fans }: { fans: ListedFan[] }) {
                 <td className="px-3 py-2 font-medium">
                   {f.email}
                   {f.unsubscribedAt && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-normal text-zinc-600">Unsubscribed</span>}
+                  {!f.reachable && !f.unsubscribedAt && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-900">Address doesn&apos;t work</span>}
                 </td>
                 <td className="px-3 py-2">{f.name}</td>
                 <td className="px-3 py-2">{f.phone}</td>
