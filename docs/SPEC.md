@@ -453,3 +453,7 @@ An artist signed in to Artist OS clicks "Funnels" and the builder opens with the
 - **Built on this side only**: `/auth/artist-os`, `src/lib/artist-os/`, migration `0008_artist_os_sign_in.sql` and `npm run test:artist-os`. Off until `ARTIST_OS_SIGN_IN_SECRET` is set.
 - **Online** (23 Dec): migration 0008 applied in the Supabase SQL editor (one transaction) and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on, no policies, only the service role can use the tables and the function, and the funnel is unchanged.
 - **Not done**: the Artist OS side, the secret and the deploy (merge PR #4 to main).
+
+### 24 Dec, online
+
+Migrations 0009 to 0014 applied online in the Supabase SQL editor, in one transaction, and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on every table, signed-out visitors can reach none of the new tables or functions, existing rows unchanged. Fan emails stay off until the Resend keys are set (docs/EMAIL.md).

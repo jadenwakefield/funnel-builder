@@ -42,7 +42,8 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const MAX_SECONDS = 3 * 60 * 60;
 
 // What fans do on a page. "form": the form opened, or they started filling it in.
-export const ACTIONS = ["play", "unlock", "form", "join", "click"] as const;
+// "test": which version of an A/B test they were shown (abtest.ts).
+export const ACTIONS = ["play", "unlock", "form", "join", "click", "test"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 // What /api/track accepts. Anything else is ignored.
@@ -96,8 +97,8 @@ export function formatDuration(seconds: number | null): string {
 
 export function formatPercent(rate: number | null): string {
   if (rate === null) return "–";
-  const p = rate * 100;
-  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
+  const p = rate < 1 ? Math.min(99, rate * 100) : rate * 100; // "100%" only when it's everyone
+  return `${p >= 9.95 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
 }
 
 // Rows from funnel_stats(): step_id null is the funnel's own total.

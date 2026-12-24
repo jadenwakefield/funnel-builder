@@ -147,6 +147,15 @@ try {
   check("actions: people are counted once, with everyone who visited beside them", of("view") === 1 && of("play") === 1 && of("join") === 1, JSON.stringify(acts.data ?? acts.error));
   const perDay = await a.client.rpc("funnel_days", { p_since: null, p_tz: "Australia/Sydney" });
   check("visitors a day adds up", perDay.data?.reduce((n, r) => n + r.visitors, 0) === 2, JSON.stringify(perDay.data ?? perDay.error));
+  // A/B test (0010): a fan counts for the first version they saw, and a join before seeing it doesn't count.
+  await did(admin, view1, "test", "t1", "a");
+  await did(admin, view3, "test", "t1", "b");
+  await did(admin, view2, "test", "t1", "b");
+  await did(admin, view2, "join", "f1");
+  const ab = await a.client.rpc("funnel_tests", { p_funnel_id: fA });
+  const abOf = (v) => ab.data?.find((r) => r.version === v);
+  check("A/B test: each fan counts once, with what they did after seeing it", abOf("a")?.visitors === 1 && abOf("a")?.joined === 0 && abOf("b")?.visitors === 1 && abOf("b")?.joined === 1, JSON.stringify(ab.data ?? ab.error));
+  check("another artist and visitors get no A/B results", (await b.client.rpc("funnel_tests", { p_funnel_id: fA })).data?.length === 0 && !!(await anon.rpc("funnel_tests", { p_funnel_id: fA })).error);
   const others = await Promise.all([b.client.rpc("funnel_sources", { p_since: null }), b.client.rpc("funnel_action_stats", { p_since: null }), b.client.rpc("funnel_days", { p_since: null, p_tz: "UTC" })]);
   check("another artist gets none of these numbers", others.every((r) => r.data?.length === 0));
   check("visitors can't ask for stats", !!(await anon.rpc("funnel_sources", { p_since: null })).error);

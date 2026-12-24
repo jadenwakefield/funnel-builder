@@ -6,19 +6,25 @@
 //        never open, words left from the example.
 //   tip  works, but could be better.
 
+import { findTest, withVersion } from "./abtest.ts";
 import { consentLine } from "./consent.ts";
 import { parseEmbed } from "./embeds.ts";
 import { momentOf } from "./moment.ts";
 import { showDay, upcoming } from "./shows.ts";
 import { allBlocks } from "./tree.ts";
+import { text } from "./versions.ts";
 import type { Block, Funnel, Props, Step } from "./types";
 
-export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string };
+export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b" };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
 const isLink = (v: unknown) => isWeb(v) || /^(mailto:|tel:)\S+/i.test(str(v));
 const quote = (v: string) => `"${v.length > 40 ? `${v.slice(0, 39).trimEnd()}…` : v}"`;
+
+// Artists paste either the number or the whole code Meta gives them.
+export const pixelIdFrom = (v: string) => /fbq\(\s*['"]init['"]\s*,\s*['"](\d+)/.exec(v)?.[1] ?? v.trim();
+export const isPixelId = (v: string) => /^\d{5,20}$/.test(v);
 
 const VIDEO = new Set(["youtube", "vimeo", "mp4"]);
 
@@ -45,7 +51,22 @@ const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
 
 const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 
+// With an A/B test on, both versions are checked: half the fans get each.
 export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
+  const test = findTest(funnel);
+  if (!test) return checkPages(funnel, now);
+  const a = checkPages(withVersion(funnel, "a"), now);
+  const b = checkPages(withVersion(funnel, "b"), now)
+    .filter((i) => !a.some((x) => x.message === i.message && x.blockId === i.blockId))
+    .map((i): Issue => ({ ...i, message: `Version B: ${i.message}`, version: "b" }));
+  if (text(test.block.props) === text(test.block.test.props)) {
+    b.push({ level: "fix", message: "Version B is the same as version A, so there's nothing to test. Change something in it.", stepId: test.step.id, blockId: test.block.id, version: "b" });
+  }
+  const all = [...a, ...b];
+  return [...all.filter((i) => i.level === "fix"), ...all.filter((i) => i.level === "tip")];
+}
+
+function checkPages(funnel: Funnel, now: number): Issue[] {
   const out: Issue[] = [];
   const steps = funnel.steps;
   const hasStep = (id: unknown) => steps.some((s) => s.id === id);
@@ -146,6 +167,10 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
         else add("fix", "Pick the page fans go to after they join.", b);
       }
       if (str(p.gift) && !isWeb(p.gift)) add("fix", "The gift needs a full link, like https://example.com/song.zip. Fans get no download until it does.", b);
+      // The page offers them something, and nothing here hands it over.
+      if (!str(p.gift) && (openers.some((x) => x.type === "reward") || /\b(send|download)\b/i.test(str(p.buttonLabel)))) {
+        add("tip", "Fans are promised something here, but nothing is set to give them. Add its link under \"Gift to send\" and it goes in their welcome email too.", b);
+      }
       if (!/unsubscribe/i.test(consentLine(p))) add("tip", "Tell fans in the consent text that they can unsubscribe.", b);
     }
 
@@ -201,6 +226,8 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
     if (forms.length === 0) out.push({ level: "tip", message: "There's no email form, so you won't collect any fans.", stepId: first.id });
     const top = allBlocks(first.blocks);
     const picture = str(funnel.theme.shareImage) || top.some((b) => (b.type === "hero" && str(b.props.image)) || (b.type === "video" && parseEmbed(str(b.props.url))?.provider === "youtube"));
+    const pixel = str(funnel.theme.pixelId);
+    if (pixel && !isPixelId(pixel)) out.push({ level: "fix", message: "The Meta Pixel ID isn't right, so your ads won't be measured. It's a number, 5 to 20 digits.", stepId: first.id });
     if (!picture) out.push({ level: "tip", message: "Add a picture under \"When the link is shared\", so the link stands out in messages.", stepId: first.id });
   }
 

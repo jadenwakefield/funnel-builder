@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { welcomeSongFan } from "@/lib/mail/song";
 import { ipHash } from "@/lib/origin";
 import { pageBySlug } from "@/unlock/config";
 import { consentText, EMAIL } from "@/unlock/copy";
@@ -35,6 +37,7 @@ export async function POST(request: Request) {
     });
     if (lead === "too_many") return fail("slow_down", "Too many sign-ups from this connection. Try again later.", 429);
     log("lead", { lead: lead.id, page: page.id, segment: body.segment, live: page.live });
+    if (page.live) after(() => welcomeSongFan({ artistId: page.artistId, email: body.email, song: page.songTitle, gift: page.plan.gift }, request));
     return ok({ leadToken: lead.token });
   } catch (e) {
     log("lead_save_failed", { page: page.id, error: errorText(e) }, "error");

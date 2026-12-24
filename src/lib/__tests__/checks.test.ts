@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkFunnel } from "../checks.ts";
+import { findTest, holdScript, judge, settleTest, testWords, withVersion } from "../abtest.ts";
+import { checkFunnel, pixelIdFrom } from "../checks.ts";
 import type { Block, BlockType, Funnel, Props, Step, Unlock } from "../types.ts";
 
 const style = { align: "left", spaceAbove: "s", spaceBelow: "s", width: "normal", textColour: "text", hideOnPhone: false, hideOnDesktop: false } as const;
@@ -20,7 +21,7 @@ test("a finished funnel has nothing to fix and no tips", () => {
       block("hero", "hero", { artist: "Jo", title: "Home", image: "https://x.test/a.jpg" }),
       block("v", "video", { url: YT }),
       block("r", "reward", { label: "Get it", action: "form", form: "form" }, { unlock: after(30, "v") }),
-      joinForm({ display: "card", after: "step", afterStep: "in" }),
+      joinForm({ display: "card", after: "step", afterStep: "in", gift: "https://x.test/song.zip" }),
     ]),
     page("in", [block("i", "inbox", { title: "You're in" })]),
   );
@@ -87,6 +88,25 @@ test("forms nobody can open, and gifts without a real link", () => {
   assert.equal(fixes(funnel(page("one", [joinForm({ after: "step", afterStep: "" })]))).length, 1);
 });
 
+test("a promise with nothing to give gets a tip", () => {
+  const promised = (p: Props) => tips(funnel(page("one", [joinForm(p)]))).some((t) => /promised something/.test(t));
+  assert.equal(promised({ buttonLabel: "Send it to me" }), true);
+  assert.equal(promised({ buttonLabel: "Free Download", gift: "https://x.test/song.zip" }), false);
+  assert.equal(promised({ buttonLabel: "Join the list" }), false);
+});
+
+test("Meta Pixel: the number or Meta's whole code, and a wrong one is caught", () => {
+  assert.equal(pixelIdFrom(" 1234567890 "), "1234567890");
+  assert.equal(pixelIdFrom("<script>!function(f,b){}(window);\nfbq('init', '1234567890');\nfbq('track', 'PageView');</script>"), "1234567890");
+  const f = funnel(page("one", [joinForm({})]));
+  const about = () => fixes(f).filter((i) => /Meta Pixel/.test(i.message)).length;
+  assert.equal(about(), 0);
+  f.theme.pixelId = "my pixel";
+  assert.equal(about(), 1);
+  f.theme.pixelId = "1234567890";
+  assert.equal(about(), 0);
+});
+
 test("countdowns: no date, a past date, a future date", () => {
   const now = Date.parse("2026-12-24T00:00:00Z");
   const at = (date: string) => fixes(funnel(page("one", [block("c", "countdown", { mode: "fixed", date }), joinForm()])), now).length;
@@ -125,4 +145,70 @@ test("tips: no form, a page nothing leads to, no share picture, no unsubscribe l
   assert.equal(t.length, 3);
   assert.match(t.join(" "), /"two".*no email form.*picture/);
   assert.match(tips(funnel(page("one", [joinForm({ consentText: "Join my list for emails." })])))[0], /unsubscribe/);
+});
+
+// ---------- A/B tests (abtest.ts) ------------------------------------------------
+
+const tested = (a: Props, b: Props, id = "t1") => funnel(page("watch", [block("top", "columns", {}, { children: [[block("h", "heading", a, { test: { id, props: b } })], []] }), joinForm()]));
+
+test("each half of the fans gets one version, with nothing left of the other", () => {
+  const f = tested({ text: "One" }, { text: "Two" });
+  const [a, b] = [withVersion(f, "a"), withVersion(f, "b")].map((x) => JSON.stringify(x));
+  assert.ok(a.includes("One") && !a.includes("Two") && b.includes("Two") && !b.includes("One"));
+  assert.ok(!a.includes('"test"') && !b.includes('"test"'));
+  const plain = funnel(page("watch", [joinForm()]));
+  assert.equal(withVersion(plain, "b"), plain);
+});
+
+test("a test that changed starts its count again, the same test carries on", () => {
+  const live = tested({ text: "One" }, { text: "Two" }, "old");
+  const idOf = (f: Funnel) => findTest(f)?.block.test.id;
+  assert.equal(idOf(settleTest(tested({ text: "One" }, { text: "Two" }, "x"), live)), "old");
+  assert.notEqual(idOf(settleTest(tested({ text: "One" }, { text: "Three" }, "old"), live)), "old");
+  assert.notEqual(idOf(settleTest(tested({ text: "New" }, { text: "Two" }, "old"), live)), "old");
+  assert.ok(idOf(settleTest(live, null)));
+});
+
+test("both versions are checked before going live", () => {
+  const same = fixes(tested({ text: "One" }, { text: "One" }));
+  assert.equal(same.length, 1);
+  assert.match(same[0].message, /same as version A/);
+  const bad = fixes(tested({ text: "One" }, { text: "Your headline here" }));
+  assert.deepEqual([bad.length, bad[0].version, bad[0].blockId], [1, "b", "h"]);
+  assert.match(bad[0].message, /^Version B: /);
+  assert.equal(fixes(tested({ text: "Your headline here" }, { text: "Two" }))[0].version, undefined);
+});
+
+test("a winner needs enough fans, a full week and a clear gap", () => {
+  const side = (visitors: number, wins: number) => ({ visitors, wins });
+  assert.equal(judge(side(1000, 80), side(1000, 140), 10).winner, "b");
+  assert.equal(judge(side(1000, 140), side(1000, 80), 10).winner, "a");
+  assert.deepEqual([judge(side(1000, 80), side(1000, 140), 3)].map((v) => [v.winner, v.early])[0], [null, true]);
+  assert.equal(judge(side(60, 2), side(60, 20), 10).early, true);
+  assert.deepEqual([judge(side(1000, 100), side(1000, 108), 10)].map((v) => [v.winner, v.early])[0], [null, false]);
+  assert.equal(judge(side(0, 0), side(0, 0), 0).winner, null);
+  assert.equal(judge(side(200, 200), side(200, 200), 10).winner, null);
+});
+
+test("two versions of the same page rarely get a false winner", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  let wrong = 0;
+  for (let run = 0; run < 2000; run++) {
+    const wins = () => Array.from({ length: 300 }, random).filter((r) => r < 0.1).length;
+    if (judge({ visitors: 300, wins: wins() }, { visitors: 300, wins: wins() }, 10).winner) wrong++;
+  }
+  assert.ok(wrong / 2000 < 0.02, `${wrong} of 2000`);
+});
+
+test("the script in the page can't be broken out of by a test's id", () => {
+  const s = holdScript('x"</script><script>alert(1)//', "a");
+  assert.ok(!s.includes("</script>") && s.includes('=="b"'));
+  assert.doesNotThrow(() => new Function(s));
+});
+
+test("the words that tell the versions apart", () => {
+  const words = (a: Props, b: Props) => testWords(block("h", "hero", a, { test: { id: "t", props: b } }));
+  assert.deepEqual(words({ title: "**One**", artist: "Jo" }, { title: "Two", artist: "Jo" }), { a: "One", b: "Two" });
+  assert.deepEqual(words({ image: "https://x.test/1.jpg" }, { image: "https://x.test/2.jpg" }), { a: "", b: "" });
 });

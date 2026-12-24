@@ -6,10 +6,12 @@
 import { addressProblem, funnelUrl } from "@/lib/site";
 import { ArrowDown, ArrowUp, ChevronRight, ImageUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type Dispatch, type ReactNode } from "react";
-import { REGISTRY } from "@/blocks/registry";
+import { blockName, REGISTRY } from "@/blocks/registry";
 import { items } from "@/blocks/shared";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Field } from "@/blocks/types";
+import { isPixelId, pixelIdFrom } from "@/lib/checks";
+import { findTest, TESTABLE, type VersionKey } from "@/lib/abtest";
 import { parseEmbed } from "@/lib/embeds";
 import { allBlocks } from "@/lib/tree";
 import type { Block, BlockStyle, Funnel, Step, Theme, Trigger, Unlock } from "@/lib/types";
@@ -30,11 +32,14 @@ function Row({ label, help, children }: { label: string; help?: string; children
   );
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm text-zinc-800">
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-blue-600" />
+      <span>
+        {label}
+        {help && <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{help}</span>}
+      </span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 accent-blue-600" />
     </label>
   );
 }
@@ -304,7 +309,7 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
         </Row>
       );
     case "toggle":
-      return <Toggle label={field.label} checked={v === true} onChange={onChange} />;
+      return <Toggle label={field.label} help={field.help} checked={value === undefined ? !!field.onIfUnset : v === true} onChange={onChange} />;
     case "colour":
       return (
         <Row label={field.label} help={field.help}>
@@ -344,15 +349,31 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
 
 // ---------- tabs ------------------------------------------------------------------
 
-function ContentTab({ block, funnel, step, dispatch }: { block: Block; funnel: Funnel; step: Step; dispatch: Dispatch<Action> }) {
-  const def = REGISTRY[block.type];
+function ContentTab({ block: real, funnel, step, version, dispatch }: { block: Block; funnel: Funnel; step: Step; version: VersionKey; dispatch: Dispatch<Action> }) {
+  const def = REGISTRY[real.type];
+  const block = real.test && version === "b" ? { ...real, props: real.test.props } : real;
   return (
     <div className="space-y-4">
+      {real.test && (
+        <div role="group" aria-label="Version to edit" className="grid grid-cols-2 gap-1 rounded-md bg-blue-50 p-1">
+          {(["a", "b"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={version === v}
+              onClick={() => dispatch({ type: "showVersion", version: v })}
+              className={`rounded px-2 py-1.5 text-sm ${version === v ? "bg-white font-semibold text-blue-800 shadow-sm" : "text-blue-900 hover:bg-blue-100"}`}
+            >
+              Version {v.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
       {def.fields
         .filter((f) => !f.showIf || f.showIf(block.props))
         .map((f) => (
           <FieldInput
-            key={f.key}
+            key={`${version}:${f.key}`}
             field={f}
             value={block.props[f.key]}
             funnel={funnel}
@@ -361,7 +382,43 @@ function ContentTab({ block, funnel, step, dispatch }: { block: Block; funnel: F
             onChange={(value) => dispatch({ type: "updateProps", id: block.id, patch: { [f.key]: value } })}
           />
         ))}
+      <TestBox block={real} funnel={funnel} dispatch={dispatch} />
     </div>
+  );
+}
+
+// A/B test: start one on this block, or end it and keep a version.
+function TestBox({ block, funnel, dispatch }: { block: Block; funnel: Funnel; dispatch: Dispatch<Action> }) {
+  if (!TESTABLE.has(block.type)) return null;
+  const running = findTest(funnel);
+  const button = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-50";
+  return (
+    <section aria-label="A/B test" className="space-y-2.5 border-t border-zinc-200 pt-4">
+      <h4 className="text-xs font-semibold text-zinc-700">A/B test</h4>
+      {block.test ? (
+        <>
+          <p className="text-xs leading-relaxed text-zinc-600">Once published, half your fans see each version. The result is on your stats page. Changing either version starts the count again.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(["a", "b"] as const).map((v) => (
+              <button key={v} type="button" className={button} onClick={() => dispatch({ type: "endTest", id: block.id, keep: v })}>
+                Keep only {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : running ? (
+        <p className="text-xs leading-relaxed text-zinc-600">
+          {`A test is already on: ${blockName(running.block.type)}, on "${running.step.name}". End it there first, so you know what made the difference.`}
+        </p>
+      ) : (
+        <>
+          <p className="text-xs leading-relaxed text-zinc-600">Not sure which words or picture work best? Show half your fans a second version and see which wins.</p>
+          <button type="button" className={`${button} w-full`} onClick={() => dispatch({ type: "startTest", id: block.id })}>
+            Test a second version
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -683,6 +740,23 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
         />
       </section>
       <section className="space-y-4 border-t border-zinc-200 pt-5">
+        <div>
+          <h3 className="text-sm font-bold text-zinc-900">Facebook and Instagram ads</h3>
+          <p className="mt-1 text-xs leading-snug text-zinc-500">
+            Running ads? Add your Meta Pixel and Meta sees which ads bring visits (PageView) and sign-ups (Lead).
+          </p>
+        </div>
+        <Row label="Meta Pixel ID (optional)" help="Paste the number, or the whole code from Meta. If you use it, say so in your privacy policy.">
+          <input
+            className={input}
+            value={funnel.theme.pixelId ?? ""}
+            onChange={(e) => dispatch({ type: "updateTheme", patch: { pixelId: pixelIdFrom(e.target.value) } })}
+            aria-invalid={!!funnel.theme.pixelId && !isPixelId(funnel.theme.pixelId)}
+          />
+          {!!funnel.theme.pixelId && !isPixelId(funnel.theme.pixelId) && <span className="block text-xs text-red-700">It&apos;s a number, 5 to 20 digits.</span>}
+        </Row>
+      </section>
+      <section className="space-y-4 border-t border-zinc-200 pt-5">
         <h3 className="text-sm font-bold text-zinc-900">Look (every page in this funnel)</h3>
         <div>
           <span className="block text-xs font-semibold text-zinc-700">Start from a look</span>
@@ -777,7 +851,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
 
 type Tab = "content" | "style" | "unlock";
 
-export function Settings({ funnel, step, block, dispatch }: { funnel: Funnel; step: Step; block: Block | null; dispatch: Dispatch<Action> }) {
+export function Settings({ funnel, step, block, version, dispatch }: { funnel: Funnel; step: Step; block: Block | null; version: VersionKey; dispatch: Dispatch<Action> }) {
   const [tab, setTab] = useState<Tab>("content");
   if (!block) return <PagePanel funnel={funnel} step={step} dispatch={dispatch} />;
   const def = REGISTRY[block.type];
@@ -807,7 +881,7 @@ export function Settings({ funnel, step, block, dispatch }: { funnel: Funnel; st
           </button>
         ))}
       </div>
-      {tab === "content" && <ContentTab block={block} funnel={funnel} step={step} dispatch={dispatch} />}
+      {tab === "content" && <ContentTab block={block} funnel={funnel} step={step} version={version} dispatch={dispatch} />}
       {tab === "style" && <StyleTab block={block} dispatch={dispatch} />}
       {tab === "unlock" && <UnlockTab block={block} step={step} dispatch={dispatch} />}
     </div>

@@ -60,5 +60,5 @@ export function sourceOf(search: string, referrer: string, userAgent: string, ow
   return { source: site ? site[1] : tidy(host, 40) || "direct", campaign };
 }
 
-const NAMES: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", qr: "QR code" };
+const NAMES: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", qr: "QR code", friend: "Shared by a fan" };
 export const sourceName = (s: string) => NAMES[s] ?? (s.includes(".") ? s : s.charAt(0).toUpperCase() + s.slice(1));
