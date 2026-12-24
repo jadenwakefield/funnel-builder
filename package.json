@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "test:email": "node --env-file=.env.local scripts/test-email.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
