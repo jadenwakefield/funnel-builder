@@ -113,9 +113,10 @@ function Locked({ block, rt, lock, photo }: { block: Block; rt: Runtime; lock: L
 
   // Playing right now? Only for "listened" unlocks, from the player's last report.
   const listen = block.unlock?.when.find((t) => t.kind === "listened");
+  const media = listen?.kind === "listened" ? findBlock(rt.step.blocks, listen.blockId) : null;
   const last = listen && listen.kind === "listened" ? rt.state.lastListenAt[listen.blockId] : undefined;
   const playing = rt.mode === "live" && last !== undefined && rt.state.now - last < 1500;
-  const status = !listen || rt.mode !== "live" ? null : playing ? "Keep watching…" : done > 0 ? "Paused. Press play to keep going." : "Press play to start.";
+  const status = !listen || rt.mode !== "live" ? null : playing ? (media?.type === "music" ? "Keep listening…" : "Keep watching…") : done > 0 ? "Paused. Press play to keep going." : "Press play to start.";
 
   return (
     <div className="space-y-3">
@@ -248,7 +249,7 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
   };
   const press = () => {
     if (!inCard) return runAction(rt, block.id, p);
-    rt.click(block.id);
+    rt.click(block.id, str(p.label) || str(p.buttonLabel));
     go(rt.state.joined && rt.state.fan ? "done" : "form");
   };
   const sparkle = celebrate && !moved;
@@ -286,7 +287,7 @@ function Unlocked({ block, rt, photo }: { block: Block; rt: Runtime; photo: stri
       )}
       {stage === "done" && (
         <div key="done" className="fb-fade">
-          <InboxView p={inboxProps} live fan={rt.state.fan} compact onChangeEmail={() => go("form")} onExtra={() => rt.click(block.id)} />
+          <InboxView p={inboxProps} live fan={rt.state.fan} compact onChangeEmail={() => go("form")} onExtra={() => rt.click(block.id, str(inboxProps.extraLabel))} />
         </div>
       )}
       {stage === "reward" && (

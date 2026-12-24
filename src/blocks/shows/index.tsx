@@ -88,7 +88,7 @@ export const shows: BlockDef = {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${s.status === "free" ? "Free entry" : "Tickets"}, ${s.city || s.venue}`}
-                    onClick={(e) => (rt.mode === "live" ? rt.click(block.id) : e.preventDefault())}
+                    onClick={(e) => (rt.mode === "live" ? rt.click(block.id, `Tickets: ${s.city || s.venue}`) : e.preventDefault())}
                     className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--fb-accent)] px-5 text-[15px] font-semibold text-[var(--fb-accent-text)] transition hover:brightness-110 active:scale-[0.98]"
                   >
                     {s.status === "free" ? "Free" : "Tickets"}

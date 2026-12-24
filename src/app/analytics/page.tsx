@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import { loadAnalytics } from "@/lib/analytics/store";
 import { RANGES, formatDuration, formatPercent, parseRange, type Range } from "@/lib/analytics/stats";
 import { funnelUrl } from "@/lib/site";
+import { Detail } from "./Detail";
 
 export const metadata: Metadata = { title: "Stats · Funnel Builder" };
 
-// Visits, time and sign-ups for each live funnel and each of its pages.
+// Visits, time and sign-ups for each live funnel, and one funnel in depth.
 // ?range=7d|30d|all (30 days if left out), ?funnel={id} for one funnel.
 
 export default function AnalyticsPage({ searchParams }: PageProps<"/analytics">) {
@@ -34,6 +35,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
   const only = typeof sp.funnel === "string" ? sp.funnel : null;
   const all = await loadAnalytics(range);
   const shown = only ? all.filter((a) => a.funnel.id === only) : all;
+  const detailed = shown.length === 1;
   const href = (r: Range) => `/analytics?range=${r}${only ? `&funnel=${only}` : ""}`;
 
   return (
@@ -81,32 +83,13 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
             <Tile label="Conversion" value={formatPercent(numbers.conversion)} note="visitors who signed up" />
           </dl>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-y border-zinc-100 bg-zinc-50 text-xs font-semibold text-zinc-600">
-                <tr>
-                  <th className="px-3 py-2">Page</th>
-                  <th className="px-3 py-2 text-right">Visitors</th>
-                  <th className="px-3 py-2 text-right">Page views</th>
-                  <th className="px-3 py-2 text-right">Average time</th>
-                  <th className="px-3 py-2 text-right">Sign-ups</th>
-                  <th className="px-3 py-2 text-right">Conversion</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 tabular-nums">
-                {numbers.pages.map((p) => (
-                  <tr key={p.stepId} className={p.name === "Removed page" ? "text-zinc-400" : ""}>
-                    <td className="px-3 py-2 font-medium">{p.name}</td>
-                    <td className="px-3 py-2 text-right">{p.visitors.toLocaleString("en-AU")}</td>
-                    <td className="px-3 py-2 text-right">{p.views.toLocaleString("en-AU")}</td>
-                    <td className="px-3 py-2 text-right">{formatDuration(p.avgSeconds)}</td>
-                    <td className="px-3 py-2 text-right">{p.signups.toLocaleString("en-AU")}</td>
-                    <td className="px-3 py-2 text-right">{formatPercent(p.conversion)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {detailed ? (
+            <Detail funnel={funnel} pages={numbers.pages} range={range} />
+          ) : (
+            <Link href={`/analytics?range=${range}&funnel=${funnel.id}`} className="block border-t border-zinc-100 px-4 py-3 text-sm font-medium text-blue-700 hover:bg-zinc-50">
+              See where fans come from and where they stop →
+            </Link>
+          )}
         </section>
       ))}
 
@@ -114,7 +97,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
         <p className="text-xs leading-relaxed text-zinc-500">
           Visitors are people, counted once per phone or computer. Time is how long the page was on screen. Your own previews in the editor
           aren&apos;t counted, and nor are links opened with <span className="whitespace-nowrap">?fresh</span>. Visits are counted from the day this was switched on, so fans who joined
-          before then have no visit to match.
+          before then have no visit to match. Where fans come from and what they press started being counted later, so those numbers can be smaller at first.
         </p>
       )}
     </>

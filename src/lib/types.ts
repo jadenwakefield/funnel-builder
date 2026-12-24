@@ -59,6 +59,8 @@ export type Block = {
   unlock?: Unlock;
   // Columns: one list per column. Section: a single list.
   children?: Block[][];
+  // A/B test: what half the fans see in place of props (src/lib/abtest.ts).
+  test?: { id: string; props: Props };
 };
 
 export type Step = {
@@ -84,6 +86,8 @@ export type Theme = {
   shareTitle?: string;
   shareText?: string;
   shareImage?: string;
+  // The artist's Meta Pixel, for their ads. Digits only (pixelIdFrom in lib/checks.ts).
+  pixelId?: string;
 };
 
 export type Funnel = {

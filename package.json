@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "test:email": "node --env-file=.env.local scripts/test-email.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
@@ -35,6 +36,7 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "stripe": "^23.3.0",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

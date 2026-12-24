@@ -3,11 +3,21 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels } from "@/lib/funnels";
+import { isAdmin } from "@/lib/mail/admin";
 import { funnelUrl } from "@/lib/site";
 import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
 
 export const metadata: Metadata = { title: "Your funnels · Funnel Builder" };
+
+async function AdminLink() {
+  if (!(await isAdmin())) return null;
+  return (
+    <Link href="/admin" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+      Admin
+    </Link>
+  );
+}
 
 export default function Home() {
   return (
@@ -26,9 +36,15 @@ export default function Home() {
         <Link href="/fans" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Fans
         </Link>
+        <Link href="/emails" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Emails
+        </Link>
         <Link href="/connections" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Connections
         </Link>
+        <Suspense>
+          <AdminLink />
+        </Suspense>
         <form action={signOut}>
           <button type="submit" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100">
             Sign out
@@ -36,7 +52,9 @@ export default function Home() {
         </form>
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <NewFunnelButton />
+        <div className="flex justify-end">
+          <NewFunnelButton />
+        </div>
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading your funnels…</p>}>
           <FunnelList />
         </Suspense>
