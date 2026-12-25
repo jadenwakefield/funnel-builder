@@ -276,7 +276,7 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
               {asking === "add" && sequence && <AddFans live={live} canAdd={sequence.canAdd} busy={busy} onAdd={(id, here) => run("top", () => addFans(funnelId, id, here))} onClose={() => setAsking(null)} />}
             </section>
 
-            <div ref={top} className="grid scroll-mt-2 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_380px]">
+            <div ref={top} className="grid scroll-mt-2 grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_380px]">
               <div className={`self-start ${writing ? "hidden lg:block" : ""}`}>
                 <EmailList emails={emails} picked={picked?.id} stats={sequence?.stats.steps ?? {}} onOpen={open} onMove={(from, to) => change(moveEmail(emails, from, to))} onWait={(id, wait) => set({ wait }, id)} />
                 <button type="button" onClick={add} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-zinc-300 px-4 py-3 text-sm font-semibold text-zinc-700 hover:border-blue-400 hover:text-blue-700">
