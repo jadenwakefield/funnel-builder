@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { cleanEmails, type SequenceEmail } from "./sequence";
 
 // The signed-in artist's emails (migration 0012). RLS: their own only.
 
@@ -58,4 +59,47 @@ export async function myStats(): Promise<Map<string, EmailStats>> {
   if (error) throw new Error(`email stats: ${error.code}`);
   type Row = { email_id: string | null; waiting: number; sent: number; delivered: number; bounced: number; complained: number; unsubscribed: number; not_sent: number };
   return new Map((data as Row[]).map(({ email_id, not_sent, ...r }) => [email_id ?? "welcome", { ...r, notSent: not_sent }]));
+}
+
+export type SequenceStatus = "off" | "on" | "paused";
+export type SequenceStats = { part_way: number; finished: number; left: number; steps: Record<string, { sent: number; delivered: number; left: number }> };
+export type CanAdd = Record<string, { everyone: number; here: number }>; // by the email they'd start at
+export type Sequence = {
+  status: SequenceStatus;
+  version: number;
+  draft: SequenceEmail[]; // what the artist is working on
+  live: SequenceEmail[]; // what fans get
+  stats: SequenceStats;
+  canAdd: CanAdd;
+};
+
+// One funnel's email sequence (migration 0015), or null if it has none yet.
+export async function mySequence(funnelId: string): Promise<Sequence | null> {
+  await io();
+  const db = await createClient();
+  const [seq, steps, stats, canAdd] = await Promise.all([
+    db.from("email_sequences").select("status, draft, version").eq("funnel_id", funnelId).maybeSingle(),
+    db.from("email_sequence_steps").select("id, wait:wait_days, subject, body, button_label, button_url, song_title, song_cover, song_url").eq("funnel_id", funnelId).is("removed_at", null).order("position"),
+    db.rpc("email_sequence_stats", { p_funnel_id: funnelId }),
+    db.rpc("email_sequence_can_add", { p_funnel_id: funnelId }),
+  ]);
+  const error = seq.error ?? steps.error ?? stats.error ?? canAdd.error;
+  if (error) throw new Error(`sequence: ${error.code}`);
+  if (!seq.data) return null;
+  return {
+    status: seq.data.status as SequenceStatus,
+    version: seq.data.version,
+    draft: cleanEmails(seq.data.draft) ?? [],
+    live: cleanEmails(steps.data) ?? [],
+    stats: stats.data as SequenceStats,
+    canAdd: Object.fromEntries((canAdd.data as { step_id: string; everyone: number; here: number }[]).map((r) => [r.step_id, { everyone: r.everyone, here: r.here }])),
+  };
+}
+
+// Which funnels have a sequence, and whether it's on. Funnel id to status.
+export async function mySequences(): Promise<Map<string, SequenceStatus>> {
+  await io();
+  const { data, error } = await (await createClient()).from("email_sequences").select("funnel_id, status");
+  if (error) throw new Error(`sequences: ${error.code}`);
+  return new Map(data.map((r) => [r.funnel_id as string, r.status as SequenceStatus]));
 }

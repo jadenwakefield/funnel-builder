@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { renderMail } from "./render";
 import { mailLog, sendDirect } from "./run";
+import type { SequenceEmail } from "./sequence";
 
 // The admin pages' data (migration 0014). Everything here reads across artists
 // with the service key, so every page and button calls requireAdmin() first.
@@ -56,7 +57,7 @@ export async function adminArtists(): Promise<AdminArtist[]> {
 
 export type AdminEmail = {
   email_id: string | null;
-  kind: "welcome" | "broadcast";
+  kind: "welcome" | "broadcast" | "sequence";
   status: string;
   subject: string;
   body: string;
@@ -70,16 +71,24 @@ export type AdminEmail = {
   bounced: number;
   complained: number;
   unsubscribed: number;
+  song_title: string;
+  song_url: string;
+  gift_url: string;
+  step_id: string | null; // from an email sequence
+  funnel_name: string | null;
 };
+export type AdminSequence = { funnel_id: string; funnel_name: string; status: "on" | "paused"; part_way: number; finished: number; emails: SequenceEmail[] | null };
 export type Note = { id: string; email_id: string | null; body: string; created_at: string; read_at: string | null };
 
-export async function adminEmails(artistId: string): Promise<{ emails: AdminEmail[]; notes: Note[] }> {
-  const [emails, notes] = await Promise.all([
+export async function adminEmails(artistId: string): Promise<{ emails: AdminEmail[]; sequences: AdminSequence[]; notes: Note[] }> {
+  const [emails, sequences, notes] = await Promise.all([
     db().rpc("email_admin_sent", { p_artist: artistId }),
+    db().rpc("email_admin_sequences", { p_artist: artistId }),
     db().from("email_feedback").select("id, email_id, body, created_at, read_at").eq("artist_id", artistId).order("created_at", { ascending: false }).limit(200),
   ]);
-  if (emails.error || notes.error) throw new Error(`admin emails: ${(emails.error ?? notes.error)!.code}`);
-  return { emails: emails.data as AdminEmail[], notes: notes.data as Note[] };
+  const error = emails.error ?? sequences.error ?? notes.error;
+  if (error) throw new Error(`admin emails: ${error.code}`);
+  return { emails: emails.data as AdminEmail[], sequences: sequences.data as AdminSequence[], notes: notes.data as Note[] };
 }
 
 export async function pauseArtist(artistId: string, reason: string): Promise<boolean> {

@@ -9,7 +9,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, 
 import { createFunnel } from "@/app/actions/funnels";
 import { newBlock } from "@/blocks/registry";
 import { LOOKS, themeFrom } from "@/editor/colour";
-import { ImageField } from "@/editor/Settings";
+import { ImageField } from "@/editor/ImageField";
 import { buildStarter, fillStarter, STARTERS, type Starter, type StarterDetails, type StarterKind } from "@/editor/starters";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Funnel, Theme } from "@/lib/types";

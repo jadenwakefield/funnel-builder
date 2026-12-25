@@ -6,6 +6,7 @@
 
 import { loadDraft } from "@/lib/funnels";
 import { RESERVED_ADDRESSES } from "@/lib/site";
+import { blankEmail, cleanEmails } from "@/lib/mail/sequence";
 import { createClient } from "@/lib/supabase/server";
 import { newStepId } from "@/lib/tree";
 import type { Funnel } from "@/lib/types";
@@ -93,7 +94,14 @@ export async function duplicateFunnel(funnelId: string): Promise<Result<{ id: st
   let json = JSON.stringify(src.steps);
   for (const s of src.steps) json = json.replaceAll(s.id, newStepId());
   const base = `${src.slug.slice(0, 55)}-copy`;
-  return createFunnel({ ...src, name: `${src.name} (copy)`.slice(0, 120), slug: base, steps: JSON.parse(json) });
+  const made = await createFunnel({ ...src, name: `${src.name} (copy)`.slice(0, 120), slug: base, steps: JSON.parse(json) });
+  if (!made.ok) return made;
+  // Its email sequence comes too, switched off. If that part fails, the pages are still copied.
+  const supabase = await createClient();
+  const { data: seq } = await supabase.from("email_sequences").select("draft").eq("funnel_id", funnelId).maybeSingle();
+  const emails = cleanEmails(seq?.draft) ?? [];
+  if (emails.length) await supabase.rpc("email_sequence_save", { p_funnel_id: made.id, p_emails: emails.map((e) => ({ ...e, id: blankEmail().id })), p_version: 0 });
+  return made;
 }
 
 export async function saveDraft(funnelId: string, draft: Funnel): Promise<Result> {

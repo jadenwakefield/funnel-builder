@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { lastUsed } from "@/lib/funnels";
+import { lastUsed, listMyFunnels } from "@/lib/funnels";
 import { canSend } from "@/lib/mail/run";
-import { myEmails, myNotes, mySender, myStats } from "@/lib/mail/store";
+import { myEmails, myNotes, mySender, mySequences, myStats } from "@/lib/mail/store";
 import { newEmail } from "./actions";
 import { Notes } from "./Notes";
 import { SenderForm } from "./SenderForm";
@@ -31,8 +31,10 @@ export default function EmailsPage() {
 const day = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 const BADGE = { draft: ["Draft", "bg-zinc-100 text-zinc-600"], sending: ["Sending", "bg-blue-100 text-blue-900"], sent: ["Sent", "bg-green-100 text-green-900"], stopped: ["Stopped", "bg-zinc-100 text-zinc-600"] } as const;
 
+const SEQUENCE = { on: ["Sequence on", "bg-green-100 text-green-900"], paused: ["Sequence paused", "bg-amber-100 text-amber-950"], off: ["Sequence off", "bg-zinc-100 text-zinc-600"] } as const;
+
 async function Body() {
-  const [{ sender, loginEmail }, stats, last, emails, notes] = await Promise.all([mySender(), myStats(), lastUsed(), myEmails(), myNotes()]);
+  const [{ sender, loginEmail }, stats, last, emails, notes, funnels, sequences] = await Promise.all([mySender(), myStats(), lastUsed(), myEmails(), myNotes(), listMyFunnels(), mySequences()]);
   const welcome = stats.get("welcome");
   const n = (v: number) => v.toLocaleString("en-AU");
   return (
@@ -86,15 +88,30 @@ async function Body() {
         </section>
       )}
       <section className="rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-semibold">Welcome emails</h2>
+        <h2 className="font-semibold">After they join</h2>
         <p className="mt-1 text-sm text-zinc-600">
-          Every fan gets one as soon as they join, with their download if there is one. To change the words, open a funnel and press its email form.
+          Every fan gets a welcome email as soon as they join, with their download if there is one. Each funnel can also send more over the days after.
         </p>
         {sender && (
           <p className="mt-3 text-sm">
-            <strong className="tabular-nums">{n(welcome?.sent ?? 0)}</strong> sent
+            <strong className="tabular-nums">{n(welcome?.sent ?? 0)}</strong> welcome emails sent
             {welcome && welcome.bounced > 0 && <> · {n(welcome.bounced)} went to addresses that don&apos;t exist</>}
           </p>
+        )}
+        {funnels.length > 0 && (
+          <ul className="-mx-4 mt-3 -mb-4 divide-y divide-zinc-200 border-t border-zinc-200">
+            {funnels.map((f) => {
+              const [label, colour] = SEQUENCE[sequences.get(f.id) ?? "off"];
+              return (
+                <li key={f.id}>
+                  <Link href={`/edit/${f.id}/emails`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50">
+                    <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${colour}`}>{label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </>
