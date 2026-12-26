@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { renderMail, whatsWrong } from "@/lib/mail/render";
 import type { EmailWords, SenderRow } from "@/lib/mail/store";
-import { deleteEmail, saveEmail, sendEmail, sendTest, type Result } from "../actions";
+import { SurveyPicker } from "@/app/surveys/SurveyPicker";
+import { WhoPicker } from "@/app/surveys/WhoPicker";
+import type { SurveyLink } from "@/lib/surveys/store";
+import { whoProblem, type Asked } from "@/lib/surveys/who";
+import { countFans, deleteEmail, saveEmail, sendEmail, sendTest, type Result } from "../actions";
 import { Preview } from "./Preview";
 
 // Write an email, see it as fans will, send yourself a test, then send it.
@@ -21,10 +25,12 @@ type Props = {
   on: boolean;
   everyone: number;
   cities: { key: string; name: string; fans: number }[];
+  surveys: SurveyLink[];
+  asked: Asked[];
 };
 
-export function Composer({ id, first, sender, loginEmail, on, everyone, cities }: Props) {
-  const [w, setW] = useState<EmailWords>({ subject: first.subject, body: first.body, button_label: first.button_label, button_url: first.button_url, city: first.city });
+export function Composer({ id, first, sender, loginEmail, on, everyone, cities, surveys, asked }: Props) {
+  const [w, setW] = useState<EmailWords>({ subject: first.subject, body: first.body, button_label: first.button_label, button_url: first.button_url, city: first.city, who: first.who });
   const [saved, setSaved] = useState<"saved" | "saving" | string>("saved");
   const [note, setNote] = useState<Result | null>(null);
   const [asking, setAsking] = useState(false);
@@ -32,8 +38,8 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const turn = useRef(0);
 
-  const set = (key: keyof EmailWords, value: string) => {
-    const next = { ...w, [key]: value };
+  const change = (patch: Partial<EmailWords>) => {
+    const next = { ...w, ...patch };
     setW(next);
     setNote(null);
     setAsking(false);
@@ -45,6 +51,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
       if (mine === turn.current) setSaved(r.ok ? "saved" : r.error);
     }, 800);
   };
+  const set = (key: Exclude<keyof EmailWords, "who">, value: string) => change({ [key]: value });
 
   // Leaving with words that haven't saved: the browser asks first.
   useEffect(() => {
@@ -55,11 +62,26 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
   }, [saved]);
 
   const city = cities.find((c) => c.key === w.city);
-  const count = w.city ? (city?.fans ?? 0) : everyone;
+  // By survey answers, only the server can count them.
+  const whoWrong = whoProblem(w.who, asked);
+  const by = w.who && !whoWrong ? JSON.stringify([w.city, w.who]) : "";
+  const [told, setTold] = useState({ by: "", fans: 0 });
+  useEffect(() => {
+    if (!by) return;
+    let here = true;
+    const [c, x] = JSON.parse(by) as [string, EmailWords["who"]];
+    const t = setTimeout(() => countFans(c, x).then((fans) => here && setTold({ by, fans }), () => {}), 300);
+    return () => {
+      here = false;
+      clearTimeout(t);
+    };
+  }, [by]);
+  const counting = !!by && told.by !== by;
+  const count = w.who ? (whoWrong || counting ? 0 : told.fans) : w.city ? (city?.fans ?? 0) : everyone;
   const who = w.city ? `${n(count)} in ${city?.name ?? w.city}` : n(count);
   const words = { subject: w.subject, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url };
   const mail = renderMail(words, { fromName: sender?.from_name ?? "You", replyTo: sender?.reply_to ?? loginEmail, address: sender?.address }, { name: "Sam", unsubscribeUrl: "#" });
-  const cant = !on ? "Emails aren't switched on for this builder yet." : !sender ? "sender" : sender.paused_at ? "Your emails are paused." : count === 0 ? "There's nobody to send this to yet." : null;
+  const cant = !on ? "Emails aren't switched on for this builder yet." : !sender ? "sender" : sender.paused_at ? "Your emails are paused." : whoWrong ? whoWrong : counting ? "Counting your fans…" : count === 0 ? "There's nobody to send this to yet." : null;
 
   const run = (job: () => Promise<Result>) => {
     clearTimeout(timer.current); // the job saves first
@@ -83,7 +105,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
     <div className="grid gap-4 md:grid-cols-[1fr_400px]">
       <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4">
         <label className="block text-sm font-medium">
-          Who gets it
+          Where they are
           <select value={w.city} onChange={(e) => set("city", e.target.value)} className={input}>
             <option value="">Everyone ({n(everyone)})</option>
             {w.city && !city && <option value={w.city}>{w.city} (0 fans)</option>}
@@ -94,6 +116,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
             ))}
           </select>
         </label>
+        <WhoPicker surveys={asked} value={w.who} onChange={(x) => change({ who: x })} className={input} />
         <label className="block text-sm font-medium">
           Subject
           <input value={w.subject} onChange={(e) => set("subject", e.target.value)} maxLength={150} placeholder="My new song is out" className={input} />
@@ -116,6 +139,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
             <input value={w.button_url} onChange={(e) => set("button_url", e.target.value)} maxLength={2000} inputMode="url" placeholder="https://…" className={input} />
           </label>
         </fieldset>
+        <SurveyPicker surveys={surveys} label={w.button_label} url={w.button_url} onPick={change} className={input} />
 
         {note && (
           <p role={note.ok ? "status" : "alert"} className={`rounded-md px-3 py-2 text-sm ${note.ok ? "bg-green-50 text-green-900" : "bg-red-50 text-red-800"}`}>
@@ -150,7 +174,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities }
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={busy || !!cant} onClick={ask} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              Send to {who}
+              {cant === "Counting your fans…" ? "Counting…" : `Send to ${who}`}
             </button>
             <button type="button" disabled={busy || !on || !sender} onClick={() => run(() => sendTest(id, w))} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50">
               {busy ? "Sending…" : "Send me a test"}

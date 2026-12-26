@@ -1,6 +1,7 @@
 import "server-only";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, markPageLinks } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { markSurveyLinks } from "@/lib/surveys/survey";
 import { renderMail } from "./render";
 import { mailConfig, sendBatch, type Outgoing } from "./transport";
 
@@ -37,8 +38,10 @@ export function mailLog(event: string, more: Record<string, unknown> = {}) {
 export const mailBase = (request?: Request) => APP_URL || (request ? new URL(request.url).origin : "http://localhost:3100");
 
 function toOutgoing(m: Claimed, base: string): Outgoing {
+  // A link to a survey, party or funnel page carries this email's id, so it knows which fan this is.
+  const own = (text: string) => markPageLinks(markSurveyLinks(text, base, `m=${m.id}`), base, `m=${m.id}`);
   const mail = renderMail(
-    { subject: m.subject, body: m.body, buttonLabel: m.button_label, buttonUrl: m.button_url, songTitle: m.song_title, songCover: m.song_cover, songUrl: m.song_url, giftUrl: m.gift_url },
+    { subject: m.subject, body: own(m.body), buttonLabel: m.button_label, buttonUrl: own(m.button_url), songTitle: m.song_title, songCover: m.song_cover, songUrl: m.song_url, giftUrl: m.gift_url },
     { fromName: m.from_name, replyTo: m.reply_to, address: m.address },
     { name: m.name, unsubscribeUrl: `${base}/u/${m.token}` },
   );

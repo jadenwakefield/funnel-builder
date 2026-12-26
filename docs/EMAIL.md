@@ -65,6 +65,9 @@ haven't had. So:
 
 **Waits** count from when the fan's last email really went.
 
+**Only for some fans.** An email can go only to fans who gave certain answers. The
+rest skip it, wait and all (docs/FAN-PATHS.md).
+
 **Pausing.** Everyone's wait stops, and carries on where it was when it's turned
 back on, so there's never a pile of late emails. Someone who joins while the artist
 has paused it gets the usual welcome and doesn't start it. When an admin (or the
@@ -130,8 +133,10 @@ Until these are set, nothing is queued or sent, and the pages say so.
 3. Resend > Webhooks: add `{NEXT_PUBLIC_APP_URL}/api/email/webhook` with
    delivered, bounced, complained, failed and suppressed. Without it nothing
    stops a bad list, so don't open sending to artists before it works.
-4. Run the database updates (0012, 0013, 0014, 0015) before the code goes live.
-   0015 is safe to run first: the code before it carries on as it was.
+4. Run the database updates (0012 to 0018) before the code goes live.
+   0015, 0016 and 0018 are safe to run first: the code before them carries on as
+   it was. 0016 is fan surveys (docs/SURVEYS.md), 0017 is phone alerts
+   (docs/ALERTS.md), 0018 is fan paths (docs/FAN-PATHS.md) and needs 0016.
 5. Add yourself to `app_admins` (see The admin page).
 6. Terms: say artists are responsible for who they email, that the team can read
    their emails, and that sending can be paused. The send page already says the

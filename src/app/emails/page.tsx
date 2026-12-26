@@ -56,7 +56,7 @@ async function Body() {
           <div className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold">Email your fans</h2>
-              <p className="mt-1 text-sm text-zinc-600">Write once and send it to everyone, or to the fans in one city.</p>
+              <p className="mt-1 text-sm text-zinc-600">Write once and send it to everyone, to the fans in one city, or by what they told you.</p>
             </div>
             <form action={newEmail}>
               <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">

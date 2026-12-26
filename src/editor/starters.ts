@@ -10,11 +10,12 @@ import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock }
 import { addressProblem } from "../lib/site.ts";
 import { slugify } from "../lib/slug.ts";
 import { newId, newStepId } from "../lib/tree.ts";
+import { PARTY_ID, SURVEY_ID } from "./extras.ts";
 import { DEFAULT_THEME } from "./theme.ts";
 
-export type StarterKind = "video" | "song" | "soon" | "tour" | "links" | "merch" | "list" | "blank";
-export type StarterDetails = { artist?: string; title?: string; link?: string; date?: string; photo?: string };
-type Asks = { title?: { label: string; placeholder: string }; link?: { label: string; placeholder: string }; date?: { label: string } };
+export type StarterKind = "video" | "song" | "soon" | "tour" | "links" | "merch" | "list" | "backstage" | "party" | "customsong" | "privateshow" | "blank";
+export type StarterDetails = { artist?: string; title?: string; link?: string; date?: string; photo?: string; price?: string };
+type Asks = { title?: { label: string; placeholder: string }; link?: { label: string; placeholder: string }; date?: { label: string }; price?: { label: string; placeholder: string } };
 
 export type Starter = { kind: StarterKind; name: string; about: string; good: string; asks: Asks };
 
@@ -32,6 +33,20 @@ export const STARTERS: Starter[] = [
     about: "Fans listen for 30 seconds to unlock a free download.",
     good: "Release week",
     asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Song link", placeholder: "https://open.spotify.com/track/..." } },
+  },
+  {
+    kind: "backstage",
+    name: "Backstage pass",
+    about: "Fans join, tell you who they are, then step into your story and three songs. Emails that suit them follow.",
+    good: "Turning a new follower into somebody who knows you",
+    asks: {},
+  },
+  {
+    kind: "party",
+    name: "Listening party",
+    about: "Fans save a spot, get reminded, then hear it live with you.",
+    good: "Playing a song before it's out",
+    asks: { title: { label: "What are you calling it?", placeholder: "First listen: No Destination" }, date: { label: "When is it?" } },
   },
   {
     kind: "soon",
@@ -67,6 +82,20 @@ export const STARTERS: Starter[] = [
     about: "One free thing for an email. The shortest path to a new fan.",
     good: "Ads, and shows where you say it from the stage",
     asks: { title: { label: "What do they get?", placeholder: "The acoustic version" } },
+  },
+  {
+    kind: "customsong",
+    name: "Custom song",
+    about: "Fans see your starting price, then apply. You say yes or no to each one.",
+    good: "Writing for a wedding, a birthday or somebody they miss",
+    asks: { price: { label: "Your starting price", placeholder: "From $500" } },
+  },
+  {
+    kind: "privateshow",
+    name: "Private show",
+    about: "Fans see your starting price, tell you about the night, and you pick the ones you want.",
+    good: "House shows, weddings and work parties",
+    asks: { price: { label: "Your starting price", placeholder: "From $1,500" } },
   },
   { kind: "blank", name: "Blank page", about: "Start from nothing and add your own blocks.", good: "When you know exactly what you want", asks: {} },
 ];
@@ -193,6 +222,60 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
           ]),
           thanks("It's on its way."),
         ];
+      case "backstage": {
+        const askId = newStepId();
+        const insideId = newStepId();
+        const heading = (text: string) => make("heading", { text, size: "medium" }, { spaceAbove: "l" });
+        // One song and the story behind it.
+        const story = (song: string, gap: string) => [heading(song), make("music", { embed: "", title: "" }), make("text", { text: gap })];
+        return [
+          step("Join", "join", [
+            hero("Backstage pass", "Come backstage"),
+            intro("Where the music comes from, and three songs with the story behind each one. It's for people on my list, and it's free."),
+            joinForm({ heading: "Where should I send your pass?", askName: true, buttonLabel: "Get my pass", afterStep: askId }, { width: "narrow" }),
+          ]),
+          step("Questions", "hello", [make("survey", { survey: SURVEY_ID, after: insideId, skip: true })], askId),
+          step(
+            "Backstage",
+            "backstage",
+            [
+              make("pass", { artist: "{artist}", note: "Welcome in. Have a look around." }),
+              heading("How it started"),
+              make("text", { text: "{Where are you from, and how did music start for you?}\n\n{What keeps you making it?}" }),
+              ...story("{Your first song}", "{What was going on when you wrote it?}"),
+              ...story("{Your second song}", "{Tell its story the way you'd tell a friend}"),
+              ...story("{Your third song}", "{Which line means the most to you, and why?}"),
+              heading("Before you go"),
+              make("text", { text: "{One thing they can buy, book or come to, and why you made it}" }),
+              make("button", { label: "Have a look", action: "url", url: "" }),
+            ],
+            insideId,
+          ),
+        ];
+      }
+      case "party":
+        return [
+          step("Save a spot", "party", [
+            hero("Listening party", "{title}", { height: "short" }),
+            make("party", { party: PARTY_ID }),
+            joinForm({ heading: "Save your spot", intro: "You'll get a reminder the day before, and another an hour before.", askName: true, buttonLabel: "Save my spot", welcome: false }, { width: "narrow" }),
+          ]),
+          step("You're in", "thanks", [make("party", { party: PARTY_ID }), make("button", { label: "Bring a friend", action: "share" })], thanksId),
+        ];
+      case "customsong":
+      case "privateshow": {
+        const song = kind === "customsong";
+        const applyId = newStepId();
+        return [
+          step("Start", "start", [
+            hero(song ? "Made for you" : "Live at your place", song ? "A song written for you" : "A private show", { height: "short" }),
+            make("heading", { text: "{price}", size: "medium" }, { align: "center" }),
+            intro(song ? "Tell me who it's for and what it should say. I read every application myself, and I only take on the ones I can do justice." : "Tell me about the night. I read every application myself, and I'll tell you either way."),
+            joinForm({ heading: "First, who are you?", askName: true, buttonLabel: "Start my application", afterStep: applyId, welcome: false }, { width: "narrow" }),
+          ]),
+          step("Apply", "apply", [make("survey", { survey: SURVEY_ID, after: "", skip: false })], applyId),
+        ];
+      }
       case "blank":
         return [step("Page one", "page-one", [make("heading", {}, { align: "center" })])];
     }
@@ -203,11 +286,11 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
 }
 
 // Example words for empty gaps. checks.ts knows these and asks for them to be changed.
-const EMPTY: Record<string, string> = { artist: "Your artist name", title: "Your title", link: "", date: "", photo: "", from: "us" };
+const EMPTY: Record<string, string> = { artist: "Your artist name", title: "Your title", link: "", date: "", photo: "", price: "Your starting price", from: "us" };
 
 function fillIn(v: unknown, words: Record<string, string>): unknown {
   // One pass, so words the artist typed are never read as gaps themselves.
-  if (typeof v === "string") return v.replace(/\{(artist|title|link|date|photo|from)\}/g, (_, k: string) => words[k]);
+  if (typeof v === "string") return v.replace(/\{(artist|title|link|date|photo|price|from)\}/g, (_, k: string) => words[k]);
   if (Array.isArray(v)) return v.map((x) => fillIn(x, words));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillIn(x, words)]));
   return v;

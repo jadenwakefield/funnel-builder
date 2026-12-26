@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { builderBase } from "@/app/connections/origin";
 import { loadDraft } from "@/lib/funnels";
 import { canSend } from "@/lib/mail/run";
 import { giftIn } from "@/lib/mail/sequence";
 import { mySender, mySequence } from "@/lib/mail/store";
 import { welcomeFor } from "@/lib/mail/welcome";
+import { linksTo, mySurveys } from "@/lib/surveys/store";
+import { asked } from "@/lib/surveys/who";
 import { allBlocks } from "@/lib/tree";
 import { SequenceBuilder } from "./SequenceBuilder";
 
@@ -27,7 +30,7 @@ const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 async function Body({ params }: { params: PageProps<"/edit/[funnelId]/emails">["params"] }) {
   const { funnelId } = await params;
-  const [found, sequence, { sender, loginEmail }] = await Promise.all([loadDraft(funnelId), mySequence(funnelId), mySender()]);
+  const [found, sequence, { sender, loginEmail }, surveys, base] = await Promise.all([loadDraft(funnelId), mySequence(funnelId), mySender(), mySurveys(), builderBase()]);
   if (!found) notFound();
   const { steps } = found.live ?? found.funnel; // what fans see, or the draft before it's live
   const blocks = steps.flatMap((s) => allBlocks(s.blocks));
@@ -45,6 +48,8 @@ async function Body({ params }: { params: PageProps<"/edit/[funnelId]/emails">["
       sender={sender}
       loginEmail={loginEmail}
       canSend={canSend()}
+      surveys={linksTo(surveys, base)}
+      asked={surveys.map(asked)}
       gift={gift}
       welcome={welcomeFor({ ...form?.props, welcome: true }, gift || null)!}
       artist={sender?.from_name ?? text(hero?.props.artist).replace(/^Your artist name$/, "")}

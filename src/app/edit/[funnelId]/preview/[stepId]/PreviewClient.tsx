@@ -23,7 +23,7 @@ export function PreviewClient({ initial, stepId }: { initial: Funnel; stepId: st
     return () => ch.close();
   }, [initial.id]);
 
-  const goToStep = useCallback((id: string) => router.push(`/edit/${initial.id}/preview/${id}`), [router, initial.id]);
+  const goToStep = useCallback((id: string, replace?: boolean) => router[replace ? "replace" : "push"](`/edit/${initial.id}/preview/${id}`), [router, initial.id]);
 
   const step = funnel.steps.find((s) => s.id === stepId) ?? funnel.steps[0];
   const index = funnel.steps.indexOf(step);

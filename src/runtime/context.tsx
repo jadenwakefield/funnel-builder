@@ -5,9 +5,11 @@
 // joined. Blocks read this to work out locks (SPEC section 4).
 // The editor uses the same context in "editor" mode, where nothing ticks.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { VersionKey } from "@/lib/abtest";
 import type { Block, Funnel, Step, Trigger } from "@/lib/types";
+import { allBlocks } from "@/lib/tree";
+import { askHello, type Hello } from "@/runtime/fanApi";
 import type { Track } from "@/runtime/useTrackView";
 
 export type RuntimeState = {
@@ -31,6 +33,12 @@ export type RuntimeState = {
 // (so a corrected email replaces it); gift: the form's download link, if any.
 export type Fan = { email: string; name: string; phone?: string; token?: string; gift?: string | null };
 
+// Which fan this is on the artist's list, and what they've done (migration 0018).
+// key: from joining on this device, or from the email they came back through.
+// knowing: still finding out, so nothing should ask them for anything yet.
+export type Known = Hello & { key: string | null; knowing: boolean };
+const NOBODY: Known = { key: null, knowing: false, name: "", since: null, surveys: [], parties: [] };
+
 export type Runtime = {
   mode: "editor" | "live";
   // Live mode only: true on the artist's draft preview, false on the public page.
@@ -40,6 +48,11 @@ export type Runtime = {
   version?: VersionKey; // public page: which half of an A/B test this fan sees
   step: Step;
   state: RuntimeState;
+  fan: Known;
+  // They've just answered a survey or saved a spot.
+  did: (what: "surveys" | "parties", id: string) => void;
+  // "Not you?": this device forgets who joined on it, and the page loads afresh.
+  forget: () => void;
   openFormId: string | null;
   addListened: (blockId: string, seconds: number) => void;
   startApproxListen: (blockId: string) => void;
@@ -53,7 +66,8 @@ export type Runtime = {
   reopenForm: (formId: string, stepId: string) => void;
   endCountdown: (blockId: string) => void;
   openForm: (blockId: string | null) => void;
-  goToStep: (stepId: string) => void;
+  // replace: Back skips this page (it had nothing for them).
+  goToStep: (stepId: string, replace?: boolean) => void;
   nextStep: () => void;
 };
 
@@ -98,6 +112,9 @@ export function EditorRuntime({
       funnel,
       step,
       state: EMPTY_STATE,
+      fan: NOBODY,
+      did: noop,
+      forget: noop,
       openFormId: null,
       addListened: noop,
       startApproxListen: noop,
@@ -127,7 +144,7 @@ export function LiveRuntime({
 }: {
   funnel: Funnel;
   step: Step;
-  onGoToStep: (stepId: string) => void;
+  onGoToStep: (stepId: string, replace?: boolean) => void;
   isPreview: boolean;
   version?: VersionKey;
   track?: Track; // the public page's stats (useTrackView); nothing in the preview
@@ -137,12 +154,84 @@ export function LiveRuntime({
   const unlockedKey = `fb:unlocked:${funnel.id}`;
   const fanKey = `fb:fan:${funnel.id}`;
   const openKey = `fb:open:${funnel.id}`;
+  const whoKey = `fb:key:${funnel.id}`; // the fan's key on this device
+  const mailKey = `fb:mail:${funnel.id}`; // one that came in the address, not checked yet
+  const [known, setKnown] = useState<Known>({ ...NOBODY, knowing: true });
   const [state, setState] = useState<RuntimeState>(EMPTY_STATE);
   const [openFormId, setOpenFormId] = useState<string | null>(null);
   const stepRef = useRef(step);
   useEffect(() => {
     stepRef.current = step;
   }, [step]);
+
+  // A link in an email carries that email's id (?m=). Take it off the address
+  // before anything else runs, so it's never sent to Meta, shared or saved.
+  useLayoutEffect(() => {
+    if (isPreview) return;
+    const url = new URL(window.location.href);
+    const m = url.searchParams.get("m");
+    if (m === null) return;
+    url.searchParams.delete("m");
+    window.history.replaceState(window.history.state, "", url);
+    if (/^[0-9a-f-]{36}$/i.test(m)) sessionStorage.setItem(mailKey, m);
+  }, [isPreview, mailKey, step.id]);
+
+  // Who is this? The key from an email wins, once the builder says it's real.
+  // A key is only ever used to ask; what comes back is what they've done.
+  const slug = funnel.slug;
+  const meet = useCallback(
+    async (key: string, mailed: boolean, mine: Pick<Hello, "name" | "since">): Promise<boolean> => {
+      let hello: Hello | null;
+      try {
+        hello = await askHello(slug, key);
+      } catch {
+        // No connection: carry on with what this device knows.
+        if (!mailed) setKnown({ ...NOBODY, ...mine, key });
+        return !mailed;
+      }
+      if (!hello) return false;
+      const who = { name: hello.name || mine.name, since: hello.since ?? mine.since };
+      localStorage.setItem(whoKey, JSON.stringify({ key, ...who }));
+      localStorage.setItem(joinedKey, "1");
+      setKnown({ ...hello, ...who, key, knowing: false });
+      setState((s) => (s.joined ? s : { ...s, joined: true }));
+      return true;
+    },
+    [slug, whoKey, joinedKey],
+  );
+  useEffect(() => {
+    let here = true;
+    (async () => {
+      const nobody = () => here && setKnown(NOBODY);
+      if (isPreview) return nobody();
+      if (new URLSearchParams(window.location.search).has("fresh")) {
+        localStorage.removeItem(whoKey);
+        sessionStorage.removeItem(mailKey);
+        return nobody();
+      }
+      const mailed = sessionStorage.getItem(mailKey);
+      sessionStorage.removeItem(mailKey);
+      const stored = readJson<{ key: string; name: string; since: string | null }>(localStorage, whoKey);
+      if (mailed && (await meet(mailed, true, { name: "", since: null }))) return;
+      if (stored?.key) {
+        if (await meet(stored.key, false, stored)) return;
+        localStorage.removeItem(whoKey); // no longer on the list
+      }
+      nobody();
+    })();
+    return () => {
+      here = false;
+    };
+  }, [isPreview, whoKey, mailKey, meet]);
+
+  const did = useCallback((what: "surveys" | "parties", id: string) => setKnown((k) => (k[what].includes(id) ? k : { ...k, [what]: [...k[what], id] })), []);
+  const forget = useCallback(() => {
+    for (const k of [whoKey, joinedKey, unlockedKey]) (isPreview ? sessionStorage : localStorage).removeItem(k);
+    sessionStorage.removeItem(fanKey);
+    // Pages they've been through are kept, with their email and answers still
+    // typed in. Loading afresh is the only way to be sure all of it is gone.
+    window.location.reload();
+  }, [whoKey, joinedKey, unlockedKey, fanKey, isPreview]);
 
   // Start the clock on the client (not during server render) and tick.
   // A new step starts a new page: timers and listening reset, "joined" stays.
@@ -193,8 +282,13 @@ export function LiveRuntime({
       (isPreview ? sessionStorage : localStorage).setItem(joinedKey, "1");
       if (fan) sessionStorage.setItem(fanKey, JSON.stringify(fan));
       setState((s) => ({ ...s, joined: true, fan: fan ?? s.fan }));
+      if (isPreview || !fan?.token) return;
+      const mine = { name: fan.name, since: new Date().toISOString() };
+      localStorage.setItem(whoKey, JSON.stringify({ key: fan.token, ...mine }));
+      setKnown({ ...NOBODY, ...mine, key: fan.token, knowing: true });
+      meet(fan.token, false, mine).then((ok) => ok || setKnown({ ...NOBODY, ...mine, key: fan.token! }));
     },
-    [joinedKey, fanKey, isPreview, track],
+    [joinedKey, fanKey, whoKey, isPreview, track, meet],
   );
   const rememberUnlock = useCallback(
     (blockId: string) => {
@@ -232,6 +326,9 @@ export function LiveRuntime({
       version,
       step,
       state,
+      fan: known,
+      did,
+      forget,
       openFormId,
       addListened,
       startApproxListen,
@@ -245,9 +342,37 @@ export function LiveRuntime({
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, version, step, isPreview, state, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
+    [funnel, version, step, isPreview, state, known, did, forget, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export const onTheList = (rt: Runtime) => !!rt.fan.key || rt.state.joined;
+
+// What this person gets of a page. Under a backstage pass that's only for people
+// who've joined, nobody else sees more than a form to join with.
+export function pageFor(blocks: Block[], rt: Runtime): Block[] {
+  const at = rt.mode === "live" && !onTheList(rt) ? blocks.findIndex((b) => b.type === "pass" && b.props.only !== false) : -1;
+  return at < 0 ? blocks : blocks.filter((b, i) => i <= at || allBlocks([b]).some((x) => x.type === "form"));
+}
+
+// Takes somebody who hasn't joined to a form: the one on this page, or else the
+// first page that has one.
+export function askToJoin(rt: Runtime) {
+  const steps = [rt.step, ...rt.funnel.steps.filter((s) => s.id !== rt.step.id)];
+  for (const s of steps) {
+    const all = allBlocks(s.blocks);
+    const form = all.find((b) => b.type === "form");
+    if (!form) continue;
+    if (s.id !== rt.step.id) return rt.goToStep(s.id);
+    if (form.props.display === "popup") return rt.openForm(form.id);
+    // A form in the Reward card has no place of its own, so go to the card.
+    const at = form.props.display === "card" ? (all.find((b) => b.props.form === form.id)?.id ?? form.id) : form.id;
+    const el = document.getElementById(`fb-${at}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    return;
+  }
 }
 
 function readJson<T>(store: Storage, key: string): T | null {

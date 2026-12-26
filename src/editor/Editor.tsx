@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
+import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, useTransition, type Dispatch, type ReactNode } from "react";
 import { publishFunnel, saveDraft } from "@/app/actions/funnels";
 import { BLOCKS, blockName } from "@/blocks/registry";
 import { settleTest, withVersion } from "@/lib/abtest";
@@ -41,6 +41,7 @@ import { Canvas, type Device } from "./Canvas";
 import { Settings } from "./Settings";
 import { draftChannel } from "./channel";
 import { HistoryDialog } from "./HistoryDialog";
+import { OwnContext, useOwnList } from "./OwnPicker";
 import { PublishDialog, type PublishView } from "./PublishDialog";
 import { initState, reducer, starterFunnel, type Action, type EditorState } from "./store";
 
@@ -148,6 +149,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
     return () => window.removeEventListener("keydown", onKey);
   }, [state.selectedId]);
 
+  const own = useOwnList();
   const addBlock = useCallback(
     (blockType: BlockType) => {
       dispatch({ type: "addBlock", blockType, at: insertTarget ? { ...insertTarget, index: Number.MAX_SAFE_INTEGER } : undefined });
@@ -158,6 +160,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
   );
 
   return (
+    <OwnContext.Provider value={own}>
     <div className="flex h-dvh flex-col bg-zinc-100 font-sans text-zinc-900">
       <TopBar
         state={state}
@@ -208,6 +211,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
         </button>
       </nav>
     </div>
+    </OwnContext.Provider>
   );
 }
 
@@ -251,7 +255,8 @@ function TopBar({
   const [view, setView] = useState<PublishView | null>(null);
   // Checked as the artist edits, a beat behind the typing so it never slows it.
   const checking = useDeferredValue(state.funnel);
-  const issues = useMemo(() => checkFunnel(checking), [checking]);
+  const own = useContext(OwnContext);
+  const issues = useMemo(() => checkFunnel(checking, undefined, own), [checking, own]);
   const toFix = issues.filter((i) => i.level === "fix").length;
   const [live, setLive] = useState(initialLive);
   const upToDate = useMemo(() => !!live && describeChanges(live, checking, blockName).length === 0, [live, checking]);
@@ -393,7 +398,7 @@ function TopBar({
         <button
           type="button"
           disabled={publishing || upToDate}
-          onClick={() => (checkFunnel(state.funnel).some((i) => i.level === "fix") ? setView({ kind: "check", thenPublish: true }) : publish())}
+          onClick={() => (checkFunnel(state.funnel, undefined, own).some((i) => i.level === "fix") ? setView({ kind: "check", thenPublish: true }) : publish())}
           title={upToDate ? "Fans already see this version" : "Put this draft live at its web address"}
           className={`rounded-md px-3 py-1.5 text-sm font-semibold ${upToDate && !publishing ? "bg-zinc-100 text-zinc-600" : "bg-blue-600 text-white disabled:opacity-60"}`}
         >

@@ -21,7 +21,10 @@ export type BlockType =
   | "shows"
   | "quotes"
   | "faq"
-  | "bar";
+  | "bar"
+  | "survey"
+  | "party"
+  | "pass";
 
 export type Spacing = "none" | "s" | "m" | "l";
 

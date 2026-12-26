@@ -97,6 +97,56 @@ const SHAPES: Record<StarterKind, ReactNode> = {
       <Button />
     </>
   ),
+  backstage: (
+    <>
+      <i className="flex h-20 w-14 flex-col items-center gap-1.5 rounded-md border border-[#e2b84b]/60 bg-white/10 pt-1.5">
+        <i className="block h-1 w-4 rounded-full bg-black/60" />
+        <i className={`mt-1 block size-5 rounded-full ${GOLD}`} />
+        <Line w="w-8" />
+        <Line w="w-6" dim />
+      </i>
+      <i className="flex w-full items-center gap-1.5 rounded bg-white/10 p-1.5">
+        <i className={`block size-4 rounded-sm ${GOLD}`} />
+        <Line w="w-10" dim />
+      </i>
+    </>
+  ),
+  party: (
+    <>
+      <Photo short />
+      <i className="flex w-full flex-col items-center gap-1.5 rounded border border-[#e2b84b]/50 p-1.5">
+        <i className="flex h-4 items-end gap-0.5">
+          {["h-2", "h-4", "h-3", "h-4", "h-2"].map((h, i) => (
+            <i key={i} className={`block w-1 rounded-full ${h} ${GOLD}`} />
+          ))}
+        </i>
+        <Line w="w-10" />
+        <Button />
+      </i>
+      <Field />
+    </>
+  ),
+  customsong: (
+    <>
+      <Photo short />
+      <Line w="w-8" />
+      {[0, 1, 2].map((i) => (
+        <i key={i} className="block h-4 w-full rounded border border-white/20" />
+      ))}
+      <Button />
+    </>
+  ),
+  privateshow: (
+    <>
+      <i className="flex h-16 w-full items-end justify-center bg-[conic-gradient(from_160deg_at_50%_0%,transparent_0deg,#e2b84b80_12deg_28deg,transparent_40deg)]">
+        <i className="block h-2 w-10 rounded-t bg-white/40" />
+      </i>
+      <Line w="w-8" />
+      <Field />
+      <Field />
+      <Button />
+    </>
+  ),
   blank: <i className="grid h-24 w-full place-items-center rounded border border-dashed border-white/25 text-xl text-white/50 not-italic">+</i>,
 };
 

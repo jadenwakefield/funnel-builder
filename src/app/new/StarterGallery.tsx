@@ -1,25 +1,28 @@
 "use client";
 
 // Making a funnel: pick what it's for, add your name, title and link (all
-// optional), and watch the real page fill in beside it.
+// optional), and watch the real page fill in beside it. If they tell us about
+// themself, the AI writes its words to suit them (about: null while that's off).
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
-import { createFunnel } from "@/app/actions/funnels";
 import { newBlock } from "@/blocks/registry";
 import { LOOKS, themeFrom } from "@/editor/colour";
+import { buildExtras, fillExtras, PARTY_ID, SURVEY_ID } from "@/editor/extras";
 import { ImageField } from "@/editor/ImageField";
 import { buildStarter, fillStarter, STARTERS, type Starter, type StarterDetails, type StarterKind } from "@/editor/starters";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Funnel, Theme } from "@/lib/types";
 import { PhonePreview } from "@/editor/PhonePreview";
+import { DraftsContext, type Drafts } from "@/runtime/fanApi";
+import { makeFunnel, writeForMe } from "./actions";
 import { StarterThumb } from "./StarterThumb";
 
-export function StarterGallery({ lastArtist, lastLook }: { lastArtist: string; lastLook: Partial<Theme> | null }) {
+export function StarterGallery({ lastArtist, lastLook, about }: { lastArtist: string; lastLook: Partial<Theme> | null; about: string | null }) {
   const [kind, setKind] = useState<StarterKind | null>(null);
   const starter = STARTERS.find((s) => s.kind === kind);
-  if (starter) return <Details key={starter.kind} starter={starter} lastArtist={lastArtist} lastLook={lastLook} onBack={() => setKind(null)} />;
+  if (starter) return <Details key={starter.kind} starter={starter} lastArtist={lastArtist} lastLook={lastLook} about={about} onBack={() => setKind(null)} />;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
       <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">What&apos;s it for?</h2>
@@ -49,7 +52,7 @@ export function StarterGallery({ lastArtist, lastLook }: { lastArtist: string; l
 const input =
   "mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm";
 
-function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; lastArtist: string; lastLook: Partial<Theme> | null; onBack: () => void }) {
+function Details({ starter, lastArtist, lastLook, about, onBack }: { starter: Starter; lastArtist: string; lastLook: Partial<Theme> | null; about: string | null; onBack: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -58,19 +61,44 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
   // Built once, so the preview keeps its blocks (and its player) while typing.
   const [built] = useState(() => buildStarter(starter.kind, newBlock));
   const funnel = useMemo(() => fillStarter(built, d, look), [built, d, look]);
+  const [came] = useState(() => buildExtras(starter.kind));
+  const extras = useMemo(() => fillExtras(came, d, Intl.DateTimeFormat().resolvedOptions().timeZone), [came, d]);
+  const [told, setTold] = useState(about ?? "");
+  const [doing, setDoing] = useState<"" | "writing" | "making">("");
+  const [stuck, setStuck] = useState(false); // the AI didn't work, so they can go on without it
+  const writes = about !== null && starter.kind !== "blank" && told.trim().length >= 20;
   const shown = useDeferredValue(funnel);
+  // The survey or party on the page isn't saved yet, so the preview gets it from here.
+  const drafts = useMemo(
+    (): Drafts => ({
+      surveys: extras.survey ? { [SURVEY_ID]: { ...extras.survey, purpose: extras.survey.purpose ?? "survey", price: extras.survey.price ?? "", closed: false, decided: false, artist: "" } } : {},
+      parties: extras.party ? { [PARTY_ID]: { ...extras.party, replay: false, closed: false, saved: false, artist: "" } } : {},
+    }),
+    [extras],
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
 
-  const make = (e: FormEvent) => {
-    e.preventDefault();
+  // plainly: with our usual words, whatever they told us about themself.
+  const make = (plainly: boolean) => {
     start(async () => {
       setError(null);
       try {
-        const res = await createFunnel(funnel);
+        let kit = { funnel, extras };
+        if (writes && !plainly) {
+          setDoing("writing");
+          const wrote = await writeForMe(kit, told, { artist: d.artist, title: d.title }).catch(() => ({ ok: false as const, error: "The AI took too long. Try again, or make it with our usual words." }));
+          if (!wrote.ok) {
+            setStuck(true);
+            return setError(wrote.error);
+          }
+          kit = wrote.kit;
+        }
+        setDoing("making");
+        const res = await makeFunnel(kit);
         if (res.ok) router.push(`/edit/${res.id}`);
         else setError(res.error);
       } catch {
@@ -79,7 +107,7 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
     });
   };
   const set = (patch: StarterDetails) => setD((x) => ({ ...x, ...patch }));
-  const { title, link, date } = starter.asks;
+  const { title, link, date, price } = starter.asks;
   const looks = [
     ...(lastLook ? [{ name: "Last used", theme: lastLook }] : []),
     ...LOOKS.map((l) => ({ name: l.name, theme: themeFrom(l.background, l.accent) as Partial<Theme> })),
@@ -87,7 +115,12 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
 
   return (
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[1fr_390px] lg:gap-14 lg:py-10">
-      <form onSubmit={make} className="max-w-lg">
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          make(false);
+        }}
+        className="max-w-lg">
         <button type="button" onClick={onBack} className="-ml-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-zinc-600 hover:bg-zinc-200">
           <ArrowLeft className="size-4" aria-hidden /> All starters
         </button>
@@ -115,6 +148,13 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
               <input className={input} value={d.link ?? ""} maxLength={2000} inputMode="url" autoComplete="off" placeholder={link.placeholder} onChange={(e) => set({ link: e.target.value })} />
             </label>
           )}
+          {price && (
+            <label className="block text-sm font-semibold">
+              {price.label}
+              <input className={input} value={d.price ?? ""} maxLength={60} autoComplete="off" placeholder={price.placeholder} onChange={(e) => set({ price: e.target.value })} />
+              <span className="mt-1 block text-sm font-normal text-zinc-500">Fans see it before they apply.</span>
+            </label>
+          )}
           {date && (
             <label className="block text-sm font-semibold">
               {date.label}
@@ -128,6 +168,23 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
               value={d.photo ?? ""}
               onChange={(photo) => set({ photo })}
             />
+          )}
+          {about !== null && starter.kind !== "blank" && (
+            <label className="block text-sm font-semibold">
+              About you and your music (optional)
+              <textarea
+                className={`${input} leading-relaxed`}
+                value={told}
+                rows={6}
+                maxLength={3000}
+                placeholder="Where you're from, how you started, the songs fans should hear first and what's behind them, and what you'd love fans to do."
+                onChange={(e) => {
+                  setTold(e.target.value);
+                  setStuck(false);
+                }}
+              />
+              <span className="mt-1 block text-sm font-normal text-zinc-500">AI uses this to write your page{extras.emails ? " and emails" : ""} the way you&apos;d say it. You check it all before anyone sees it.</span>
+            </label>
           )}
           <fieldset>
             <legend className="text-sm font-semibold">Look</legend>
@@ -154,7 +211,7 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
         </div>
 
         <button type="submit" disabled={pending} className="mt-7 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
-          {pending ? "Making it…" : "Make my funnel"} {!pending && <ArrowRight className="size-4" aria-hidden />}
+          {pending ? (doing === "writing" ? "Writing it to suit you. Up to a minute…" : "Making it…") : stuck && writes ? "Try the AI again" : "Make my funnel"} {!pending && <ArrowRight className="size-4" aria-hidden />}
         </button>
         <p className="mt-2 text-center text-sm text-zinc-500">It stays private until you publish.</p>
         {error && (
@@ -162,8 +219,15 @@ function Details({ starter, lastArtist, lastLook, onBack }: { starter: Starter; 
             {error}
           </p>
         )}
+        {stuck && writes && !pending && (
+          <button type="button" onClick={() => make(true)} className="mt-3 w-full rounded-lg border border-zinc-300 bg-white px-5 py-3 font-semibold hover:bg-zinc-50">
+            Make it with our usual words
+          </button>
+        )}
       </form>
-      <LivePreview funnel={shown} />
+      <DraftsContext.Provider value={drafts}>
+        <LivePreview funnel={shown} />
+      </DraftsContext.Provider>
     </div>
   );
 }

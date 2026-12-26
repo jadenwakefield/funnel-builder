@@ -12,6 +12,9 @@ import { renderMail, whatsWrong } from "@/lib/mail/render";
 import { canSend, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
 import { mySender, type EmailWords } from "@/lib/mail/store";
 import { createClient } from "@/lib/supabase/server";
+import { mySurvey, surveyAnswers } from "@/lib/surveys/store";
+import { markSurveyLinks } from "@/lib/surveys/survey";
+import { asked, cleanWho, fits, whoProblem, type Who } from "@/lib/surveys/who";
 
 // The Emails pages' buttons. The artist always comes from the session, and the
 // database checks every email is theirs and still a draft (migration 0012).
@@ -47,7 +50,20 @@ function tidy(w: EmailWords): EmailWords {
     button_label: text(w.button_label, 40),
     button_url: /^https?:\/\//i.test(url) ? url : "",
     city: cityKey(text(w.city, 80)),
+    who: cleanWho(w.who),
   };
+}
+
+// The fans an email is for, by city and by what they said in a survey. RLS: their own only.
+async function audience(city: string, who: Who | null) {
+  const [fans, rows] = await Promise.all([listMyFans(), who ? surveyAnswers(who.survey) : []]);
+  const said = new Map(rows.map((r) => [r.fanId, r.answers]));
+  return fans.filter((f) => (!city || cityKey(f.city) === city) && fits(who, said.get(f.id) ?? null));
+}
+
+// How many people would get it, for the Send button.
+export async function countFans(city: string, who: Who | null): Promise<number> {
+  return (await audience(cityKey(text(city, 80)), cleanWho(who))).filter((f) => !f.unsubscribedAt && f.reachable).length;
 }
 
 export async function newEmail(): Promise<void> {
@@ -59,7 +75,7 @@ export async function newEmail(): Promise<void> {
 // A sent email's words, as a new draft.
 export async function copyEmail(id: string): Promise<void> {
   const db = await createClient();
-  const { data: from } = await db.from("emails").select("subject, body, button_label, button_url, city").eq("id", id).maybeSingle();
+  const { data: from } = await db.from("emails").select("subject, body, button_label, button_url, city, who").eq("id", id).maybeSingle();
   if (!from) return;
   const { data, error } = await db.from("emails").insert(from).select("id").single();
   if (error) throw new Error(`copy email: ${error.code}`);
@@ -87,8 +103,10 @@ export async function sendTest(id: string, words: EmailWords): Promise<Result> {
   if (sender.paused_at) return { ok: false, error: "Your emails are paused." };
   const saved = await saveEmail(id, words);
   if (!saved.ok) return saved;
-  const unsubscribeUrl = `${await builderBase()}/u/test`;
-  const mail = renderMail({ subject: `Test: ${w.subject || "(no subject)"}`, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url }, { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address }, { name: null, unsubscribeUrl });
+  const base = await builderBase();
+  const unsubscribeUrl = `${base}/u/test`;
+  const own = (text: string) => markSurveyLinks(text, base, "test=1"); // a test saves no answers
+  const mail = renderMail({ subject: `Test: ${w.subject || "(no subject)"}`, body: own(w.body), buttonLabel: w.button_label, buttonUrl: own(w.button_url) }, { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address }, { name: null, unsubscribeUrl });
   const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, replyTo: sender.reply_to, unsubscribeUrl });
   return problem ? { ok: false, error: problem } : { ok: true, message: `Sent to ${loginEmail}. Check how it looks on your phone.` };
 }
@@ -106,9 +124,14 @@ export async function sendEmail(id: string, words: EmailWords): Promise<Result> 
   const w = tidy(words);
   const wrong = whatsWrong({ subject: w.subject, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url });
   if (wrong) return { ok: false, error: wrong };
+  if (w.who) {
+    const survey = await mySurvey(w.who.survey);
+    const gone = whoProblem(w.who, survey ? [asked(survey)] : []);
+    if (gone) return { ok: false, error: gone };
+  }
   const saved = await saveEmail(id, words);
   if (!saved.ok) return saved;
-  const ids = w.city ? (await listMyFans()).filter((f) => cityKey(f.city) === w.city).map((f) => f.id) : null;
+  const ids = w.city || w.who ? (await audience(w.city, w.who)).map((f) => f.id) : null;
   const { data, error } = await (await createClient()).rpc("send_email", { p_email_id: id, p_fans: ids });
   if (error) return { ok: false, error: REASONS[error.message] ?? FAILED };
   mailLog("queued", { email: id, fans: data });

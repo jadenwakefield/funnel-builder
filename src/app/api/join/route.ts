@@ -1,11 +1,13 @@
 import { after } from "next/server";
 import { withVersion } from "@/lib/abtest";
 import { runAlerts } from "@/lib/alerts/run";
+import { saveSpotFor } from "@/lib/events/run";
 import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
 import { welcomeFor } from "@/lib/mail/welcome";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel } from "@/lib/types";
 
 // A fan presses the button on a live funnel's email form. Single opt-in
@@ -88,6 +90,11 @@ export async function POST(request: Request) {
   const out = data as { token: string; gift: string | null };
   after(() => runAlerts(mailBase(request))); // tells the artist's phone (docs/ALERTS.md)
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
+
+  // Joining on a page with a listening party saves their spot too.
+  for (const b of allBlocks(step.blocks)) {
+    if (b.type === "party" && (await saveSpotFor(b.props.party, out.token, mailBase(request))).mailed) after(() => runQueue(mailBase(request)));
+  }
 
   // The fan is saved and has their gift on the page, whatever happens here.
   // With an email sequence on for this funnel, its first email is the welcome

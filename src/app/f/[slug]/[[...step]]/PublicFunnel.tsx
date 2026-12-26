@@ -42,9 +42,9 @@ export function PublicFunnel({ funnel: published, stepId, version: picked }: { f
   }, [track, testId, showsTest, version, step.id]);
   // Blocks link to steps by id; the address uses the step's slug.
   const goToStep = useCallback(
-    (id: string) => {
+    (id: string, replace?: boolean) => {
       const to = funnel.steps.find((s) => s.id === id);
-      if (to) router.push(to === funnel.steps[0] ? funnelPath(funnel.slug) : funnelPath(funnel.slug, to.slug));
+      if (to) router[replace ? "replace" : "push"](to === funnel.steps[0] ? funnelPath(funnel.slug) : funnelPath(funnel.slug, to.slug));
     },
     [funnel, router],
   );

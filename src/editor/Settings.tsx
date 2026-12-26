@@ -18,6 +18,7 @@ import type { Block, BlockStyle, Funnel, Step, Theme, Trigger, Unlock } from "@/
 import type { Action } from "./store";
 import { contrastWarnings, LOOKS, textOn, themeFrom } from "./colour";
 import { ImageField } from "./ImageField";
+import { OwnPicker } from "./OwnPicker";
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -211,6 +212,12 @@ function FieldInput({ field, value, onChange, funnel, step, self }: {
       return (
         <Row label={field.label} help={field.help}>
           <input type="color" className="h-9 w-full cursor-pointer rounded-md border border-zinc-300" value={String(v) || "#000000"} onChange={(e) => onChange(e.target.value)} />
+        </Row>
+      );
+    case "own":
+      return (
+        <Row label={field.label} help={field.help}>
+          <OwnPicker what={field.what} value={String(v)} onChange={onChange} className={input} />
         </Row>
       );
     case "step":
