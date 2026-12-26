@@ -1,19 +1,24 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { runAlerts } from "@/lib/alerts/run";
+import { telegramConfig } from "@/lib/alerts/telegram";
 import { mailBase, runQueue } from "@/lib/mail/run";
 import { mailConfig } from "@/lib/mail/transport";
 
 // Netlify's timer (netlify/functions/email-queue.mjs) calls this every 5 minutes
-// to send whatever is still waiting. EMAIL_RUN_SECRET keeps everyone else out.
+// to send whatever is still waiting: fan emails, and new-fan alerts to artists'
+// phones that didn't go the first time (docs/ALERTS.md). EMAIL_RUN_SECRET keeps everyone else out.
 // On this computer, where email only goes to the test inbox, no secret is needed.
 
 const hash = (s: string) => createHash("sha256").update(s).digest();
 
 export async function POST(request: Request) {
   const config = mailConfig(process.env);
-  if (!config) return new Response("Not set up", { status: 503 });
+  if (!config && !telegramConfig(process.env)) return new Response("Not set up", { status: 503 });
   const secret = (process.env.EMAIL_RUN_SECRET ?? "").trim();
   const given = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-  const open = config.kind === "mailpit" && !secret;
+  const open = config?.kind === "mailpit" && !secret;
   if (!open && (secret.length < 32 || !timingSafeEqual(hash(given), hash(secret)))) return new Response("No", { status: 401 });
-  return Response.json(await runQueue(mailBase(request)));
+  const base = mailBase(request);
+  const [mail, alerts] = await Promise.all([runQueue(base), runAlerts(base)]);
+  return Response.json({ ...mail, alerts });
 }
