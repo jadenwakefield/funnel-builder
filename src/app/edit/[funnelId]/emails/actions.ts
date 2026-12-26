@@ -4,12 +4,16 @@ import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { builderBase } from "@/app/connections/origin";
-import { loadDraft } from "@/lib/funnels";
+import { loadDraft, loadPublished } from "@/lib/funnels";
 import { renderMail } from "@/lib/mail/render";
 import { canSend, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
 import { asMail, cleanEmails, giftIn, problems, type SequenceEmail } from "@/lib/mail/sequence";
 import { mySender, mySequence } from "@/lib/mail/store";
+import { pageIn } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { mySurveys } from "@/lib/surveys/store";
+import { markSurveyLinks } from "@/lib/surveys/survey";
+import { asked } from "@/lib/surveys/who";
 
 // The buttons on a funnel's Emails screen. The artist comes from the session,
 // and the database checks the funnel is theirs (migration 0015).
@@ -44,14 +48,22 @@ export async function saveSequence(funnelId: string, emails: SequenceEmail[], ve
 export async function goLive(funnelId: string, version: number): Promise<Result> {
   if (!canSend()) return { ok: false, error: OFF };
   if (!UUID.test(funnelId)) return { ok: false, error: FAILED };
-  const sequence = await mySequence(funnelId);
+  const [sequence, surveys] = await Promise.all([mySequence(funnelId), mySurveys()]);
   if (!sequence?.draft.length) return { ok: false, error: REASONS["no emails"] };
-  const first = problems(sequence.draft)[0];
+  const first = problems(sequence.draft, surveys.map(asked))[0];
   if (first) return { ok: false, error: `Email ${first.number}: ${first.problem}` };
+  const base = await builderBase();
+  // A button to a funnel page that isn't live, or has moved, would take fans nowhere.
+  for (const [i, e] of sequence.draft.entries()) {
+    const to = pageIn(e.button_url, base);
+    const page = to && (await loadPublished(to.slug));
+    if (to && (!page || (to.step && !page.steps.some((s) => s.slug === to.step)))) {
+      return { ok: false, error: `Email ${i + 1}: its button goes to a page that isn't live. Publish your funnel first, or change the link.` };
+    }
+  }
   const { error } = await (await createClient()).rpc("email_sequence_on", { p_funnel_id: funnelId, p_version: version });
   if (error) return { ok: false, error: why(error) };
   mailLog("sequence_on", { funnel: funnelId, emails: sequence.draft.length });
-  const base = await builderBase();
   after(() => runQueue(base));
   refresh();
   return { ok: true };
@@ -89,10 +101,12 @@ export async function testEmail(funnelId: string, email: SequenceEmail, first: b
   if (!draft) return { ok: false, error: FAILED };
   if (!sender) return { ok: false, error: REASONS["no sender"] };
   if (sender.paused_at) return { ok: false, error: "Your emails are paused." };
-  const unsubscribeUrl = `${await builderBase()}/u/test`;
+  const base = await builderBase();
+  const unsubscribeUrl = `${base}/u/test`;
+  const own = (text: string) => markSurveyLinks(text, base, "test=1"); // a test saves no answers
   const gift = first ? giftIn((draft.live ?? draft.funnel).steps) : "";
   const mail = renderMail(
-    { ...asMail(clean, gift), subject: `Test: ${clean.subject || "(no subject)"}` },
+    { ...asMail({ ...clean, body: own(clean.body), button_url: own(clean.button_url) }, gift), subject: `Test: ${clean.subject || "(no subject)"}` },
     { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address },
     { name: null, unsubscribeUrl },
   );

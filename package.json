@@ -9,6 +9,9 @@
     "lint": "eslint",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "test:email": "node --env-file=.env.local scripts/test-email.mjs",
+    "test:alerts": "node --env-file=.env.local scripts/test-alerts.mjs",
+    "test:surveys": "node --env-file=.env.local scripts/test-surveys.mjs",
+    "test:paths": "node --env-file=.env.local scripts/test-paths.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
@@ -17,9 +20,12 @@
     "test:analytics": "node --test \"src/lib/analytics/__tests__/*.test.ts\"",
     "test:checks": "node --test \"src/lib/__tests__/*.test.ts\"",
     "test:artist-os": "node --env-file=.env.local --test \"src/lib/artist-os/__tests__/*.test.ts\"",
+    "fake:telegram": "node scripts/fake-telegram.mjs",
+    "fake:claude": "node scripts/fake-claude.mjs",
     "fake:artist-os": "node --env-file=.env.local scripts/fake-artist-os.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",

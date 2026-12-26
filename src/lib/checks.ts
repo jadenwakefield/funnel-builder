@@ -17,6 +17,10 @@ import type { Block, Funnel, Props, Step } from "./types";
 
 export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b" };
 
+// The artist's surveys and listening parties. problem: why fans can't use it yet.
+export type OwnThing = { id: string; name: string; problem: string | null; closed: boolean };
+export type Own = { surveys: OwnThing[]; parties: OwnThing[] };
+
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
 const isLink = (v: unknown) => isWeb(v) || /^(mailto:|tel:)\S+/i.test(str(v));
@@ -38,10 +42,15 @@ function plays(b: Block): boolean {
 // Words a new block or example funnel starts with, that no fan should read.
 const EXAMPLE: Partial<Record<Block["type"], Record<string, string[]>>> = {
   hero: { artist: ["Your artist name"], title: ["Song title", "Your title"] },
-  heading: { text: ["Your headline here"] },
+  heading: { text: ["Your headline here", "Your starting price"] },
+  pass: { artist: ["Your artist name"] },
   text: { text: ["Write something here. Use **bold**, *italic* and [links](https://example.com)."] },
   offer: { name: ["Tour shirt", "Your title"] },
 };
+
+// Where a starter leaves a gap that only the artist can fill, like {Your first song}.
+const GAPS: Partial<Record<Block["type"], string[]>> = { hero: ["title", "eyebrow"], heading: ["text"], text: ["text"], button: ["label"], pass: ["note", "joinText"], form: ["heading", "intro"], inbox: ["message"] };
+const GAP = /\{[A-Z][^{}\n]{3,}\}/;
 
 // Blocks whose props hold a button action (src/blocks/button).
 // The Reward block's default list (src/blocks/reward).
@@ -52,11 +61,12 @@ const ACTS = new Set<Block["type"]>(["button", "reward", "bar"]);
 const rows = (v: unknown): Props[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 
 // With an A/B test on, both versions are checked: half the fans get each.
-export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
+// `own` is left out while it's still loading, so nothing is wrongly called missing.
+export function checkFunnel(funnel: Funnel, now = Date.now(), own?: Own | null): Issue[] {
   const test = findTest(funnel);
-  if (!test) return checkPages(funnel, now);
-  const a = checkPages(withVersion(funnel, "a"), now);
-  const b = checkPages(withVersion(funnel, "b"), now)
+  if (!test) return checkPages(funnel, now, own);
+  const a = checkPages(withVersion(funnel, "a"), now, own);
+  const b = checkPages(withVersion(funnel, "b"), now, own)
     .filter((i) => !a.some((x) => x.message === i.message && x.blockId === i.blockId))
     .map((i): Issue => ({ ...i, message: `Version B: ${i.message}`, version: "b" }));
   if (text(test.block.props) === text(test.block.test.props)) {
@@ -66,7 +76,7 @@ export function checkFunnel(funnel: Funnel, now = Date.now()): Issue[] {
   return [...all.filter((i) => i.level === "fix"), ...all.filter((i) => i.level === "tip")];
 }
 
-function checkPages(funnel: Funnel, now: number): Issue[] {
+function checkPages(funnel: Funnel, now: number, own?: Own | null): Issue[] {
   const out: Issue[] = [];
   const steps = funnel.steps;
   const hasStep = (id: unknown) => steps.some((s) => s.id === id);
@@ -117,6 +127,23 @@ function checkPages(funnel: Funnel, now: number): Issue[] {
         case "form":
           checkForm(b, p, blocks);
           break;
+        case "survey":
+          checkOwn(b, str(p.survey), "survey", own?.surveys);
+          if (str(p.after)) {
+            if (!hasStep(p.after)) add("fix", "Pick the page fans go to after the survey.", b);
+            else if (p.after === step.id) add("fix", "The survey goes to the page it's already on.", b);
+            else reached.add(str(p.after));
+          }
+          if (forms.length === 0) add("fix", "Fans need to join before they can answer, and there's no email form.", b);
+          break;
+        case "party":
+          checkOwn(b, str(p.party), "listening party", own?.parties);
+          // Fine without a form here if they can join on another page that has it.
+          if (!steps.some((s) => { const on = allBlocks(s.blocks); return on.some((x) => x.type === "form") && on.some((x) => x.type === "party" && x.props.party === p.party); })) add(forms.length ? "tip" : "fix", forms.length ? "Add an email form to this page, so new fans can save a spot without leaving it." : "Fans need to join to save a spot, and there's no email form.", b);
+          break;
+        case "pass":
+          if (forms.length === 0) add("fix", "The backstage pass sends people to join, but there's no email form.", b);
+          break;
         case "inbox":
           if (str(p.extraLabel) && !isWeb(p.extraUrl)) add("fix", `The ${quote(str(p.extraLabel))} button needs a link before it shows.`, b);
           if (!str(p.extraLabel) && isWeb(p.extraUrl)) add("tip", "The extra button has a link but no words, so it doesn't show.", b);
@@ -128,6 +155,10 @@ function checkPages(funnel: Funnel, now: number): Issue[] {
 
       for (const [key, words] of Object.entries(EXAMPLE[b.type] ?? {})) {
         if (words.includes(str(p[key]))) add("fix", `This still has the example words: ${quote(str(p[key]))}.`, b);
+      }
+      for (const key of GAPS[b.type] ?? []) {
+        const gap = str(p[key]).match(GAP);
+        if (gap) add("fix", `Fill in the gap: ${gap[0]}`, b);
       }
       if (b.style?.hideOnPhone && b.style?.hideOnDesktop) add("tip", "This block is hidden on phones and on bigger screens, so nobody sees it.", b);
 
@@ -156,6 +187,15 @@ function checkPages(funnel: Funnel, now: number): Issue[] {
           if (byId.get(str(p.form))?.type !== "form") add("fix", `${name} doesn't have an email form to open.`, b);
           break;
       }
+    }
+
+    function checkOwn(b: Block, id: string, what: string, list?: OwnThing[]) {
+      if (!id) return add("fix", `Pick which ${what} this is.`, b);
+      if (!list) return;
+      const it = list.find((x) => x.id === id);
+      if (!it) add("fix", `The ${what} on this page has been deleted. Pick another one.`, b);
+      else if (it.closed) add("fix", `${quote(it.name)} is closed, so fans can't use it. Open it again, or pick another one.`, b);
+      else if (it.problem) add("fix", `${quote(it.name)} isn't finished. ${it.problem}`, b);
     }
 
     function checkForm(b: Block, p: Props, all: Block[]) {

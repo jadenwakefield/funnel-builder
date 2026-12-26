@@ -9,7 +9,7 @@ import { Lock } from "lucide-react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Block, BlockStyle, Theme } from "@/lib/types";
 import type { ListRef } from "@/lib/tree";
-import { formatSeconds, lockStatus, useRuntime } from "./context";
+import { formatSeconds, lockStatus, pageFor, useRuntime } from "./context";
 import { themeVars } from "./theme";
 
 export function PageRoot({ theme, children, className = "" }: { theme: Theme; children: ReactNode; className?: string }) {
@@ -59,7 +59,7 @@ function styleClasses(s: BlockStyle, editor: boolean) {
 
 export function BlockList({ blocks, listRef }: { blocks: Block[]; listRef: ListRef }) {
   const shell = useContext(ShellContext);
-  const items = blocks.map((b, i) => <BlockView key={b.id} block={b} listRef={listRef} index={i} />);
+  const items = pageFor(blocks, useRuntime()).map((b, i) => <BlockView key={b.id} block={b} listRef={listRef} index={i} />);
   return shell.List ? (
     <shell.List listRef={listRef} blocks={blocks}>
       {items}

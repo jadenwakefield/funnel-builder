@@ -35,6 +35,7 @@ export type Field = FieldBase &
     | { kind: "toggle"; onIfUnset?: boolean } // onIfUnset: a block made before this setting existed counts as on
     | { kind: "colour" }
     | { kind: "step" } // pick a step in this funnel
+    | { kind: "own"; what: "survey" | "party" } // pick one of the artist's surveys or listening parties
     | { kind: "block"; types: BlockType[] } // pick a block on this step
   );
 

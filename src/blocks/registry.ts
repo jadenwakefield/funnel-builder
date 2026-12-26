@@ -24,11 +24,14 @@ import { shows } from "./shows";
 import { quotes } from "./quotes";
 import { faq } from "./faq";
 import { bar } from "./bar";
+import { survey } from "./survey";
+import { party } from "./party";
+import { pass } from "./pass";
 
 export const BLOCKS: BlockDef[] = [
-  hero, heading, text, quotes, faq,
+  hero, heading, text, quotes, faq, pass,
   image, video, music,
-  button, form, reward, inbox, links, shows, offer, countdown, bar,
+  button, form, reward, inbox, survey, party, links, shows, offer, countdown, bar,
   spacer, columns, section,
 ];
 

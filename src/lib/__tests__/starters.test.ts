@@ -21,18 +21,36 @@ const LINK: Partial<Record<StarterKind, string>> = {
   merch: "https://shop.example.com/tee",
 };
 const make = (kind: StarterKind, d: StarterDetails) => fillStarter(buildStarter(kind, newBlock), d);
-const full = (kind: StarterKind) => make(kind, { artist: "Sam Lee", title: "Long Way Home", link: LINK[kind], date: "2027-03-01T00:00:00.000Z" });
+const full = (kind: StarterKind) => make(kind, { artist: "Sam Lee", title: "Long Way Home", link: LINK[kind], date: "2027-03-01T00:00:00.000Z", price: "From $500" });
 
 test("with the details filled in, only what the artist must add is left to fix", () => {
   const left = Object.fromEntries(STARTERS.map((s) => [s.kind, checkFunnel(full(s.kind), now).filter((i) => i.level === "fix").map((i) => i.message)]));
   assert.deepEqual(left, {
     video: [],
     song: [],
+    // Only the artist can tell these. Each one stops it going live until it's filled in.
+    backstage: [
+      "Fill in the gap: {Where are you from, and how did music start for you?}",
+      "Fill in the gap: {Your first song}",
+      "There's no song yet. Paste its link.",
+      "Fill in the gap: {What was going on when you wrote it?}",
+      "Fill in the gap: {Your second song}",
+      "There's no song yet. Paste its link.",
+      "Fill in the gap: {Tell its story the way you'd tell a friend}",
+      "Fill in the gap: {Your third song}",
+      "There's no song yet. Paste its link.",
+      "Fill in the gap: {Which line means the most to you, and why?}",
+      "Fill in the gap: {One thing they can buy, book or come to, and why you made it}",
+      'The "Have a look" button needs a full link, like https://example.com.',
+    ],
+    party: [],
     soon: [],
     links: [],
     tour: ["There are no shows yet."],
     merch: ["There are no questions with answers yet."],
     list: [],
+    customsong: [],
+    privateshow: [],
     blank: [],
   });
 });

@@ -5,12 +5,16 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ChevronLeft, GripVertical, Plus } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Preview } from "@/app/emails/[id]/Preview";
+import { SurveyPicker } from "@/app/surveys/SurveyPicker";
+import { WhoPicker } from "@/app/surveys/WhoPicker";
 import { ImageField } from "@/editor/ImageField";
 import { renderMail } from "@/lib/mail/render";
-import { asMail, blankEmail, dayOf, days, LONGEST_WAIT, moveEmail, outline, problems, problemWith, removeEmail, sameEmails, type SequenceEmail } from "@/lib/mail/sequence";
+import { asMail, blankEmail, dayOf, days, daysFor, LONGEST_WAIT, moveEmail, outline, problems, problemWith, removeEmail, sameEmails, type SequenceEmail } from "@/lib/mail/sequence";
 import type { SenderRow, Sequence } from "@/lib/mail/store";
+import type { SurveyLink } from "@/lib/surveys/store";
+import { sayAnswer, sayWho, type Asked, type Who } from "@/lib/surveys/who";
 import { addFans, goLive, pauseSequence, saveSequence, testEmail, type Result } from "./actions";
 
 // A funnel's email sequence: the list in order, the email being written, and
@@ -32,6 +36,8 @@ type Props = {
   sender: SenderRow | null;
   loginEmail: string;
   canSend: boolean;
+  surveys: SurveyLink[];
+  asked: Asked[]; // the questions an email can go by
   gift: string;
   welcome: { subject: string; body: string };
   artist: string;
@@ -39,7 +45,7 @@ type Props = {
   joinable: "yes" | "not live" | "no form";
 };
 
-export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginEmail, canSend, gift, welcome, artist, song, joinable }: Props) {
+export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginEmail, canSend, surveys, asked, gift, welcome, artist, song, joinable }: Props) {
   const [emails, setEmails] = useState<SequenceEmail[]>(sequence?.draft ?? []);
   const [pickedId, setPickedId] = useState<string | null>(emails[0]?.id ?? null);
   const [writing, setWriting] = useState(false); // on a phone: the email is open, not the list
@@ -54,7 +60,11 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
   const at = Math.max(0, emails.findIndex((e) => e.id === pickedId));
   const picked = emails[at] as SequenceEmail | undefined;
   const changed = status === "on" && !sameEmails(emails, live);
-  const left = problems(emails);
+  const left = problems(emails, asked);
+  // "See it as": what one kind of fan gets, by the questions these emails use.
+  const [seeAs, setSeeAs] = useState("");
+  const kinds = useMemo(() => fanKinds(emails, asked), [emails, asked]);
+  const fan = kinds.find((k) => k.key === seeAs)?.who ?? null;
 
   // ---------- saving: a moment after the last change, one save at a time ----------
   const latest = useRef(emails);
@@ -270,7 +280,7 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                 >
                   {status === "paused"
                     ? `Fans who were part-way through carry on, with as long left to wait as before.${sameEmails(emails, live) ? "" : " The changes you've made go live too."}`
-                    : `From now on, everyone who joins gets email 1 straight away${emails.length > 1 ? `, then the rest over ${days(dayOf(emails).at(-1)!)}` : ""}. People already on your list don't get it unless you add them.`}
+                    : `From now on, everyone who joins gets email 1 straight away${emails.length > 1 ? `, then the rest over ${days(Math.max(...dayOf(emails)))}` : ""}. People already on your list don't get it unless you add them.`}
                 </Ask>
               )}
               {asking === "add" && sequence && <AddFans live={live} canAdd={sequence.canAdd} busy={busy} onAdd={(id, here) => run("top", () => addFans(funnelId, id, here))} onClose={() => setAsking(null)} />}
@@ -278,7 +288,20 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
 
             <div ref={top} className="grid scroll-mt-2 grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_380px]">
               <div className={`self-start ${writing ? "hidden lg:block" : ""}`}>
-                <EmailList emails={emails} picked={picked?.id} stats={sequence?.stats.steps ?? {}} onOpen={open} onMove={(from, to) => change(moveEmail(emails, from, to))} onWait={(id, wait) => set({ wait }, id)} />
+                {kinds.length > 0 && (
+                  <label className="mb-3 block text-sm font-medium">
+                    See it as
+                    <select value={fan ? seeAs : ""} onChange={(e) => setSeeAs(e.target.value)} className={input}>
+                      <option value="">Every email</option>
+                      {kinds.map((k) => (
+                        <option key={k.key} value={k.key}>
+                          {k.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <EmailList emails={emails} asked={asked} fan={fan} picked={picked?.id} stats={sequence?.stats.steps ?? {}} onOpen={open} onMove={(from, to) => change(moveEmail(emails, from, to))} onWait={(id, wait) => set({ wait }, id)} />
                 <button type="button" onClick={add} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-zinc-300 px-4 py-3 text-sm font-semibold text-zinc-700 hover:border-blue-400 hover:text-blue-700">
                   <Plus className="size-4" aria-hidden /> Add an email
                 </button>
@@ -289,6 +312,8 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                     <li>New words go to fans who haven&apos;t had that email yet.</li>
                     <li>Delete an email, and fans waiting for it move on to the next.</li>
                     <li>Email 1 only goes to fans the moment they join.</li>
+                    <li>An email for certain fans is skipped for everyone else, with its wait. When a fan answers your survey, their next emails change to match.</li>
+                    <li>If an email&apos;s button goes to a survey they&apos;ve answered, or a listening party they&apos;ve saved a spot for, they don&apos;t get it.</li>
                     <li>Fans who&apos;ve finished stay finished. To send them a new one, press Add fans and start them at that email.</li>
                     <li>While it&apos;s paused, everyone&apos;s wait stops too. Nobody gets a pile of late emails.</li>
                     <li>Joining again doesn&apos;t start it again.</li>
@@ -306,6 +331,8 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                   hidden={!writing}
                   set={set}
                   gift={at === 0 ? gift : ""}
+                  surveys={surveys}
+                  asked={asked}
                   busy={busy}
                   canTest={canSend && !!sender && !sender.paused_at}
                   note={note?.where === "email" ? note.result : null}
@@ -326,6 +353,20 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
       </div>
     </>
   );
+}
+
+// The kinds of fan these emails tell apart: one for each answer to a question they use.
+function fanKinds(emails: SequenceEmail[], asked: Asked[]): { key: string; name: string; who: Who }[] {
+  const used = new Set(emails.flatMap((e) => (e.who ? [`${e.who.survey}/${e.who.q}`] : [])));
+  return [...used].flatMap((at) => {
+    const [survey, id] = at.split("/");
+    const q = asked.find((s) => s.id === survey)?.questions.find((x) => x.id === id);
+    if (!q) return [];
+    return [
+      ...q.options.map((o) => ({ key: `${at}/${o}`, name: `A fan who said ${sayAnswer(o, q.text)}`, who: { survey, q: id, any: [o], rest: false } })),
+      { key: at, name: `A fan who hasn't answered "${q.text}"`, who: { survey, q: id, any: [], rest: true } },
+    ];
+  });
 }
 
 function Note({ result }: { result: Result }) {
@@ -362,8 +403,10 @@ function LivePreview({ email, gift, sender, artist, loginEmail }: { email: Seque
 
 // ---------- the list ------------------------------------------------------------------
 
-function EmailList({ emails, picked, stats, onOpen, onMove, onWait }: {
+function EmailList({ emails, asked, fan, picked, stats, onOpen, onMove, onWait }: {
   emails: SequenceEmail[];
+  asked: Asked[];
+  fan: Who | null;
   picked?: string;
   stats: Sequence["stats"]["steps"];
   onOpen: (id: string) => void;
@@ -383,13 +426,13 @@ function EmailList({ emails, picked, stats, onOpen, onMove, onWait }: {
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (over && active.id !== over.id) onMove(place(active.id) - 1, place(over.id) - 1);
   };
-  const day = dayOf(emails);
+  const day = fan ? daysFor(emails, fan) : dayOf(emails);
   return (
     <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements }}>
       <SortableContext items={emails.map((e) => e.id)} strategy={verticalListSortingStrategy}>
         <ol aria-label="Emails in order">
           {emails.map((e, i) => (
-            <Row key={e.id} email={e} number={i + 1} day={day[i]} on={e.id === picked} stats={stats[e.id]} onOpen={() => onOpen(e.id)} onWait={(wait) => onWait(e.id, wait)} />
+            <Row key={e.id} email={e} asked={asked} number={i + 1} day={day[i]} on={e.id === picked} stats={stats[e.id]} onOpen={() => onOpen(e.id)} onWait={(wait) => onWait(e.id, wait)} />
           ))}
         </ol>
       </SortableContext>
@@ -397,19 +440,20 @@ function EmailList({ emails, picked, stats, onOpen, onMove, onWait }: {
   );
 }
 
-function Row({ email, number, day, on, stats, onOpen, onWait }: {
+function Row({ email, asked, number, day, on, stats, onOpen, onWait }: {
   email: SequenceEmail;
+  asked: Asked[];
   number: number;
-  day: number;
+  day: number | null; // null: the fan being looked at doesn't get it
   on: boolean;
   stats?: { sent: number; delivered: number; left: number };
   onOpen: () => void;
   onWait: (wait: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: email.id });
-  const problem = problemWith(email);
+  const problem = problemWith(email, asked);
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={isDragging ? "relative z-10 opacity-80" : ""}>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={isDragging ? "relative z-10 opacity-80" : day === null ? "opacity-50" : ""}>
       {number > 1 && <Wait value={email.wait} number={number} onChange={onWait} />}
       <div className={`flex items-stretch rounded-lg border bg-white ${on ? "border-blue-500 ring-1 ring-blue-500" : "border-zinc-200"}`}>
         <button
@@ -429,9 +473,10 @@ function Row({ email, number, day, on, stats, onOpen, onWait }: {
               Email {number}
               {problem && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-950">Not finished</span>}
             </span>
-            <span className="shrink-0">{day === 0 ? "Straight away" : `Day ${day}`}</span>
+            <span className="shrink-0">{day === null ? "They don't get this" : day === 0 ? "Straight away" : `Day ${day}`}</span>
           </span>
           <span className="mt-0.5 block truncate text-sm font-semibold">{email.subject.trim() || "No subject yet"}</span>
+          {email.who && <span className="mt-0.5 block truncate text-xs text-blue-800">Only: {sayWho(email.who, asked)}</span>}
           {stats && stats.sent > 0 && (
             <span className="mt-1 block text-xs text-zinc-600 tabular-nums">
               {n(stats.sent)} sent · {n(stats.delivered)} arrived · {n(stats.left)} left after it
@@ -470,7 +515,7 @@ function Wait({ value, number, onChange }: { value: number; number: number; onCh
 
 // ---------- one email ------------------------------------------------------------------
 
-function EmailForm({ email, number, count, day, hidden, set, gift, busy, canTest, note, onBack, onTest, onMove, onDelete }: {
+function EmailForm({ email, number, count, day, hidden, set, gift, surveys, asked, busy, canTest, note, onBack, onTest, onMove, onDelete }: {
   email: SequenceEmail;
   number: number;
   count: number;
@@ -478,6 +523,8 @@ function EmailForm({ email, number, count, day, hidden, set, gift, busy, canTest
   hidden: boolean;
   set: (patch: Partial<SequenceEmail>) => void;
   gift: string;
+  surveys: SurveyLink[];
+  asked: Asked[];
   busy: boolean;
   canTest: boolean;
   note: Result | null;
@@ -488,7 +535,7 @@ function EmailForm({ email, number, count, day, hidden, set, gift, busy, canTest
 }) {
   const [deleting, setDeleting] = useState(false);
   const [hasSong] = useState(!!(email.song_title || email.song_url || email.song_cover)); // as opened, so it never shuts while they type
-  const problem = problemWith(email);
+  const problem = problemWith(email, asked);
   const icon = "rounded-md p-2 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30";
   return (
     <section aria-label={`Email ${number}`} className={`${card} space-y-4 self-start xl:row-span-2 ${hidden ? "hidden lg:block" : ""}`}>
@@ -506,6 +553,7 @@ function EmailForm({ email, number, count, day, hidden, set, gift, busy, canTest
           <ArrowDown className="size-4" aria-hidden />
         </button>
       </div>
+      {number === 1 ? <p className="text-sm text-zinc-600">Everyone who joins gets this one.</p> : <WhoPicker surveys={asked} value={email.who} onChange={(who) => set({ who })} className={input} />}
       <label className="block text-sm font-medium">
         Subject
         <input value={email.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={150} placeholder="The story behind my song" className={input} />
@@ -548,6 +596,7 @@ function EmailForm({ email, number, count, day, hidden, set, gift, busy, canTest
           <input value={email.button_url} onChange={(e) => set({ button_url: e.target.value })} maxLength={2000} inputMode="url" placeholder="https://…" className={input} />
         </label>
       </fieldset>
+      <SurveyPicker surveys={surveys} label={email.button_label} url={email.button_url} onPick={set} className={input} />
 
       {problem && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm break-words text-amber-950">

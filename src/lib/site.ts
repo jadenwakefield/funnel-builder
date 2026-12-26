@@ -45,6 +45,26 @@ export function addressProblem(slug: string): string | null {
   return null;
 }
 
+// Puts "m=<the email's id>" on links to funnel pages in an email, so the page
+// knows which fan came back (migration 0018). The page takes it off the address
+// again straight away. `base` is the builder's address, for this computer.
+export function markPageLinks(text: string, base: string, mark: string, site = SITE_URL): string {
+  const at = (site || `${base}/f`).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`(${at}/([a-z0-9-]+)(?:/[a-z0-9-]+)?)(?![\\w/-]|\\.\\w)(\\?(?:[\\w=&%.+-]*[\\w=&%+-])?)?`, "gi"), (all, page: string, slug: string, query = "") => {
+    if (site && RESERVED_ADDRESSES.includes(slug.toLowerCase())) return all;
+    const rest = query.slice(1).split("&").filter((q: string) => q && !q.startsWith("m="));
+    return `${page}?${[...rest, mark].join("&")}`;
+  });
+}
+
+// The funnel page a link goes to, or null if it isn't one of ours.
+export function pageIn(url: string, base: string, site = SITE_URL): { slug: string; step: string | null } | null {
+  const at = site || `${base}/f`;
+  const m = url.toLowerCase().startsWith(`${at.toLowerCase()}/`) && /^([a-z0-9-]+)(?:\/([a-z0-9-]+))?\/?(?:[?#].*)?$/i.exec(url.slice(at.length + 1).trim());
+  if (!m || (site && RESERVED_ADDRESSES.includes(m[1].toLowerCase()))) return null;
+  return { slug: m[1].toLowerCase(), step: m[2]?.toLowerCase() ?? null };
+}
+
 // The builder's own address for a path, so it still works through the artist's site.
 export function appUrl(path: string): string {
   return SITE_URL ? `${APP_URL}${path}` : path;

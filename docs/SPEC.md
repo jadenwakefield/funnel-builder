@@ -457,3 +457,11 @@ An artist signed in to Artist OS clicks "Funnels" and the builder opens with the
 ### 24 Dec, online
 
 Migrations 0009 to 0014 applied online in the Supabase SQL editor, in one transaction, and recorded in `supabase_migrations.schema_migrations`. Checked: RLS on every table, signed-out visitors can reach none of the new tables or functions, existing rows unchanged. Fan emails stay off until the Resend keys are set (docs/EMAIL.md).
+
+### 26 Dec, surveys and fan paths
+
+Fan surveys (docs/SURVEYS.md), then the backstage pass, emails by answer, listening parties, applications and AI writing (docs/FAN-PATHS.md).
+
+- **Tried on this computer** as a made-up artist and three made-up fans: join, answer or skip, two weeks of emails (time moved forward), a party from saved spot to replay, and an application answered with a yes. Some at phone width, some at desktop.
+- **Not tried**: the real AI (only a pretend one), and email to a real inbox.
+- **Not done**: migrations 0016 and 0018 online, `ANTHROPIC_API_KEY` in Netlify, and the deploy.

@@ -1,4 +1,5 @@
 import type { Block } from "../types";
+import { cleanWho, meets, whoProblem, type Asked, type Who } from "../surveys/who.ts";
 import { whatsWrong, type Mail } from "./render.ts";
 
 // An email sequence: the emails a fan gets one after the other once they join a
@@ -14,6 +15,7 @@ export type SequenceEmail = {
   song_title: string;
   song_cover: string;
   song_url: string;
+  who: Who | null; // null: everyone. The first one always is
 };
 
 export const USUAL_WAIT = 2;
@@ -30,6 +32,7 @@ export const blankEmail = (more: Partial<SequenceEmail> = {}): SequenceEmail => 
   song_title: "",
   song_cover: "",
   song_url: "",
+  who: null,
   ...more,
 });
 
@@ -57,6 +60,7 @@ export function cleanEmails(input: unknown): SequenceEmail[] | null {
       song_title: text("song_title", 120),
       song_cover: text("song_cover", 2000).trim(),
       song_url: text("song_url", 2000).trim(),
+      who: out.length === 0 ? null : cleanWho(e.who),
     });
   }
   return out;
@@ -76,24 +80,48 @@ export const asMail = (e: SequenceEmail, giftUrl = ""): Mail => ({
 // A gap from the ready-made outline that hasn't been filled in, like {Your story}.
 const GAP = /\{(?!name\})[^{}]+\}/i;
 
-export function problemWith(e: SequenceEmail): string | null {
+// `surveys` is left out where the artist's surveys aren't at hand.
+export function problemWith(e: SequenceEmail, surveys?: Asked[]): string | null {
   const gap = `${e.subject}\n${e.song_title}\n${e.body}`.match(GAP);
   if (gap) return `Fill in the gap: ${gap[0].replace(/\s+/g, " ")}`;
-  return whatsWrong(asMail(e));
+  return whatsWrong(asMail(e)) ?? (surveys ? whoProblem(e.who, surveys) : null);
 }
 
 // What's stopping this from going live, one line per email. Empty: it's ready.
-export function problems(emails: SequenceEmail[]): { id: string; number: number; problem: string }[] {
+export function problems(emails: SequenceEmail[], surveys?: Asked[]): { id: string; number: number; problem: string }[] {
   return emails.flatMap((e, i) => {
-    const problem = problemWith(e);
+    const problem = problemWith(e, surveys);
     return problem ? [{ id: e.id, number: i + 1, problem }] : [];
   });
 }
 
-// The day each email arrives, counted from joining. The first is day 0.
+// The latest day each email arrives, counted from joining. The first is day 0. An
+// email that isn't for a fan is skipped, wait and all, and a fan gives one answer
+// to a question: so of the emails for its answers, only the longest path counts.
 export function dayOf(emails: SequenceEmail[]): number[] {
+  return emails.map((e, i) => {
+    let day = 0;
+    const asked = new Map<string, SequenceEmail[]>();
+    for (const x of emails.slice(1, i + 1)) {
+      if (!x.who) day += x.wait;
+      else asked.set(x.who.survey + x.who.q, [...(asked.get(x.who.survey + x.who.q) ?? []), x]);
+    }
+    for (const list of asked.values()) {
+      const answers = [...new Set(list.flatMap((x) => x.who!.any)), null]; // null: no answer
+      const gets = (x: SequenceEmail, answer: string | null) => (answer === null ? x.who!.rest : x.who!.any.includes(answer));
+      const could = answers.filter((a) => !list.includes(e) || gets(e, a));
+      day += Math.max(0, ...could.map((a) => list.reduce((n, x) => (gets(x, a) ? n + x.wait : n), 0)));
+    }
+    return day;
+  });
+}
+
+// The same for one kind of fan, such as "said I make music": null where they don't get it. One
+// who has answered isn't sent the email that asks (email_fits, migration 0018).
+export function daysFor(emails: SequenceEmail[], fan: Who): (number | null)[] {
   let day = 0;
-  return emails.map((e, i) => (i === 0 ? 0 : (day += e.wait)));
+  const asks = (e: SequenceEmail) => fan.any.length > 0 && e.button_url.toLowerCase().includes(`/s/${fan.survey.toLowerCase()}`);
+  return emails.map((e, i) => (i === 0 ? 0 : meets(e.who, fan) && !asks(e) ? (day += e.wait) : null));
 }
 
 export const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;

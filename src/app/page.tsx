@@ -39,6 +39,12 @@ export default function Home() {
         <Link href="/emails" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Emails
         </Link>
+        <Link href="/surveys" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Surveys
+        </Link>
+        <Link href="/parties" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Parties
+        </Link>
         <Link href="/connections" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Connections
         </Link>

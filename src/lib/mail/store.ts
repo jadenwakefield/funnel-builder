@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { cleanWho, type Who } from "@/lib/surveys/who";
 import { cleanEmails, type SequenceEmail } from "./sequence";
 
 // The signed-in artist's emails (migration 0012). RLS: their own only.
@@ -20,9 +21,9 @@ export async function mySender(): Promise<{ loginEmail: string; sender: SenderRo
   return { loginEmail: user.email ?? "", sender: data as SenderRow | null };
 }
 
-export type EmailWords = { subject: string; body: string; button_label: string; button_url: string; city: string };
+export type EmailWords = { subject: string; body: string; button_label: string; button_url: string; city: string; who: Who | null };
 export type EmailRow = EmailWords & { id: string; status: "draft" | "sending" | "sent" | "stopped"; total: number; sent_at: string | null; updated_at: string };
-const EMAIL_COLUMNS = "id, subject, body, button_label, button_url, city, status, total, sent_at, updated_at";
+const EMAIL_COLUMNS = "id, subject, body, button_label, button_url, city, who, status, total, sent_at, updated_at";
 
 export async function myEmails(): Promise<EmailRow[]> {
   await io();
@@ -36,7 +37,7 @@ export async function myEmail(id: string): Promise<EmailRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data, error } = await (await createClient()).from("emails").select(EMAIL_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw new Error(`email: ${error.code}`);
-  return data as EmailRow | null;
+  return data && ({ ...data, who: cleanWho(data.who) } as EmailRow);
 }
 
 export type NoteRow = { id: string; email_id: string | null; body: string; read_at: string | null };
@@ -79,7 +80,7 @@ export async function mySequence(funnelId: string): Promise<Sequence | null> {
   const db = await createClient();
   const [seq, steps, stats, canAdd] = await Promise.all([
     db.from("email_sequences").select("status, draft, version").eq("funnel_id", funnelId).maybeSingle(),
-    db.from("email_sequence_steps").select("id, wait:wait_days, subject, body, button_label, button_url, song_title, song_cover, song_url").eq("funnel_id", funnelId).is("removed_at", null).order("position"),
+    db.from("email_sequence_steps").select("id, wait:wait_days, subject, body, button_label, button_url, song_title, song_cover, song_url, who").eq("funnel_id", funnelId).is("removed_at", null).order("position"),
     db.rpc("email_sequence_stats", { p_funnel_id: funnelId }),
     db.rpc("email_sequence_can_add", { p_funnel_id: funnelId }),
   ]);

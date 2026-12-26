@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { builderBase } from "@/app/connections/origin";
 import { cityKey, topCities } from "@/lib/cities";
 import { listMyFans } from "@/lib/fans";
 import { renderMail } from "@/lib/mail/render";
 import { canSend } from "@/lib/mail/run";
 import { myEmail, myNotes, mySender, myStats } from "@/lib/mail/store";
+import { linksTo, mySurveys } from "@/lib/surveys/store";
+import { asked, sayWho } from "@/lib/surveys/who";
 import { copyEmail, stopEmail } from "../actions";
 import { Notes } from "../Notes";
 import { Composer } from "./Composer";
@@ -42,11 +45,12 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
   if (!email) notFound();
 
   if (email.status === "draft") {
-    const fans = (await listMyFans()).filter((f) => !f.unsubscribedAt && f.reachable);
-    return <Composer id={email.id} first={email} sender={sender} loginEmail={loginEmail} on={canSend()} everyone={fans.length} cities={topCities(fans)} />;
+    const [all, surveys, base] = await Promise.all([listMyFans(), mySurveys(), builderBase()]);
+    const fans = all.filter((f) => !f.unsubscribedAt && f.reachable);
+    return <Composer id={email.id} first={email} sender={sender} loginEmail={loginEmail} on={canSend()} everyone={fans.length} cities={topCities(fans)} surveys={linksTo(surveys, base)} asked={surveys.map(asked)} />;
   }
 
-  const [stats, notes] = await Promise.all([myStats(), myNotes(email.id)]);
+  const [stats, notes, surveys] = await Promise.all([myStats(), myNotes(email.id), email.who ? mySurveys() : []]);
   const s = stats.get(email.id);
   const city = email.city && topCities([{ city: email.city, unsubscribedAt: null }]).find((c) => c.key === cityKey(email.city))?.name;
   const sending = email.status === "sending";
@@ -70,7 +74,8 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
         <section className="rounded-lg border border-zinc-200 bg-white p-4">
           <h2 className="text-lg font-semibold break-words">{email.subject}</h2>
           <p className="mt-1 text-sm text-zinc-600">
-            {email.sent_at && when.format(new Date(email.sent_at))} · {city ? `Fans in ${city}` : "Everyone"}
+            {email.sent_at && when.format(new Date(email.sent_at))} · {city ? `Fans in ${city}` : email.who ? "Fans" : "Everyone"}
+            {email.who && ` who said ${sayWho(email.who, surveys.map(asked))}`}
           </p>
           <p role="status" className="mt-3 text-sm">
             {sending
