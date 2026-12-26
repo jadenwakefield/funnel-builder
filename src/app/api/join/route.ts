@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { withVersion } from "@/lib/abtest";
+import { runAlerts } from "@/lib/alerts/run";
 import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
     return fail("Couldn't save that. Try again.", 500);
   }
   const out = data as { token: string; gift: string | null };
+  after(() => runAlerts(mailBase(request))); // tells the artist's phone (docs/ALERTS.md)
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
 
   // The fan is saved and has their gift on the page, whatever happens here.

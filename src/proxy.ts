@@ -7,8 +7,9 @@ import { NextResponse, type NextRequest } from "next/server";
 // sign-ups (/api/join), visit analytics (/api/track) and unsubscribe links (/u/...).
 // /media: photos in public/media (any letter case, e.g. ".JPG").
 // /api/stripe/connect-webhook: Stripe's calls (checked by signature instead).
+// /api/telegram: what people write to the alerts bot (checked by Telegram's secret header).
 // /api/email: Resend reports, the sending timer and one-press unsubscribe (each checks its own key).
-const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook", "/api/email"];
+const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/api/join", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook", "/api/telegram", "/api/email"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { telegramConfig } from "@/lib/alerts/telegram";
 import { stripeState } from "@/lib/connect/status";
 import { myConnection, saveStripeStatus, type Connection } from "@/lib/connect/store";
 import { accountStatus, platformStripe } from "@/lib/connect/stripe";
+import { createClient } from "@/lib/supabase/server";
 import { connectStripe, disconnectStripe } from "./actions";
 import { DisconnectButton, GoButton } from "./Buttons";
+import { ConnectedPhone, ConnectPhone } from "./PhoneAlerts";
 
 export const metadata: Metadata = { title: "Connections · Funnel Builder" };
 
@@ -117,6 +120,8 @@ async function Body({ searchParams }: { searchParams: Search }) {
         )}
       </section>
 
+      <PhoneAlerts artistId={me.userId} />
+
       <section className="rounded-lg border border-zinc-200 bg-white p-4 text-zinc-500">
         <h2 className="font-semibold">Printful</h2>
         <p className="mt-2 text-sm">Coming soon: print and post your merch from your own Printful store.</p>
@@ -126,6 +131,28 @@ async function Body({ searchParams }: { searchParams: Search }) {
         <p className="mt-2 text-sm">Coming soon: add fans to your own Kit email list.</p>
       </section>
     </>
+  );
+}
+
+// A Telegram message each time a new fan joins (docs/ALERTS.md).
+async function PhoneAlerts({ artistId }: { artistId: string }) {
+  const { data, error } = await (await createClient()).from("phone_alerts").select("chat_name, connected_at").eq("artist_id", artistId).maybeSingle();
+  // No table yet (database update 0017) or no bot: say so, and keep the rest of the page.
+  const ready = !error && !!telegramConfig(process.env);
+  const on = ready && !!data?.connected_at;
+  return (
+    <section className="rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="flex items-center gap-2">
+        <h2 className="flex-1 font-semibold">Phone alerts</h2>
+        {on && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-900">Connected</span>}
+      </div>
+      <p className="mt-2 text-sm text-zinc-600">
+        {on
+          ? `New fans are sent to ${data.chat_name ? `${data.chat_name}'s` : "your"} Telegram as they join.`
+          : "Get a Telegram message on your phone each time a new fan joins, with their name, email and city. It's free, and Telegram is a free app."}
+      </p>
+      {on ? <ConnectedPhone /> : ready ? <ConnectPhone /> : <p className="mt-2 text-sm text-zinc-500">Phone alerts aren&apos;t switched on for this builder yet.</p>}
+    </section>
   );
 }
 
