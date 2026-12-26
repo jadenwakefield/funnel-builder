@@ -10,7 +10,7 @@ moment a fan joins.
 
 ## How it works
 
-1. **Connections > Phone alerts > Connect Telegram** makes a link (and a QR code)
+1. **Settings > Phone alerts > Connect Telegram** makes a link (and a QR code)
    that opens the bot. The artist presses Start, and the page shows Connected.
 2. A new fan is saved, and the database adds a row to `fan_alerts`
    (`fan_alert_queue`, migration 0017). This covers funnels and song pages.
@@ -43,7 +43,7 @@ moment a fan joins.
 2. In Netlify, add it as `TELEGRAM_BOT_TOKEN` (never in the code or a chat).
    `NEXT_PUBLIC_APP_URL` must be set too.
 3. Run database update 0017 (safe to run before the code goes live).
-4. Put the code online, open Connections and press Connect Telegram. The builder
+4. Put the code online, open Settings and press Connect Telegram. The builder
    tells Telegram its own address then, so there's no webhook to set up.
 
 Retries need the timer, which needs `EMAIL_RUN_SECRET` (docs/EMAIL.md). Without it,

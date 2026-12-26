@@ -20,7 +20,7 @@ function admin() {
 }
 
 // The signed-in artist and their row (null if they've never connected).
-export async function myConnection(): Promise<{ userId: string; email: string | undefined; row: Connection | null } | null> {
+export async function myConnection(): Promise<{ userId: string; email: string | undefined; newEmail: string | undefined; row: Connection | null } | null> {
   // The Supabase client reads the clock: a per-request read, never prerendered.
   await io();
   const supabase = await createClient();
@@ -30,7 +30,7 @@ export async function myConnection(): Promise<{ userId: string; email: string | 
   if (!user) return null;
   const { data, error } = await supabase.from("artist_connections").select(COLUMNS).eq("artist_id", user.id).maybeSingle();
   if (error) throw new Error(`connection: ${error.message}`);
-  return { userId: user.id, email: user.email, row: data as Connection | null };
+  return { userId: user.id, email: user.email, newEmail: user.new_email, row: data as Connection | null };
 }
 
 // Saves a new account only if the artist has none yet, and returns the one
@@ -54,7 +54,7 @@ export async function claimStripeAccount(artistId: string, accountId: string): P
   return cur.data.stripe_account_id as string;
 }
 
-// From the return page, the Connections page and the Connect webhook.
+// From the return page, the Settings page and the Connect webhook.
 export async function saveStripeStatus(accountId: string, s: AccountStatus): Promise<void> {
   const { error } = await admin()
     .from("artist_connections")

@@ -30,6 +30,9 @@ type Claimed = {
 
 export const canSend = () => mailConfig(process.env) !== null;
 
+// The address fans see next to the artist's name, or null while sending is off.
+export const sendsFrom = () => mailConfig(process.env)?.from ?? null;
+
 export function mailLog(event: string, more: Record<string, unknown> = {}) {
   console.log(JSON.stringify({ scope: "email", event, ...more })); // never addresses or words
 }

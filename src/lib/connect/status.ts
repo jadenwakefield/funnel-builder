@@ -1,4 +1,4 @@
-// Stripe Connect rules for the Connections page. Pure: no imports, so the
+// Stripe Connect rules for the Settings page. Pure: no imports, so the
 // tests run with plain Node (npm run test:unlock).
 
 export type StripeState = "none" | "needs_details" | "connected";
