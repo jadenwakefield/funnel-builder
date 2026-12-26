@@ -462,6 +462,7 @@ Migrations 0009 to 0014 applied online in the Supabase SQL editor, in one transa
 
 Fan surveys (docs/SURVEYS.md), then the backstage pass, emails by answer, listening parties, applications and AI writing (docs/FAN-PATHS.md).
 
-- **Tried on this computer** as a made-up artist and three made-up fans: join, answer or skip, two weeks of emails (time moved forward), a party from saved spot to replay, and an application answered with a yes. Some at phone width, some at desktop.
+- **Tried on this computer** as a made-up artist and three made-up fans: join, answer or skip, two weeks of emails (time moved forward), a party from saved spot to replay, applications answered with a yes and a no, and the add-to-calendar buttons. Some at phone width, some at desktop.
 - **Not tried**: the real AI (only a pretend one), and email to a real inbox.
-- **Not done**: migrations 0016 and 0018 online, `ANTHROPIC_API_KEY` in Netlify, and the deploy.
+- **Online**: migrations 0016 and 0018 applied in the Supabase SQL editor and recorded, then deployed (PR #25). Checked after: the live funnel on both addresses, the new fan pages, and the signed-in screens, by looking only.
+- **Not done**: `ANTHROPIC_API_KEY` in Netlify. AI writing stays hidden until it is there.

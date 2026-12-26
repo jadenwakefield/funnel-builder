@@ -55,9 +55,10 @@ export const hero: BlockDef = {
         )}
         {!image && (
           // No photo yet: a glow in the brand colour, so the top is never just empty.
+          // On a wide screen it fades out at the sides, where the page is wider than it.
           <div
             aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(75%_55%_at_68%_22%,color-mix(in_srgb,var(--fb-accent)_32%,transparent),transparent_70%),radial-gradient(60%_45%_at_15%_55%,color-mix(in_srgb,var(--fb-accent)_12%,transparent),transparent_70%)]"
+            className="absolute inset-0 @xl:[mask-image:linear-gradient(to_right,transparent,black_25%,black_75%,transparent)] bg-[radial-gradient(75%_55%_at_68%_22%,color-mix(in_srgb,var(--fb-accent)_32%,transparent),transparent_70%),radial-gradient(60%_45%_at_15%_55%,color-mix(in_srgb,var(--fb-accent)_12%,transparent),transparent_70%)]"
           />
         )}
         {/* Darken the top for the name, fade the bottom into the page. */}
