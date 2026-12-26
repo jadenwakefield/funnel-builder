@@ -6,7 +6,8 @@ import { mailConfig, sendBatch, type Outgoing } from "./transport";
 
 // Sends what's waiting in the queue (migration 0012). Called right after
 // something is queued, and every 5 minutes by Netlify's timer for anything left
-// over: later steps of a big send, or emails held back by a daily limit.
+// over: later steps of a big send, emails held back by a daily limit, and the
+// next email for fans part-way through a sequence (migration 0015).
 
 type Claimed = {
   id: string;
@@ -20,6 +21,10 @@ type Claimed = {
   body: string;
   button_label: string;
   button_url: string;
+  song_title?: string;
+  song_cover?: string;
+  song_url?: string;
+  gift_url?: string;
 };
 
 export const canSend = () => mailConfig(process.env) !== null;
@@ -33,7 +38,7 @@ export const mailBase = (request?: Request) => APP_URL || (request ? new URL(req
 
 function toOutgoing(m: Claimed, base: string): Outgoing {
   const mail = renderMail(
-    { subject: m.subject, body: m.body, buttonLabel: m.button_label, buttonUrl: m.button_url },
+    { subject: m.subject, body: m.body, buttonLabel: m.button_label, buttonUrl: m.button_url, songTitle: m.song_title, songCover: m.song_cover, songUrl: m.song_url, giftUrl: m.gift_url },
     { fromName: m.from_name, replyTo: m.reply_to, address: m.address },
     { name: m.name, unsubscribeUrl: `${base}/u/${m.token}` },
   );
@@ -46,6 +51,13 @@ export async function runQueue(base: string, budgetMs = 20_000): Promise<{ sent:
   const total = { sent: 0, failed: 0 };
   if (!config || !db) return total;
   const stopAt = Date.now() + budgetMs;
+
+  // Queue the sequence emails that are due, 1,000 fans at a time.
+  while (Date.now() < stopAt) {
+    const { data, error } = await db.rpc("email_sequence_due");
+    if (error) mailLog("due_failed", { code: error.code });
+    if (error || (data as number) < 1000) break;
+  }
 
   while (Date.now() < stopAt) {
     const { data, error } = await db.rpc("email_claim");

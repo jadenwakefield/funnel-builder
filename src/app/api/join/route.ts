@@ -88,6 +88,16 @@ export async function POST(request: Request) {
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
 
   // The fan is saved and has their gift on the page, whatever happens here.
+  // With an email sequence on for this funnel, its first email is the welcome
+  // (migration 0015). Without one, or if that fails, they get the usual one.
+  if (canSend()) {
+    const joined = await admin.rpc("email_sequence_join", { p_funnel_id: f.id, p_token: out.token, p_gift: gift ?? "" });
+    if (joined.error) mailLog("sequence_join_failed", { code: joined.error.code });
+    else if (joined.data !== "off") {
+      if (joined.data !== "limit") after(() => runQueue(mailBase(request)));
+      return Response.json({ ok: true, token: out.token, gift }, { headers });
+    }
+  }
   const mail = canSend() ? welcomeFor(form.props, gift) : null;
   if (mail) {
     const queued = await admin.rpc("email_welcome", { p_token: out.token, p_subject: mail.subject, p_body: mail.body, p_button_label: mail.buttonLabel, p_button_url: mail.buttonUrl });

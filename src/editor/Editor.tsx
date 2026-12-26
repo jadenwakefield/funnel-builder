@@ -14,6 +14,7 @@ import {
   History,
   LayoutList,
   Lock,
+  Mail,
   Monitor,
   Plus,
   Redo2,
@@ -362,6 +363,14 @@ function TopBar({
           />
         )}
 
+        <Link
+          href={`/edit/${funnelId}/emails`}
+          aria-label="Emails"
+          title="The emails fans get after they join this funnel"
+          className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-2.5 py-1.5 text-sm font-medium hover:bg-zinc-50 sm:px-3"
+        >
+          <Mail className="size-4" /> <span className="hidden sm:inline">Emails</span>
+        </Link>
         <a
           href={`/edit/${funnelId}/preview/${stepId}`}
           target="_blank"

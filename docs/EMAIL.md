@@ -32,6 +32,54 @@ or 5 or more dead addresses that are over 4 in 100. Everyone else keeps sending.
 **The free plan's daily limit.** When Resend says the day's emails are used up,
 the rest wait and go out the next day by themselves.
 
+## Email sequences
+
+Each funnel can have its own: the emails a fan gets one after the other once they
+join. Made on the funnel's Emails screen (`/edit/{funnel}/emails`), stored in
+`email_sequences` (what the artist is writing), `email_sequence_steps` (what fans
+get) and `email_sequence_fans` (where each fan is up to). Added in 0015.
+
+**Off, or never made:** fans get the funnel's usual welcome email, as before. Song
+pages always send their own welcome.
+
+**On:** a fan who joins gets email 1 straight away in place of the welcome, with
+the form's download button added by itself. The rest follow at the waits the artist
+set. People already on the list get it only if the artist presses Add fans, in the
+same steps as a big send.
+
+**What the artist types isn't live.** It saves by itself, and fans get it when the
+artist presses Turn it on or Put changes live. An email with a gap still in it,
+like `{Your second song}`, can't go live.
+
+**Who gets what next.** One rule: a fan gets the next email in the list that they
+haven't had. So:
+
+- Nobody gets the same email twice. The database refuses it too.
+- Changed words go to fans who haven't had that email yet.
+- Move an email, and each fan carries on with the first one they haven't had.
+- Delete an email, and fans waiting for it move on to the next.
+- A new email at the end goes to fans still part-way. Fans who have finished stay
+  finished; Add fans can start them at the new one.
+- Email 1 only goes to people as they join, or when the artist adds them.
+- Joining again doesn't restart it.
+
+**Waits** count from when the fan's last email really went.
+
+**Pausing.** Everyone's wait stops, and carries on where it was when it's turned
+back on, so there's never a pile of late emails. Someone who joins while the artist
+has paused it gets the usual welcome and doesn't start it. When an admin (or the
+automatic pause) stops the whole artist, their sequences hold too, and people who
+join in that time start once the artist is restarted.
+
+**Leaving.** An unsubscribe, a dead address or a spam report stops it at once. If
+they join again, they carry on from where they stopped.
+
+**Results** for each email: sent, arrived, and how many left after it.
+
+The code: `src/lib/mail/sequence.ts` (rules the screen and the server share),
+`email_sequence_join` (someone joins) and `email_sequence_due` (whose next email is
+due; it runs with the queue every 5 minutes).
+
 ## Uploading a list
 
 CSV or pasted addresses, read in the browser (`src/lib/import.ts`), then saved
@@ -47,7 +95,7 @@ uploading them again skips them. They come back only by joining from a page.
 ## The admin page
 
 `/admin` lists every artist's sending, the ones to look at first on top. Open one
-to read their emails, leave a note (they see it on their Emails page), pause them
+to read their emails and sequences, leave a note (they see it on their Emails page), pause them
 or restart them. A restart also clears their old results, so they aren't paused
 again for the same thing. When the automatic pause stops someone, every admin gets
 an email.
@@ -63,7 +111,9 @@ http://127.0.0.1:54324 (`MAILPIT_URL`), even if a Resend key is set. The timer
 doesn't run here: `curl -X POST http://localhost:3100/api/email/run` does its job.
 
 Checks: `npm run test:checks` (drawing, sending, signatures) and
-`npm run test:email` (the queue, in the local database).
+`npm run test:email` (the queue and sequences, in the local database). To see a
+sequence through by hand, move `since` and `next_at` in `email_sequence_fans` back
+a few days and run the queue, instead of waiting.
 
 ## Putting it online
 
@@ -80,11 +130,12 @@ Until these are set, nothing is queued or sent, and the pages say so.
 3. Resend > Webhooks: add `{NEXT_PUBLIC_APP_URL}/api/email/webhook` with
    delivered, bounced, complained, failed and suppressed. Without it nothing
    stops a bad list, so don't open sending to artists before it works.
-4. Run the database updates (0012, 0013, 0014) before the code goes live.
+4. Run the database updates (0012, 0013, 0014, 0015) before the code goes live.
+   0015 is safe to run first: the code before it carries on as it was.
 5. Add yourself to `app_admins` (see The admin page).
 6. Terms: say artists are responsible for who they email, that the team can read
    their emails, and that sending can be paused. The send page already says the
    middle one.
 
-Not built: open and click tracking, automatic follow-ups, scheduled sending,
-pictures inside emails, connecting an artist's own Kit.
+Not built: open and click tracking, scheduled sending, pictures inside emails
+(other than a song's cover in a sequence), connecting an artist's own Kit.

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { cityKey, topCities } from "@/lib/cities";
 import { Markdown } from "@/lib/markdown";
 import { adminArtists, adminEmails, requireAdmin, type Note } from "@/lib/mail/admin";
+import { dayOf } from "@/lib/mail/sequence";
 import { restart } from "../actions";
 import { NoteForm, PauseForm } from "./Controls";
 
@@ -38,7 +39,7 @@ async function Body({ params }: { params: PageProps<"/admin/[artist]">["params"]
   const { artist: id } = await params;
   const artist = (await adminArtists()).find((a) => a.artist_id === id);
   if (!artist) notFound();
-  const { emails, notes } = await adminEmails(id);
+  const { emails, sequences, notes } = await adminEmails(id);
   return (
     <>
       <section className="rounded-lg border border-zinc-200 bg-white p-4">
@@ -70,27 +71,47 @@ async function Body({ params }: { params: PageProps<"/admin/[artist]">["params"]
         <NoteForm artistId={id} emailId={null} label={`Leave ${artist.from_name} a note`} />
       </section>
 
+      {sequences.length > 0 && <h2 className="pt-2 font-semibold">Emails fans get after they join</h2>}
+      {sequences.map((s) => {
+        const list = s.emails ?? [];
+        const day = dayOf(list);
+        return (
+          <details key={s.funnel_id} className="rounded-lg border border-zinc-200 bg-white p-4">
+            <summary className="cursor-pointer">
+              <span className="font-semibold break-words">{s.funnel_name}</span>
+              <span className="mt-1 block text-sm text-zinc-600 tabular-nums">
+                {s.status === "on" ? "On" : "Paused by them"} · {list.length} {list.length === 1 ? "email" : "emails"} · {n(s.part_way)} part-way through · {n(s.finished)} finished
+              </span>
+            </summary>
+            <ol className="mt-4 space-y-4">
+              {list.map((e, i) => (
+                <li key={e.id}>
+                  <h3 className="font-semibold break-words">
+                    {i + 1}. {e.subject}
+                  </h3>
+                  <p className="mt-0.5 text-sm text-zinc-600">{day[i] === 0 ? "Straight away" : `Day ${day[i]}`}</p>
+                  <Words body={e.body} song={e.song_title} songUrl={e.song_url} label={e.button_label} url={e.button_url} />
+                </li>
+              ))}
+            </ol>
+          </details>
+        );
+      })}
+
       <h2 className="pt-2 font-semibold">What they&apos;ve sent</h2>
       {!emails.length && <p className="text-sm text-zinc-600">Nothing yet.</p>}
       {emails.map((e, i) => (
-        <article key={e.email_id ?? `w${i}`} className="rounded-lg border border-zinc-200 bg-white p-4">
+        <article key={e.email_id ?? `s${i}`} className="rounded-lg border border-zinc-200 bg-white p-4">
           <h3 className="font-semibold break-words">{e.subject}</h3>
           <p className="mt-1 text-sm text-zinc-600">
-            {e.kind === "welcome" ? `Welcome email · last sent ${when.format(new Date(e.last_at))}` : `${when.format(new Date(e.first_at))} · ${e.city ? `Fans in ${cityName(e.city)}` : "Everyone"}`}
+            {!e.email_id ? `${e.step_id ? `After joining ${e.funnel_name ?? "a funnel"}` : "Welcome email"} · last sent ${when.format(new Date(e.last_at))}` : `${when.format(new Date(e.first_at))} · ${e.city ? `Fans in ${cityName(e.city)}` : "Everyone"}`}
             {e.status === "stopped" && " · Stopped part-way"}
             {e.status === "sending" && " · Still sending"}
           </p>
           <p className="mt-1 text-sm tabular-nums">
             {n(e.sent)} of {n(e.total)} sent · {n(e.complained)} marked as spam · {n(e.bounced)} dead addresses · {n(e.unsubscribed)} unsubscribed
           </p>
-          <div className="mt-3 rounded-md bg-zinc-50 p-4 text-sm leading-relaxed break-words">
-            <Markdown text={e.body} />
-            {e.button_label && (
-              <p className="mt-3">
-                <strong>Button:</strong> {e.button_label} <span className="break-all text-zinc-600">({e.button_url})</span>
-              </p>
-            )}
-          </div>
+          <Words body={e.body} gift={e.gift_url} song={e.song_title} songUrl={e.song_url} label={e.button_label} url={e.button_url} />
           {e.email_id && (
             <div className="mt-3 space-y-3">
               <Notes notes={notes.filter((x) => x.email_id === e.email_id)} />
@@ -100,6 +121,24 @@ async function Body({ params }: { params: PageProps<"/admin/[artist]">["params"]
         </article>
       ))}
     </>
+  );
+}
+
+function Words({ body, gift, song, songUrl, label, url }: { body: string; gift?: string; song: string; songUrl: string; label: string; url: string }) {
+  const extras = [
+    ["Download", "", gift],
+    ["Song", song, songUrl],
+    ["Button", label, url],
+  ].filter(([, , link]) => link);
+  return (
+    <div className="mt-3 rounded-md bg-zinc-50 p-4 text-sm leading-relaxed break-words">
+      <Markdown text={body} />
+      {extras.map(([kind, name, link]) => (
+        <p key={kind} className="mt-3">
+          <strong>{kind}:</strong> {name} <span className="break-all text-zinc-600">({link})</span>
+        </p>
+      ))}
+    </div>
   );
 }
 
