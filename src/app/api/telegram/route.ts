@@ -3,7 +3,7 @@ import { fromTelegram, hashCode, readUpdate, telegramConfig } from "@/lib/alerts
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // What people write to the alerts bot (docs/ALERTS.md). "/start {code}" comes
-// from the Connections page's link and connects that artist's phone. "/stop"
+// from the Settings page's link and connects that artist's phone. "/stop"
 // disconnects it. The answer goes back in the response itself.
 // A 500 makes Telegram try again.
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       alertLog("connect_failed", { code: error.code });
       return new Response("Failed: retry", { status: 500 });
     }
-    return say(data ? "You're connected. You'll get a message here each time a new fan joins.\n\nSend /stop to turn it off." : "That link is too old or has been used. Open Connections in your funnel builder and press Connect Telegram again.");
+    return say(data ? "You're connected. You'll get a message here each time a new fan joins.\n\nSend /stop to turn it off." : "That link is too old or has been used. Open Settings in your funnel builder and press Connect Telegram again.");
   }
   if (m.command === "stop") {
     const { data, error } = await db.rpc("phone_alert_off", { p_artist: null, p_chat: m.chat });
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       alertLog("stop_failed", { code: error.code });
       return new Response("Failed: retry", { status: 500 });
     }
-    return say(data ? "Turned off. You can connect again any time from Connections in your funnel builder." : "There was nothing to turn off.");
+    return say(data ? "Turned off. You can connect again any time from Settings in your funnel builder." : "There was nothing to turn off.");
   }
-  return say("I send new-fan alerts. To connect, open Connections in your funnel builder and press Connect Telegram. Send /stop to turn alerts off.");
+  return say("I send new-fan alerts. To connect, open Settings in your funnel builder and press Connect Telegram. Send /stop to turn alerts off.");
 }

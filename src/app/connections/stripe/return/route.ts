@@ -6,7 +6,7 @@ import { accountStatus, platformStripe } from "@/lib/connect/stripe";
 // nothing back, and coming back doesn't mean it's finished, so the account
 // is read from Stripe and its status saved.
 export async function GET(request: Request) {
-  const back = (q: string) => NextResponse.redirect(new URL(`/connections?${q}`, request.url));
+  const back = (q: string) => NextResponse.redirect(new URL(`/settings?${q}`, request.url));
   const me = await myConnection();
   if (!me) return NextResponse.redirect(new URL("/login", request.url));
   const accountId = me.row?.stripe_account_id;

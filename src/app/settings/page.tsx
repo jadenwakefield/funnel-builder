@@ -1,0 +1,260 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { SenderForm } from "@/app/emails/SenderForm";
+import { telegramConfig } from "@/lib/alerts/telegram";
+import { stripeState } from "@/lib/connect/status";
+import { myConnection, saveStripeStatus, type Connection } from "@/lib/connect/store";
+import { accountStatus, platformStripe } from "@/lib/connect/stripe";
+import { lastUsed } from "@/lib/funnels";
+import { sendsFrom } from "@/lib/mail/run";
+import { mySender } from "@/lib/mail/store";
+import { createClient } from "@/lib/supabase/server";
+import { SignInEmail, SignOutButtons } from "./Account";
+import { connectStripe, disconnectStripe } from "./actions";
+import { DisconnectButton, GoButton } from "./Buttons";
+import { ConnectedPhone, ConnectPhone } from "./PhoneAlerts";
+
+export const metadata: Metadata = { title: "Settings · Funnel Builder" };
+
+// Everything an artist sets once, in one place. Sales go straight into their own
+// Stripe account: the builder takes no cut. Printful and Kit come next (docs/SPEC.md).
+
+type Search = PageProps<"/settings">["searchParams"];
+
+export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  return (
+    <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
+      <header className="flex items-center gap-3 border-b border-zinc-200 bg-white px-4 py-3">
+        <Link href="/" className="text-sm text-zinc-600 hover:text-zinc-900">
+          ← Funnels
+        </Link>
+        <h1 className="flex-1 text-base font-semibold">Settings</h1>
+      </header>
+      <div className="mx-auto max-w-4xl p-4">
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading your settings…</p>}>
+          <Body searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+const MESSAGES: Record<string, { text: string; bad?: boolean }> = {
+  "email=changed": { text: "Your sign-in email has changed." },
+  "stripe=connected": { text: "Stripe is connected. Your funnels can take payments into your own account." },
+  "stripe=back": { text: "Thanks. Stripe still needs a few details before you can take payments." },
+  "stripe=disconnected": { text: "Stripe is disconnected here. Your Stripe account and its money stay as they are." },
+  "error=setup": { text: "Payments aren't set up on this builder yet. Try again later.", bad: true },
+  "error=connect_off": { text: "Stripe Connect isn't switched on for this builder yet. Try again later.", bad: true },
+  "error=stripe": { text: "Stripe didn't answer. Try again in a minute.", bad: true },
+};
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+async function Body({ searchParams }: { searchParams: Search }) {
+  const q = await searchParams;
+  const me = await myConnection();
+  if (!me) redirect("/login");
+  const row = await freshStatus(me.row);
+  const state = stripeState(row);
+
+  const said = (["error", "stripe", "email"] as const).find((k) => one(q[k]));
+  const key = said ? `${said}=${one(q[said])}` : "";
+  // "Thanks, needs details" makes no sense once it's connected.
+  const msg = key === "stripe=back" && state === "connected" ? MESSAGES["stripe=connected"] : MESSAGES[key];
+
+  return (
+    <>
+      {msg && (
+        <p role="status" className={`mb-4 rounded-md px-3 py-2 text-sm ${msg.bad ? "bg-red-50 text-red-800" : "bg-green-50 text-green-900"}`}>
+          {msg.text}
+        </p>
+      )}
+      <div className="divide-y divide-zinc-200">
+        <Section title="Account" about="How you get in to the builder. It's separate from the address fans reply to.">
+          <Card>
+            <SignInEmail email={me.email ?? ""} waiting={me.newEmail ?? ""} />
+          </Card>
+          <Card>
+            <SignOutButtons />
+          </Card>
+        </Section>
+
+        <Section title="Emails" about="What fans see when an email arrives from you.">
+          <Emails />
+        </Section>
+
+        <Section title="Phone alerts" about="Know when someone joins.">
+          <PhoneAlerts artistId={me.userId} />
+        </Section>
+
+        <Section title="Payments" about="Every sale goes into your own account. The builder takes nothing.">
+          <Payments state={state} account={row?.stripe_account_id ?? ""} />
+        </Section>
+
+        <Section title="Your fan list" about="It belongs to you. Take it with you any time.">
+          <Card>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href="/api/fans" className={quiet}>
+                Download as a spreadsheet
+              </a>
+              <Link href="/fans/upload" className={quiet}>
+                Upload a list
+              </Link>
+            </div>
+          </Card>
+        </Section>
+
+        <Section title="Coming soon" about="More of your own accounts to connect.">
+          <Card>
+            <ul className="space-y-2 text-sm text-zinc-600">
+              <li>
+                <strong className="font-medium text-zinc-900">Printful:</strong> print and post your merch from your own store.
+              </li>
+              <li>
+                <strong className="font-medium text-zinc-900">Kit:</strong> add fans to your own Kit email list.
+              </li>
+            </ul>
+          </Card>
+        </Section>
+      </div>
+    </>
+  );
+}
+
+const quiet = "rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50";
+
+// The name and what it's for on the left, what you can change on the right. Stacked on a phone.
+function Section({ title, about, children }: { title: string; about: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-3 py-6 first:pt-2 md:grid-cols-[14rem_1fr] md:gap-8">
+      <div>
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-zinc-600">{about}</p>
+      </div>
+      <div className="min-w-0 space-y-3">{children}</div>
+    </section>
+  );
+}
+
+function Card({ children }: { children: ReactNode }) {
+  return <div className="rounded-lg border border-zinc-200 bg-white p-4">{children}</div>;
+}
+
+function CardTitle({ children, badge, warn }: { children: ReactNode; badge?: string | false; warn?: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <h3 className="flex-1 font-semibold">{children}</h3>
+      {badge && <span className={`rounded-full px-2 py-0.5 text-xs ${warn ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>{badge}</span>}
+    </div>
+  );
+}
+
+async function Emails() {
+  const [{ sender, loginEmail }, last] = await Promise.all([mySender(), lastUsed()]);
+  const from = sendsFrom();
+  return (
+    <>
+      {sender?.paused_at && (
+        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <strong>Your emails are paused.</strong> {sender.pause_reason ? `Why: ${sender.pause_reason}. ` : ""}Your fans and funnels are safe. We&apos;ll be in touch to sort it out.
+        </p>
+      )}
+      <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} />
+      <p className="px-1 text-sm text-zinc-600">
+        {from ? (
+          <>
+            They&apos;re sent from <span className="font-medium break-all text-zinc-900">{from}</span>. That address is the same for everyone on this builder, so fans&apos; replies go to yours.
+          </>
+        ) : (
+          "Emails aren't switched on for this builder yet, so nothing is sent."
+        )}
+      </p>
+    </>
+  );
+}
+
+function Payments({ state, account }: { state: ReturnType<typeof stripeState>; account: string }) {
+  return (
+    <Card>
+      <CardTitle badge={state === "connected" ? "Connected" : state === "needs_details" && "Needs details"} warn={state === "needs_details"}>
+        Stripe
+      </CardTitle>
+      {state === "none" && (
+        <>
+          <p className="mt-2 text-sm text-zinc-600">Take payments into your own Stripe account. Stripe charges its usual fee per payment.</p>
+          <p className="mt-2 text-sm text-zinc-600">Stripe opens its own sign-up pages. Already use Stripe? Sign in there with your usual login.</p>
+          <form action={connectStripe} className="mt-4">
+            <GoButton busy="Opening Stripe…">Connect Stripe</GoButton>
+          </form>
+        </>
+      )}
+      {state === "needs_details" && (
+        <>
+          <p className="mt-2 text-sm text-zinc-600">Stripe needs a few more details before you can take payments. It only takes a few minutes.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <form action={connectStripe}>
+              <GoButton busy="Opening Stripe…">Finish setting up</GoButton>
+            </form>
+            <form action={disconnectStripe}>
+              <DisconnectButton />
+            </form>
+          </div>
+        </>
+      )}
+      {state === "connected" && (
+        <>
+          <p className="mt-2 text-sm text-zinc-600">Payments from your funnels go into your own Stripe account. Refunds and payouts are in your Stripe Dashboard.</p>
+          <p className="mt-1 text-xs break-all text-zinc-500">Account {account}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <a href="https://dashboard.stripe.com/" target="_blank" rel="noopener" className={quiet}>
+              Open Stripe
+            </a>
+            <form action={disconnectStripe}>
+              <DisconnectButton />
+            </form>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// A Telegram message each time a new fan joins (docs/ALERTS.md).
+async function PhoneAlerts({ artistId }: { artistId: string }) {
+  const { data, error } = await (await createClient()).from("phone_alerts").select("chat_name, connected_at").eq("artist_id", artistId).maybeSingle();
+  // No table yet (database update 0017) or no bot: say so, and keep the rest of the page.
+  const ready = !error && !!telegramConfig(process.env);
+  const on = ready && !!data?.connected_at;
+  return (
+    <Card>
+      <CardTitle badge={on && "Connected"}>Telegram</CardTitle>
+      <p className="mt-2 text-sm text-zinc-600">
+        {on
+          ? `New fans are sent to ${data.chat_name ? `${data.chat_name}'s` : "your"} Telegram as they join.`
+          : "Get a Telegram message on your phone each time a new fan joins, with their name, email and city. It's free, and Telegram is a free app."}
+      </p>
+      {on ? <ConnectedPhone /> : ready ? <ConnectPhone /> : <p className="mt-2 text-sm text-zinc-500">Phone alerts aren&apos;t switched on for this builder yet.</p>}
+    </Card>
+  );
+}
+
+// While Stripe still wants details, ask Stripe on each visit, so the page is
+// right even if a webhook hasn't arrived (or isn't set up on this computer).
+async function freshStatus(row: Connection | null): Promise<Connection | null> {
+  if (!row?.stripe_account_id || row.stripe_charges_enabled) return row;
+  const platform = platformStripe();
+  if (!platform.ok) return row;
+  try {
+    const s = accountStatus(await platform.stripe.accounts.retrieve(row.stripe_account_id));
+    if (s.chargesEnabled !== row.stripe_charges_enabled || s.detailsSubmitted !== row.stripe_details_submitted) {
+      await saveStripeStatus(row.stripe_account_id, s);
+    }
+    return { ...row, stripe_charges_enabled: s.chargesEnabled, stripe_details_submitted: s.detailsSubmitted };
+  } catch (e) {
+    console.error(JSON.stringify({ scope: "connect", event: "status_failed", message: (e as Error).message }));
+    return row;
+  }
+}

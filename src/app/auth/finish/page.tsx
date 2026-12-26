@@ -14,6 +14,13 @@ export default function FinishSignIn() {
     history.replaceState(null, "", window.location.pathname); // don't leave tokens in the address bar
     const access_token = p.get("access_token");
     const refresh_token = p.get("refresh_token");
+    const changed = p.get("type") === "email_change";
+    // Changing a sign-in email takes a press in both inboxes. After the first,
+    // Supabase sends a message here and no tokens.
+    if (!access_token && p.get("message")) {
+      window.location.replace("/auth/nearly");
+      return;
+    }
     if (!access_token || !refresh_token) {
       window.location.replace("/login?error=link");
       return;
@@ -23,7 +30,7 @@ export default function FinishSignIn() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ access_token, refresh_token }),
     })
-      .then((r) => window.location.replace(r.ok ? "/" : "/login?error=link"))
+      .then((r) => window.location.replace(!r.ok ? "/login?error=link" : changed ? "/settings?email=changed" : "/"))
       .catch(() => window.location.replace("/login?error=link"));
   }, []);
 

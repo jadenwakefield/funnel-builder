@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
         ]
       : [];
   },
+  // Connections is part of Settings now. Stripe still sends people to /connections/stripe/….
+  async redirects() {
+    return [{ source: "/connections", destination: "/settings", permanent: false }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

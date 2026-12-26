@@ -2,7 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 
-// Buttons inside the Connections page's forms: they show they're working
+// Buttons inside the Settings page's forms: they show they're working
 // (Stripe can take a second), and Disconnect asks first.
 
 export function GoButton({ children, busy }: { children: React.ReactNode; busy: string }) {

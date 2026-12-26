@@ -8,7 +8,7 @@ import { APP_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-// The Phone alerts buttons on the Connections page. The artist always comes
+// The Phone alerts buttons on the Settings page. The artist always comes
 // from the session, never from the form.
 
 export type PhoneState = { link?: string; ok?: string; error?: string };
@@ -73,6 +73,6 @@ export async function stopPhone(): Promise<PhoneState> {
   if (!id) return { error: "Sign in again first." };
   const { error } = (await createAdminClient()?.rpc("phone_alert_off", { p_artist: id, p_chat: null })) ?? { error: true };
   if (error) return { error: "That didn't work. Try again." };
-  revalidatePath("/connections");
+  revalidatePath("/settings");
   return {};
 }

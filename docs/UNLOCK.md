@@ -16,7 +16,7 @@ A fan listens to a song, then enters their email. Everything after that is optio
 - Skipping ahead in the song doesn't count towards the listening time.
 - An offer that can't be delivered yet is hidden, and the artist sees why on the page's settings. The page still works and still collects emails:
   - Physical items need a connected printer (phase D).
-  - Anything paid needs the artist's Stripe, under **Connections**.
+  - Anything paid needs the artist's Stripe, under **Settings**.
 - Fans go into the builder's **Fans** list, with the page's name, and into the spreadsheet download. Kit comes in phase E.
 - A draft opens only for its own artist. Trying a draft doesn't add a fan.
 
@@ -65,7 +65,7 @@ To use jadenwakefield.com/unlock/... as well, see the last section.
    - URL: `https://fans.jadenwakefield.com/api/stripe/connect-webhook`
    - Events: `account.updated`, `account.application.deauthorized`, `payment_intent.succeeded`, `payment_intent.payment_failed`
    - The signing secret goes in `STRIPE_CONNECT_WEBHOOK_SECRET`.
-3. The artist connects Stripe under **Connections**.
+3. The artist connects Stripe under **Settings**.
 4. For physical items on this computer, set `UNLOCK_FULFILMENT=mock`: a pretend printer.
 
 ### Test cards (any future date, any CVC, any postcode)

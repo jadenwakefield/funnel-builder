@@ -3,9 +3,9 @@
 import { redirect } from "next/navigation";
 import { claimStripeAccount, forgetStripe, myConnection } from "@/lib/connect/store";
 import { createArtistAccount, onboardingLink, platformStripe } from "@/lib/connect/stripe";
-import { builderBase } from "./origin";
+import { builderBase } from "@/app/connections/origin";
 
-// The Connections page's buttons. The artist always comes from the session,
+// The buttons for Stripe on the Settings page. The artist always comes from the session,
 // never from the form.
 
 // Connect Stripe, or Finish setting up: make the account if there isn't one,
@@ -14,7 +14,7 @@ export async function connectStripe(): Promise<void> {
   const me = await myConnection();
   if (!me) redirect("/login");
   const platform = platformStripe();
-  if (!platform.ok) redirect("/connections?error=setup");
+  if (!platform.ok) redirect("/settings?error=setup");
 
   let url: string;
   try {
@@ -26,7 +26,7 @@ export async function connectStripe(): Promise<void> {
     // A platform that hasn't switched Connect on gets an invalid request
     // that mentions Connect.
     const off = err.type === "StripeInvalidRequestError" && /connect/i.test(err.message ?? "");
-    redirect(`/connections?error=${off ? "connect_off" : "stripe"}`);
+    redirect(`/settings?error=${off ? "connect_off" : "stripe"}`);
   }
   redirect(url);
 }
@@ -35,5 +35,5 @@ export async function disconnectStripe(): Promise<void> {
   const me = await myConnection();
   if (!me) redirect("/login");
   if (me.row?.stripe_account_id) await forgetStripe({ artistId: me.userId });
-  redirect("/connections?stripe=disconnected");
+  redirect("/settings?stripe=disconnected");
 }

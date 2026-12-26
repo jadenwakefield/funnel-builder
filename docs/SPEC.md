@@ -395,7 +395,7 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
 
 **A. Stripe connection (built 18 Dec).**
 - Table `artist_connections` (migration 0005): one row per artist (`artist_id` from the session), `stripe_account_id`, `stripe_charges_enabled`, `stripe_details_submitted`, timestamps. RLS on: the artist reads their own row. Only the server writes (service key).
-- **Connections** page at `/connections` (signed in): **Connect Stripe**, then status ("Connected" or "Needs details" with **Finish setting up**), and **Disconnect**.
+- **Payments** on the Settings page at `/settings` (signed in; it was `/connections` until 26 Dec): **Connect Stripe**, then status ("Connected" or "Needs details" with **Finish setting up**), and **Disconnect**.
 - **Standard-style accounts on Accounts v1**, made with `controller` properties (`stripe_dashboard.type=full`, `fees.payer=account`, `losses.payments=stripe`, `requirement_collection=stripe`), not the old `type: 'standard'`. Stripe's migration guide says these match Standard, and `type` is no longer needed. The artist gets the full Stripe Dashboard, pays Stripe's fees and owns refunds and disputes.
 - Why not Accounts v2: Stripe's v2 examples use a preview API version, and stripe-node 23.3.0 is pinned to `2026-11-18.endive`. v1 accounts work with v1 PaymentIntents and the `Stripe-Account` header, which phase C needs. Revisit when v2 is stable.
 - Onboarding is Stripe-hosted (**Account Links**, `type=account_onboarding`). Links are single use and expire in minutes, so `/connections/stripe/refresh` makes a new one and sends the artist straight back. `/connections/stripe/return` reads the account and saves its status. Returning doesn't mean finished: `charges_enabled` decides "Connected".
@@ -426,7 +426,7 @@ Business model (Jaden, 18 Dec): artists pay a monthly Artist OS subscription tha
 
 **E. Kit connect.** Kit's OAuth app (register an app in Kit, needs his OK). Tokens encrypted, refreshed on the server. Tags are made in the artist's own Kit.
 
-**F. Artist OS.** The subscription wall is built separately in `sosa-portal`. When merging, `artist_connections` and `unlock_funnels` move over as new migrations, and the Connections page sits behind the subscription check.
+**F. Artist OS.** The subscription wall is built separately in `sosa-portal`. When merging, `artist_connections` and `unlock_funnels` move over as new migrations, and the Settings page sits behind the subscription check.
 
 ### 22 Dec, visit stats
 
@@ -466,3 +466,12 @@ Fan surveys (docs/SURVEYS.md), then the backstage pass, emails by answer, listen
 - **Not tried**: the real AI (only a pretend one), and email to a real inbox.
 - **Online**: migrations 0016 and 0018 applied in the Supabase SQL editor and recorded, then deployed (PR #25). Checked after: the live funnel on both addresses, the new fan pages, and the signed-in screens, by looking only.
 - **Not done**: `ANTHROPIC_API_KEY` in Netlify. AI writing stays hidden until it is there.
+
+### 26 Dec, Settings
+
+Jaden couldn't find a settings page: they were split between Connections and the top of Emails, and the sign-in email wasn't shown anywhere.
+
+- **`/settings`** (menu: Settings, in place of Connections). Account, Emails (name, replies, postal address, and the address they're sent from), Phone alerts, Payments, Your fan list, and what's coming (Printful, Kit).
+- `/connections` sends people to `/settings`. Stripe's own links stay at `/connections/stripe/…`.
+- **Changing a sign-in email** (`src/app/settings/accountActions.ts`): Supabase sends a link to the old and the new inbox, and nothing changes until both are pressed. After the first press they see `/auth/nearly`. The account, its funnels, fans and admin rights go by id, so they stay.
+- Who emails are from can still be set on the Emails page, with the same form.

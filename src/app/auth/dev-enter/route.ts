@@ -22,7 +22,9 @@ export async function POST(request: Request) {
   if (error || !data.properties?.hashed_token) return back("Couldn't sign in. Is the local database running (npm run db:start)?");
 
   const supabase = await createClient();
-  const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
+  // A new address gets a "signup" token, which "magiclink" would refuse.
+  const type = data.properties.verification_type === "signup" ? "signup" : "magiclink";
+  const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.properties.hashed_token, type });
   if (vErr) return back("Couldn't sign in. Try again.");
   return NextResponse.redirect(new URL("/", request.url), 303);
 }
