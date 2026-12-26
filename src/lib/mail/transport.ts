@@ -1,5 +1,6 @@
 // Hands emails to Resend, or to the test inbox on this computer (Mailpit, part
 // of the local Supabase). No imports from the app, so it can be tested alone.
+import { seenAs } from "./seen.ts";
 
 export type MailConfig = { kind: "resend"; key: string; from: string } | { kind: "mailpit"; url: string; from: string };
 
@@ -7,7 +8,7 @@ export type Outgoing = {
   id: string; // the email_messages row, sent along so delivery reports find it
   to: string;
   fromName: string;
-  fromEmail?: string; // the artist's own address (docs/INBOX.md). Without it, the shared one
+  fromEmail?: string; // the artist's inbox address (docs/INBOX.md). Without it, the shared one
   replyTo: string;
   inReplyTo?: string | null; // the email this answers, so it joins that conversation in their mail app
   subject: string;
@@ -45,9 +46,10 @@ const headersFor = (m: Outgoing): Record<string, string> => ({
 });
 
 const forResend = (from: string, m: Outgoing) => ({
-  from: `${displayName(m.fromName)} <${m.fromEmail ?? from}>`,
+  from: `${displayName(m.fromName)} <${m.fromEmail ? seenAs(m.fromEmail) : from}>`,
   to: [m.to],
-  reply_to: m.replyTo,
+  // With their name on it, that's what a fan sees when they press reply.
+  reply_to: m.fromEmail ? `${displayName(m.fromName)} <${m.replyTo}>` : m.replyTo,
   subject: m.subject,
   html: m.html,
   text: m.text,
@@ -87,9 +89,9 @@ export async function sendBatch(config: MailConfig, batch: string, messages: Out
       const r = await post(
         `${config.url}/api/v1/send`,
         {
-          From: { Email: m.fromEmail ?? config.from, Name: m.fromName },
+          From: { Email: m.fromEmail ? seenAs(m.fromEmail) : config.from, Name: m.fromName },
           To: [{ Email: m.to }],
-          ReplyTo: [{ Email: m.replyTo }],
+          ReplyTo: [{ Email: m.replyTo, Name: m.fromEmail ? m.fromName : "" }],
           Subject: m.subject,
           HTML: m.html,
           Text: m.text,

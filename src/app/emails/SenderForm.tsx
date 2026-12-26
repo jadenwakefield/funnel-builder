@@ -22,9 +22,9 @@ export function SenderForm({ sender, suggestedName, loginEmail, inboxDomain }: {
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
         <p className="min-w-0 flex-1">
-          {sender.inbox ? (
+          {sender.seen ? (
             <>
-              Your emails come from <strong>{sender.from_name}</strong>, <strong className="break-all">{sender.inbox}</strong>. When fans write back, it lands in your Inbox.
+              Your emails come from <strong>{sender.from_name}</strong>, <strong className="break-all">{sender.seen}</strong>. When fans write back, it lands in your Inbox.
             </>
           ) : (
             <>
@@ -52,7 +52,7 @@ export function SenderForm({ sender, suggestedName, loginEmail, inboxDomain }: {
             <input name="reply_to" type="email" required maxLength={254} defaultValue={sender?.reply_to ?? loginEmail} className={input} />
           </Field>
         )}
-        {sender?.inbox && (
+        {sender?.inbox && sender.seen === sender.inbox && (
           <Field label="Your email address" help="The one address fans see. Change it any time: your old one keeps working, so you won't miss a reply.">
             <span className="mt-1 flex items-center gap-1">
               <input name="inbox_name" required minLength={2} maxLength={40} defaultValue={sender.inbox.split("@")[0]} autoComplete="off" autoCapitalize="none" spellCheck={false} className={input.replace("mt-1 ", "min-w-0 flex-1 ")} />

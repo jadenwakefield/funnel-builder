@@ -482,4 +482,5 @@ Jaden: three email addresses "is all too much. There needs to be an inbuilt mail
 
 - **`/inbox`** (first in the menu, with a count of new ones): fans' replies as conversations, answered from the same page.
 - **One address per artist**, on the builder's sending address, changed in Settings. "Replies go to" is gone once the Inbox is on.
-- Off until `RESEND_RECEIVE_KEY` is set. **Not tried**: a real email coming in.
+- Off until `RESEND_RECEIVE_KEY` is set. **Online and switched on** 26 Dec. **Not tried**: a real email coming in.
+- Fans of Jaden see `jaden@jadenwakefield.com`; their replies still land in the Inbox (`src/lib/mail/seen.ts`).

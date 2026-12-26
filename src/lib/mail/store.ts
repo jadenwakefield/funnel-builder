@@ -4,13 +4,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { cleanWho, type Who } from "@/lib/surveys/who";
 import { inboxDomain } from "./run";
+import { seenAs } from "./seen";
 import { cleanEmails, type SequenceEmail } from "./sequence";
 
 // The signed-in artist's emails (migration 0012). RLS: their own only.
 
 // With an inbox, reply_to is their address on the builder, and `inbox` is the
-// same thing: emails come from it too. Without one, `inbox` is null.
-export type SenderRow = { from_name: string; reply_to: string; address: string; paused_at: string | null; pause_reason: string | null; inbox: string | null };
+// same thing. Without one, `inbox` is null. `seen` is the address fans see: the
+// same again, or one on the artist's own web address.
+export type SenderRow = { from_name: string; reply_to: string; address: string; paused_at: string | null; pause_reason: string | null; inbox: string | null; seen: string | null };
 
 export async function mySender(): Promise<{ loginEmail: string; sender: SenderRow | null }> {
   await io();
@@ -22,7 +24,7 @@ export async function mySender(): Promise<{ loginEmail: string; sender: SenderRo
   const { data, error } = await supabase.from("email_accounts").select("from_name, reply_to, address, paused_at, pause_reason").maybeSingle();
   if (error) throw new Error(`sender: ${error.code}`);
   const inbox = data ? await myAddress() : null;
-  return { loginEmail: user.email ?? "", sender: data && ({ ...data, reply_to: inbox ?? data.reply_to, inbox } as SenderRow) };
+  return { loginEmail: user.email ?? "", sender: data && ({ ...data, reply_to: inbox ?? data.reply_to, inbox, seen: inbox && seenAs(inbox) } as SenderRow) };
 }
 
 // Where fans write to this artist, or null when there's no inbox yet.

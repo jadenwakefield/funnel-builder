@@ -52,7 +52,7 @@ async function Body({ params }: { params: PageProps<"/inbox/[id]">["params"] }) 
             <Message key={m.id} m={m} subject={m.direction === "in" && m.subject !== messages.slice(0, i).findLast((x) => x.direction === "in")?.subject ? m.subject : ""} />
           ))}
         </ol>
-        {sender?.inbox ? <AnswerBox thread={id} name={thread.name} from={sender.inbox} paused={!!sender.paused_at} /> : <p className="mt-4 text-sm text-zinc-600">You can&apos;t answer from here right now. The Inbox isn&apos;t switched on.</p>}
+        {sender?.seen ? <AnswerBox thread={id} name={thread.name} from={sender.seen} paused={!!sender.paused_at} /> : <p className="mt-4 text-sm text-zinc-600">You can&apos;t answer from here right now. The Inbox isn&apos;t switched on.</p>}
       </div>
     </>
   );
