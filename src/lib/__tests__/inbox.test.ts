@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerSubject, askResend, htmlToText, inboxConfig, isInboxName, readEmail, readReceived, splitQuote, type Incoming } from "../mail/inbox.ts";
-import { renderAnswer } from "../mail/render.ts";
+import { renderAnswer, renderMail } from "../mail/render.ts";
+import { seenAs } from "../mail/seen.ts";
 import { sendBatch } from "../mail/transport.ts";
 import { alertMessage, replyText } from "../alerts/telegram.ts";
 
@@ -100,8 +101,23 @@ test("an answer is just the words, and joins the conversation", async () => {
   await sendBatch({ kind: "resend", key: "k", from: `fans@${D}` }, "b", [{ ...base, id: "1", fromEmail: `jaden@${D}`, inReplyTo: "<1@fan.test>" }, { ...base, id: "2" }], fetchFn);
   assert.equal(sent[0].from, `"Jaden" <jaden@${D}>`);
   assert.deepEqual(sent[0].headers, { "In-Reply-To": "<1@fan.test>", References: "<1@fan.test>" });
+  assert.equal(sent[0].reply_to, `"Jaden" <jaden@${D}>`);
   assert.equal(sent[1].from, `"Jaden" <fans@${D}>`);
+  assert.equal(sent[1].reply_to, `jaden@${D}`);
   assert.equal(sent[1].headers, undefined);
+});
+
+test("an artist's own address is the one fans see, and replies still reach the inbox", async () => {
+  const inbox = "jadenwakefield@mail.jadenwakefield.com";
+  assert.equal(seenAs(inbox), "jaden@jadenwakefield.com");
+  for (const other of [`jaden@${D}`, "jadenwakefield2@mail.jadenwakefield.com", "toString", ""]) assert.equal(seenAs(other), other);
+  let sent: { from: string; reply_to: string }[] = [];
+  const fetchFn = (async (_: string, init: RequestInit) => ((sent = JSON.parse(init.body as string)), Response.json({ data: [{ id: "p" }] }))) as unknown as typeof fetch;
+  const mail = renderMail({ subject: "Hi", body: "Hello" }, { fromName: "Jaden", replyTo: inbox }, { name: null, unsubscribeUrl: "https://b.com/u/1" });
+  await sendBatch({ kind: "resend", key: "k", from: `fans@${D}` }, "b", [{ ...mail, id: "1", to: "sam@fan.test", fromName: "Jaden", fromEmail: inbox, replyTo: inbox, unsubscribeUrl: null }], fetchFn);
+  assert.equal(sent[0].from, '"Jaden" <jaden@jadenwakefield.com>');
+  assert.equal(sent[0].reply_to, `"Jaden" <${inbox}>`);
+  assert.ok(mail.html.includes("jaden@jadenwakefield.com") && !mail.html.includes(inbox) && !mail.text.includes(inbox));
 });
 
 test("the phone says who wrote, never what they said", () => {

@@ -3,6 +3,8 @@
 // Same small markdown as Text blocks: blank line = new paragraph, **bold**,
 // *italic*, [words](https://link). Everything is escaped first.
 
+import { seenAs } from "./seen.ts";
+
 export type Mail = {
   subject: string;
   body: string;
@@ -112,7 +114,7 @@ export function renderMail(mail: Mail, sender: Sender, reader: Reader, alert?: s
   const gift = isWeb(mail.giftUrl ?? "") ? { label: "Get your download", url: mail.giftUrl! } : null;
   const song = oneLine(mail.songTitle ?? "") && isWeb(mail.songUrl ?? "") ? { title: oneLine(mail.songTitle!), url: mail.songUrl!, cover: isWeb(mail.songCover ?? "") ? mail.songCover! : "" } : null;
   const why = alert ?? `You're getting this because you joined ${sender.fromName}'s list.`;
-  const contact = [sender.fromName, sender.replyTo, oneLine(sender.address ?? "")].filter(Boolean).join(" · ");
+  const contact = [sender.fromName, seenAs(sender.replyTo), oneLine(sender.address ?? "")].filter(Boolean).join(" · ");
 
   const p = (html: string) => `<p style="margin:0 0 18px">${html}</p>`;
   const press = (b: { label: string; url: string }) =>

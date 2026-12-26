@@ -30,7 +30,7 @@ export default function InboxPage({ searchParams }: PageProps<"/inbox">) {
 async function Body({ searchParams }: { searchParams: PageProps<"/inbox">["searchParams"] }) {
   const { before } = await searchParams;
   const [{ threads, older }, { sender }] = await Promise.all([myThreads(typeof before === "string" ? before : undefined), mySender()]);
-  if (!threads.length && !before) return <Empty address={sender?.inbox ?? null} started={!!sender} />;
+  if (!threads.length && !before) return <Empty address={sender?.seen ?? null} started={!!sender} />;
   return (
     <>
       <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">

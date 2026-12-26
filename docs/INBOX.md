@@ -20,6 +20,9 @@ address. Nobody's own email account is involved.
 5. An answer goes straight out, with no unsubscribe line, and joins the
    conversation in the fan's own mail app.
 
+- **An artist can show their own web address instead.** Fans of Jaden see
+  `jaden@jadenwakefield.com` (`src/lib/mail/seen.ts`), and their replies still go
+  to the builder address, with Jaden's name on it. See "An artist's own address".
 - **One conversation per person**, newest on top.
 - **It can't go twice.** Each answer has an id. Pressing Send again uses the same
   one, and Resend and the database both remember it.
@@ -55,6 +58,20 @@ usual email, exactly as before. So it goes in **last**.
 6. Send an email to your new address, see it in Inbox, and answer it.
 
 To switch it off, remove the key and deploy again.
+
+## An artist's own address
+
+`jadenwakefield@mail.jadenwakefield.com` was too clunky, so an artist's emails can
+come from an address on their own web address. Their usual mailbox isn't touched.
+
+1. Resend > Domains > add their web address, for **sending only**. Never turn on
+   receiving for it: that would take over their own email.
+2. Add the records it shows to their DNS and wait until Resend says **Verified**.
+3. Add a line to `src/lib/mail/seen.ts`: their builder address, then the address
+   fans see. If it goes online before Resend has verified it, their emails wait.
+
+Only replies reach the Inbox. A brand new email to their own address goes to their
+usual mailbox. They can't change the name part of their address in Settings.
 
 ## On this computer
 
