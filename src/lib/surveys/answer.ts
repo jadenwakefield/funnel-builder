@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { canSend, sendDirect } from "@/lib/mail/run";
+import { canSend, inboxDomain, sendDirect } from "@/lib/mail/run";
 import { renderMail } from "@/lib/mail/render";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Theme } from "@/lib/types";
@@ -63,12 +63,14 @@ async function tellArtist(id: string, title: string, base: string) {
   if (!admin || !canSend()) return;
   const { data } = await admin.from("surveys").select("artist_id").eq("id", id).maybeSingle();
   const { data: to } = data ? await admin.from("email_accounts").select("from_name, reply_to, address").eq("artist_id", data.artist_id).maybeSingle() : { data: null };
-  if (!to?.reply_to) return;
+  if (!data || !to?.reply_to) return;
+  // With an inbox, notices from the builder go to the email they sign in with.
+  const sendTo = inboxDomain() ? ((await admin.auth.admin.getUserById(data.artist_id)).data.user?.email ?? to.reply_to) : to.reply_to;
   const mail = renderMail(
     { subject: `Someone applied: ${title}`.slice(0, 150), body: "You have a new application.\n\nRead what they said, then press Yes or No. They get your answer by email.", buttonLabel: "Read it", buttonUrl: `${base}/surveys/${id}/answers` },
     { fromName: to.from_name, replyTo: to.reply_to, address: to.address },
     { name: null, unsubscribeUrl: "" },
     "You're getting this because somebody applied through your funnel builder.",
   );
-  await sendDirect({ ...mail, id: crypto.randomUUID(), to: to.reply_to, fromName: "Funnel Builder", replyTo: to.reply_to, unsubscribeUrl: null });
+  await sendDirect({ ...mail, id: crypto.randomUUID(), to: sendTo, fromName: "Funnel Builder", replyTo: sendTo, unsubscribeUrl: null });
 }

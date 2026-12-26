@@ -9,7 +9,8 @@ import { cityKey } from "@/lib/cities";
 import { EMAIL } from "@/lib/consent";
 import { listMyFans } from "@/lib/fans";
 import { renderMail, whatsWrong } from "@/lib/mail/render";
-import { canSend, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
+import { isInboxName } from "@/lib/mail/inbox";
+import { canSend, inboxDomain, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
 import { mySender, type EmailWords } from "@/lib/mail/store";
 import { createClient } from "@/lib/supabase/server";
 import { mySurvey, surveyAnswers } from "@/lib/surveys/store";
@@ -29,15 +30,30 @@ const field = (form: FormData, key: string) => String(form.get(key) ?? "").trim(
 
 export async function saveSender(_prev: FormState, form: FormData): Promise<FormState> {
   const name = field(form, "from_name").replace(/\s+/g, " ");
-  const replyTo = field(form, "reply_to").toLowerCase();
+  const db = await createClient();
+  const inbox = inboxDomain();
+  // With an inbox there's no reply address to ask for. The old one is kept, in case it's ever switched off.
+  const replyTo = inbox ? await keptReplyTo(db) : field(form, "reply_to").toLowerCase();
+  const own = form.has("inbox_name") ? field(form, "inbox_name").toLowerCase() : null;
   const address = field(form, "address").replace(/\s+/g, " ");
   if (!name || name.length > 60 || /[<>"]/.test(name)) return { error: "Enter the name fans know you by, up to 60 characters, without < > or quote marks." };
   if (!EMAIL.test(replyTo) || /[<>",;]/.test(replyTo)) return { error: "Enter a real email address for replies." };
   if (address.length > 200) return { error: "Keep the postal address under 200 characters." };
-  const { error } = await (await createClient()).rpc("save_email_account", { p_from_name: name, p_reply_to: replyTo, p_address: address });
+  if (inbox && own !== null && !isInboxName(own)) return { error: "Your address needs 2 to 40 letters and numbers, with no spaces. Dots and dashes are fine in the middle." };
+  const { error } = await db.rpc("save_email_account", { p_from_name: name, p_reply_to: replyTo, p_address: address });
   if (error) return { error: "That didn't save. Try again." };
+  if (inbox && own !== null) {
+    const { data: said, error: failed } = await db.rpc("set_inbox_name", { p_name: own });
+    if (failed || said !== "saved") return { error: said === "taken" ? `${own}@${inbox} is taken. Try another.` : said === "too_many" ? "You've changed your address too many times. Go back to one you've used before." : "Your address didn't save. Try again." };
+  }
   refresh();
   return { saved: true };
+}
+
+async function keptReplyTo(db: Awaited<ReturnType<typeof createClient>>): Promise<string> {
+  const { data } = await db.from("email_accounts").select("reply_to").maybeSingle();
+  if (data) return data.reply_to;
+  return (await db.auth.getUser()).data.user?.email?.toLowerCase() ?? "";
 }
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -107,7 +123,7 @@ export async function sendTest(id: string, words: EmailWords): Promise<Result> {
   const unsubscribeUrl = `${base}/u/test`;
   const own = (text: string) => markSurveyLinks(text, base, "test=1"); // a test saves no answers
   const mail = renderMail({ subject: `Test: ${w.subject || "(no subject)"}`, body: own(w.body), buttonLabel: w.button_label, buttonUrl: own(w.button_url) }, { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address }, { name: null, unsubscribeUrl });
-  const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, replyTo: sender.reply_to, unsubscribeUrl });
+  const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, fromEmail: sender.inbox ?? undefined, replyTo: sender.reply_to, unsubscribeUrl });
   return problem ? { ok: false, error: problem } : { ok: true, message: `Sent to ${loginEmail}. Check how it looks on your phone.` };
 }
 

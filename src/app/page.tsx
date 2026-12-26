@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels } from "@/lib/funnels";
 import { isAdmin } from "@/lib/mail/admin";
+import { myUnread } from "@/lib/mail/inboxStore";
 import { funnelUrl } from "@/lib/site";
 import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
@@ -19,11 +20,29 @@ async function AdminLink() {
   );
 }
 
+// How many people have written since the artist last looked.
+async function Unread() {
+  const n = await myUnread();
+  if (!n) return null;
+  return (
+    <span className="ml-1.5 rounded-full bg-blue-600 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums">
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> new</span>
+    </span>
+  );
+}
+
 export default function Home() {
   return (
     <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
       <header className="flex flex-wrap items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
         <h1 className="flex-1 text-base font-semibold">Your funnels</h1>
+        <Link href="/inbox" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+          Inbox
+          <Suspense>
+            <Unread />
+          </Suspense>
+        </Link>
         <Link href="/unlocks" className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
           Unlock pages
         </Link>

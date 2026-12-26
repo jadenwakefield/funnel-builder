@@ -10,6 +10,7 @@
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "test:email": "node --env-file=.env.local scripts/test-email.mjs",
     "test:alerts": "node --env-file=.env.local scripts/test-alerts.mjs",
+    "test:inbox": "node --env-file=.env.local scripts/test-inbox.mjs",
     "test:surveys": "node --env-file=.env.local scripts/test-surveys.mjs",
     "test:paths": "node --env-file=.env.local scripts/test-paths.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
@@ -21,6 +22,7 @@
     "test:checks": "node --test \"src/lib/__tests__/*.test.ts\"",
     "test:artist-os": "node --env-file=.env.local --test \"src/lib/artist-os/__tests__/*.test.ts\"",
     "fake:telegram": "node scripts/fake-telegram.mjs",
+    "fake:resend": "node scripts/fake-resend.mjs",
     "fake:claude": "node scripts/fake-claude.mjs",
     "fake:artist-os": "node --env-file=.env.local scripts/fake-artist-os.mjs"
   },

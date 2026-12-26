@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { lastUsed, listMyFunnels } from "@/lib/funnels";
-import { canSend } from "@/lib/mail/run";
+import { canSend, inboxDomain } from "@/lib/mail/run";
 import { myEmails, myNotes, mySender, mySequences, myStats } from "@/lib/mail/store";
 import { newEmail } from "./actions";
 import { Notes } from "./Notes";
@@ -50,7 +50,7 @@ async function Body() {
         </p>
       )}
       <Notes notes={notes} link />
-      <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} />
+      <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} inboxDomain={inboxDomain()} />
       {sender && (
         <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
           <div className="flex flex-wrap items-center gap-3 p-4">

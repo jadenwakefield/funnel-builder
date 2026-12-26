@@ -110,6 +110,6 @@ export async function testEmail(funnelId: string, email: SequenceEmail, first: b
     { fromName: sender.from_name, replyTo: sender.reply_to, address: sender.address },
     { name: null, unsubscribeUrl },
   );
-  const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, replyTo: sender.reply_to, unsubscribeUrl });
+  const problem = await sendDirect({ ...mail, id: randomUUID(), to: loginEmail, fromName: sender.from_name, fromEmail: sender.inbox ?? undefined, replyTo: sender.reply_to, unsubscribeUrl });
   return problem ? { ok: false, error: problem } : { ok: true, message: `Sent to ${loginEmail}. Check how it looks on your phone.` };
 }
