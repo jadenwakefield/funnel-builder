@@ -17,6 +17,8 @@ moment a fan joins.
 3. Straight after the page answers the fan, `runAlerts` sends what's waiting.
    Anything that fails goes again with the 5-minute timer, for up to a day.
 
+- **Replies too.** With the Inbox on (docs/INBOX.md), "Sam wrote to you 💬" when
+  someone writes, once until it's read.
 - **New fans only.** Not an uploaded list, and not a fan who joins a second time.
 - **A rush is one message.** A phone gets at most one message every 5 seconds, and
   fans who join in between share it. It names the first ten.

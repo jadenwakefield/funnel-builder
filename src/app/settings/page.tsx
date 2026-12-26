@@ -8,7 +8,7 @@ import { stripeState } from "@/lib/connect/status";
 import { myConnection, saveStripeStatus, type Connection } from "@/lib/connect/store";
 import { accountStatus, platformStripe } from "@/lib/connect/stripe";
 import { lastUsed } from "@/lib/funnels";
-import { sendsFrom } from "@/lib/mail/run";
+import { inboxDomain, sendsFrom } from "@/lib/mail/run";
 import { mySender } from "@/lib/mail/store";
 import { createClient } from "@/lib/supabase/server";
 import { SignInEmail, SignOutButtons } from "./Account";
@@ -73,7 +73,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
         </p>
       )}
       <div className="divide-y divide-zinc-200">
-        <Section title="Account" about="How you get in to the builder. It's separate from the address fans reply to.">
+        <Section title="Account" about="How you get in to the builder. Fans never see this email.">
           <Card>
             <SignInEmail email={me.email ?? ""} waiting={me.newEmail ?? ""} />
           </Card>
@@ -86,7 +86,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
           <Emails />
         </Section>
 
-        <Section title="Phone alerts" about="Know when someone joins.">
+        <Section title="Phone alerts" about="Know when someone joins or writes to you.">
           <PhoneAlerts artistId={me.userId} />
         </Section>
 
@@ -155,6 +155,7 @@ function CardTitle({ children, badge, warn }: { children: ReactNode; badge?: str
 async function Emails() {
   const [{ sender, loginEmail }, last] = await Promise.all([mySender(), lastUsed()]);
   const from = sendsFrom();
+  const inbox = inboxDomain();
   return (
     <>
       {sender?.paused_at && (
@@ -162,9 +163,13 @@ async function Emails() {
           <strong>Your emails are paused.</strong> {sender.pause_reason ? `Why: ${sender.pause_reason}. ` : ""}Your fans and funnels are safe. We&apos;ll be in touch to sort it out.
         </p>
       )}
-      <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} />
+      <SenderForm sender={sender} suggestedName={last.artist} loginEmail={loginEmail} inboxDomain={inbox} />
       <p className="px-1 text-sm text-zinc-600">
-        {from ? (
+        {inbox ? (
+          <Link href="/inbox" className="font-medium text-blue-700 hover:underline">
+            Open your Inbox
+          </Link>
+        ) : from ? (
           <>
             They&apos;re sent from <span className="font-medium break-all text-zinc-900">{from}</span>. That address is the same for everyone on this builder, so fans&apos; replies go to yours.
           </>
@@ -233,7 +238,7 @@ async function PhoneAlerts({ artistId }: { artistId: string }) {
       <CardTitle badge={on && "Connected"}>Telegram</CardTitle>
       <p className="mt-2 text-sm text-zinc-600">
         {on
-          ? `New fans are sent to ${data.chat_name ? `${data.chat_name}'s` : "your"} Telegram as they join.`
+          ? `New fans are sent to ${data.chat_name ? `${data.chat_name}'s` : "your"} Telegram as they join${inboxDomain() ? ", and you're told when someone writes to you" : ""}.`
           : "Get a Telegram message on your phone each time a new fan joins, with their name, email and city. It's free, and Telegram is a free app."}
       </p>
       {on ? <ConnectedPhone /> : ready ? <ConnectPhone /> : <p className="mt-2 text-sm text-zinc-500">Phone alerts aren&apos;t switched on for this builder yet.</p>}

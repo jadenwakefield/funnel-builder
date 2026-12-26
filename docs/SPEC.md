@@ -475,3 +475,11 @@ Jaden couldn't find a settings page: they were split between Connections and the
 - `/connections` sends people to `/settings`. Stripe's own links stay at `/connections/stripe/…`.
 - **Changing a sign-in email** (`src/app/settings/accountActions.ts`): Supabase sends a link to the old and the new inbox, and nothing changes until both are pressed. After the first press they see `/auth/nearly`. The account, its funnels, fans and admin rights go by id, so they stay.
 - Who emails are from can still be set on the Emails page, with the same form.
+
+### 26 Dec, Inbox
+
+Jaden: three email addresses "is all too much. There needs to be an inbuilt mailbox in the funnel builder." Details and go-live steps: `docs/INBOX.md`.
+
+- **`/inbox`** (first in the menu, with a count of new ones): fans' replies as conversations, answered from the same page.
+- **One address per artist**, on the builder's sending address, changed in Settings. "Replies go to" is gone once the Inbox is on.
+- Off until `RESEND_RECEIVE_KEY` is set. **Not tried**: a real email coming in.

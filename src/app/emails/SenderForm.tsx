@@ -8,7 +8,7 @@ import { saveSender } from "./actions";
 
 const input = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm";
 
-export function SenderForm({ sender, suggestedName, loginEmail }: { sender: SenderRow | null; suggestedName: string; loginEmail: string }) {
+export function SenderForm({ sender, suggestedName, loginEmail, inboxDomain }: { sender: SenderRow | null; suggestedName: string; loginEmail: string; inboxDomain: string | null }) {
   const [state, action, busy] = useActionState(saveSender, {});
   const [open, setOpen] = useState(!sender);
   // Close it once it has saved (state is a new object for each save).
@@ -22,7 +22,15 @@ export function SenderForm({ sender, suggestedName, loginEmail }: { sender: Send
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
         <p className="min-w-0 flex-1">
-          Your emails come from <strong>{sender.from_name}</strong>. Replies go to <strong className="break-all">{sender.reply_to}</strong>.
+          {sender.inbox ? (
+            <>
+              Your emails come from <strong>{sender.from_name}</strong>, <strong className="break-all">{sender.inbox}</strong>. When fans write back, it lands in your Inbox.
+            </>
+          ) : (
+            <>
+              Your emails come from <strong>{sender.from_name}</strong>. Replies go to <strong className="break-all">{sender.reply_to}</strong>.
+            </>
+          )}
         </p>
         <button type="button" onClick={() => setOpen(true)} className="rounded-md border border-zinc-300 px-3 py-1.5 font-medium hover:bg-zinc-50">
           Change
@@ -39,9 +47,19 @@ export function SenderForm({ sender, suggestedName, loginEmail }: { sender: Send
         <Field label="Your artist name">
           <input name="from_name" required maxLength={60} defaultValue={sender?.from_name ?? suggestedName} autoComplete="off" className={input} />
         </Field>
-        <Field label="Replies go to" help="Fans can see this address.">
-          <input name="reply_to" type="email" required maxLength={254} defaultValue={sender?.reply_to ?? loginEmail} className={input} />
-        </Field>
+        {!inboxDomain && (
+          <Field label="Replies go to" help="Fans can see this address.">
+            <input name="reply_to" type="email" required maxLength={254} defaultValue={sender?.reply_to ?? loginEmail} className={input} />
+          </Field>
+        )}
+        {sender?.inbox && (
+          <Field label="Your email address" help="The one address fans see. Change it any time: your old one keeps working, so you won't miss a reply.">
+            <span className="mt-1 flex items-center gap-1">
+              <input name="inbox_name" required minLength={2} maxLength={40} defaultValue={sender.inbox.split("@")[0]} autoComplete="off" autoCapitalize="none" spellCheck={false} className={input.replace("mt-1 ", "min-w-0 flex-1 ")} />
+              <span className="shrink-0 font-normal text-zinc-600">@{inboxDomain}</span>
+            </span>
+          </Field>
+        )}
         <Field label="Postal address (optional)" help="Shown at the bottom of every email. US law asks for one if you have fans there. A PO box is fine.">
           <input name="address" maxLength={200} defaultValue={sender?.address ?? ""} autoComplete="off" className={input} />
         </Field>

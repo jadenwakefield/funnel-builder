@@ -89,6 +89,19 @@ function inlineText(text: string): string {
     .join("");
 }
 
+// An answer to one person from the Inbox: just their words, like any email between
+// two people. No footer, and no markdown, so what the artist typed is what arrives.
+export function renderAnswer(body: string): { html: string; text: string } {
+  const text = body.replace(/\r\n?/g, "\n").trim();
+  const line = (s: string) =>
+    s
+      .split(/(https?:\/\/[^\s<>"')]+[^\s<>"').,!?])/g)
+      .map((x) => (isWeb(x) ? `<a href="${esc(x)}">${esc(x)}</a>` : esc(x)))
+      .join("");
+  const html = text.split(/\n\s*\n/).map((p) => `<p style="margin:0 0 1em">${p.split("\n").map(line).join("<br>")}</p>`);
+  return { html: `<div style="font-family:sans-serif;font-size:16px;line-height:1.5">${html.join("\n")}</div>`, text };
+}
+
 // `alert`: for our own messages to admins. Replaces the "you joined" line, and
 // has no unsubscribe link, because it isn't a fan email.
 export function renderMail(mail: Mail, sender: Sender, reader: Reader, alert?: string): { subject: string; html: string; text: string } {

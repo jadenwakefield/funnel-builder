@@ -15,6 +15,9 @@ automatic pause when one artist's results go bad.
 3. Resend reports back to `/api/email/webhook`. A dead address or a spam report
    means that fan is never emailed again (`email_event`).
 
+**Replies** land in the Inbox once it's on, and each artist sends from their own
+address (docs/INBOX.md). Until then they go to the artist's usual email.
+
 The queue runs straight after something is added, and every 5 minutes from
 `netlify/functions/email-queue.mjs` for anything left over.
 
@@ -114,7 +117,9 @@ http://127.0.0.1:54324 (`MAILPIT_URL`), even if a Resend key is set. The timer
 doesn't run here: `curl -X POST http://localhost:3100/api/email/run` does its job.
 
 Checks: `npm run test:checks` (drawing, sending, signatures) and
-`npm run test:email` (the queue and sequences, in the local database). To see a
+`npm run test:email` (the queue and sequences, in the local database). Run
+`test:email` and `test:paths` one after the other, not together: they share the
+queue and take each other's emails. To see a
 sequence through by hand, move `since` and `next_at` in `email_sequence_fans` back
 a few days and run the queue, instead of waiting.
 
@@ -133,10 +138,11 @@ Until these are set, nothing is queued or sent, and the pages say so.
 3. Resend > Webhooks: add `{NEXT_PUBLIC_APP_URL}/api/email/webhook` with
    delivered, bounced, complained, failed and suppressed. Without it nothing
    stops a bad list, so don't open sending to artists before it works.
-4. Run the database updates (0012 to 0018) before the code goes live.
+4. Run the database updates (0012 to 0019) before the code goes live.
    0015, 0016 and 0018 are safe to run first: the code before them carries on as
    it was. 0016 is fan surveys (docs/SURVEYS.md), 0017 is phone alerts
-   (docs/ALERTS.md), 0018 is fan paths (docs/FAN-PATHS.md) and needs 0016.
+   (docs/ALERTS.md), 0018 is fan paths (docs/FAN-PATHS.md) and needs 0016. 0019 is
+   the Inbox (docs/INBOX.md), also safe to run first.
 5. Add yourself to `app_admins` (see The admin page).
 6. Terms: say artists are responsible for who they email, that the team can read
    their emails, and that sending can be paused. The send page already says the

@@ -7,7 +7,9 @@ export type Outgoing = {
   id: string; // the email_messages row, sent along so delivery reports find it
   to: string;
   fromName: string;
+  fromEmail?: string; // the artist's own address (docs/INBOX.md). Without it, the shared one
   replyTo: string;
+  inReplyTo?: string | null; // the email this answers, so it joins that conversation in their mail app
   subject: string;
   html: string;
   text: string;
@@ -37,14 +39,19 @@ export function mailConfig(env: Record<string, string | undefined>): MailConfig 
 const displayName = (name: string) => `"${name.replace(/["\\<>\r\n]/g, "").trim()}"`;
 const unsubscribeHeaders = (url: string) => ({ "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
 
+const headersFor = (m: Outgoing): Record<string, string> => ({
+  ...(m.unsubscribeUrl ? unsubscribeHeaders(m.unsubscribeUrl) : {}),
+  ...(m.inReplyTo ? { "In-Reply-To": m.inReplyTo, References: m.inReplyTo } : {}),
+});
+
 const forResend = (from: string, m: Outgoing) => ({
-  from: `${displayName(m.fromName)} <${from}>`,
+  from: `${displayName(m.fromName)} <${m.fromEmail ?? from}>`,
   to: [m.to],
   reply_to: m.replyTo,
   subject: m.subject,
   html: m.html,
   text: m.text,
-  headers: m.unsubscribeUrl ? unsubscribeHeaders(m.unsubscribeUrl) : undefined,
+  headers: m.unsubscribeUrl || m.inReplyTo ? headersFor(m) : undefined,
   tags: [{ name: "message", value: m.id }],
 });
 
@@ -80,13 +87,13 @@ export async function sendBatch(config: MailConfig, batch: string, messages: Out
       const r = await post(
         `${config.url}/api/v1/send`,
         {
-          From: { Email: config.from, Name: m.fromName },
+          From: { Email: m.fromEmail ?? config.from, Name: m.fromName },
           To: [{ Email: m.to }],
           ReplyTo: [{ Email: m.replyTo }],
           Subject: m.subject,
           HTML: m.html,
           Text: m.text,
-          Headers: m.unsubscribeUrl ? unsubscribeHeaders(m.unsubscribeUrl) : {},
+          Headers: headersFor(m),
         },
         {},
         fetchFn,

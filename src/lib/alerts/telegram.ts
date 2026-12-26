@@ -58,13 +58,16 @@ export function alertText(a: Pick<Alert, "ids" | "total" | "fans">): string {
   return [`${a.ids.length} new fans 🎉`, ...a.fans.map((f) => `• ${who(f)}${where(f) ? `, ${where(f)}` : ""}`), ...(more > 0 ? [`and ${more} more`] : []), "", total].join("\n");
 }
 
+// A fan wrote back. Their words stay in the builder.
+export const replyText = (name: string | null, email: string) => `${line(name) || email} wrote to you 💬`;
+
 // Plain text, no formatting mode, so nothing a fan types can change the message.
-export function alertMessage(chat: number, text: string, base: string) {
+export function alertMessage(chat: number, text: string, base: string, button = { text: "See your fans", path: "/fans" }) {
   return {
     chat_id: chat,
     text,
     link_preview_options: { is_disabled: true },
-    ...(base.startsWith("https://") ? { reply_markup: { inline_keyboard: [[{ text: "See your fans", url: `${base}/fans` }]] } } : {}),
+    ...(base.startsWith("https://") ? { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${base}${button.path}` }]] } } : {}),
   };
 }
 

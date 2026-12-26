@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { alertMessage, alertText, telegram, telegramConfig, type Alert } from "./telegram";
+import { alertMessage, alertText, replyText, telegram, telegramConfig, type Alert } from "./telegram";
 
 // Sends the new-fan alerts that are waiting (migration 0017). Called right after
 // a fan joins, and by the 5-minute timer for anything that didn't go.
@@ -43,4 +43,16 @@ export async function runAlerts(base: string, budgetMs = 15_000): Promise<number
     }
   }
   return sent;
+}
+
+// Somebody wrote to an artist's Inbox. If this one doesn't go, the Inbox still
+// shows it, so it isn't tried again.
+export async function tellReply(artist: string, thread: string, name: string | null, email: string, base: string): Promise<void> {
+  const config = telegramConfig(process.env);
+  const db = createAdminClient();
+  if (!config || !db) return;
+  const { data } = await db.from("phone_alerts").select("chat_id").eq("artist_id", artist).not("chat_id", "is", null).maybeSingle();
+  if (!data) return;
+  const r = await telegram(config, "sendMessage", alertMessage(data.chat_id, replyText(name, email), base, { text: "Read it", path: `/inbox/${thread}` }));
+  if (!r.ok) alertLog("reply_not_sent", { problem: r.problem });
 }
