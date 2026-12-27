@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { takesEmail } from "../mail/domains.ts";
-import { decodeFile, readCells, readList } from "../import.ts";
+import { decodeFile, findEmail, readCells, readList } from "../import.ts";
 
 test("quotes, commas inside quotes, and files that use ; or tabs", () => {
   assert.deepEqual(readCells('a,"b, c","d ""e"""\r\n1,2,3'), [["a", "b, c", 'd "e"'], ["1", "2", "3"]]);
@@ -57,4 +57,11 @@ test("only a clear no from the lookup drops an address", async () => {
   assert.equal(await takesEmail("x.test", says("ENODATA", ["1.2.3.4"])), true);
   assert.equal(await takesEmail("x.test", says("ENODATA", "ENODATA")), false);
   assert.equal(await takesEmail("x.test", says("ECONNREFUSED")), true);
+});
+
+test("finds the one address in a pasted chat message", () => {
+  assert.equal(findEmail("Sam@Example.com"), "sam@example.com");
+  assert.equal(findEmail("yeah it's sam.lee+gigs@example.com.au!! thanks"), "sam.lee+gigs@example.com.au");
+  assert.equal(findEmail("Sam <sam@example.com>, sam@example.com."), "sam@example.com");
+  for (const no of ["", "sam at example.com", "@samlee", "sam@example", "sam..lee@example.com", "sam@example.com or jo@example.com"]) assert.equal(findEmail(no), null, no);
 });

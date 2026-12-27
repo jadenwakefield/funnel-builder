@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listMyFans } from "@/lib/fans";
+import { AddFan } from "./AddFan";
 import { FanList } from "./FanList";
 
 export const metadata: Metadata = { title: "Your fans · Funnel Builder" };
@@ -22,6 +23,7 @@ export default function FansPage() {
         </a>
       </header>
       <div className="mx-auto max-w-5xl p-4">
+        <AddFan />
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading your fans…</p>}>
           <FanTable />
         </Suspense>

@@ -94,6 +94,10 @@ Left out: doubles, broken addresses, addresses whose domain can't get email
 (`mail/domains.ts`), and anyone the file says has left. Existing fans keep what
 they told us.
 
+**One at a time:** "Add a fan" on the Fans page (`src/app/fans/AddFan.tsx`), for someone
+who gave their email in a chat. It saves through `fan_import` too, with the same tick
+and rules, finds the address in a pasted message, and sends nothing.
+
 **Nobody comes back by being uploaded.** Removing a fan who unsubscribed, bounced
 or pressed "spam" leaves a scrambled copy of their address in `fan_blocks`, so
 uploading them again skips them. They come back only by joining from a page.
