@@ -28,6 +28,16 @@ export function GiftButton({ url }: { url?: string | null }) {
   );
 }
 
+// Shown only when joining really sent an email. New senders often land in junk.
+export function MailedNote({ fan }: { fan: Fan | null }) {
+  if (!fan?.mailed) return null;
+  return (
+    <p className="mt-5 text-sm leading-snug text-balance text-[color-mix(in_srgb,var(--fb-text)_80%,transparent)]">
+      An email is on its way. Can&apos;t see it? Check your junk folder and mark it as not junk.
+    </p>
+  );
+}
+
 // Tall, soft fields with an icon; the edge turns gold and glows on focus.
 const field =
   "w-full min-h-14 rounded-2xl border border-[color-mix(in_srgb,var(--fb-text)_12%,transparent)] bg-[color-mix(in_srgb,var(--fb-bg)_70%,transparent)] py-3 pr-4 pl-12 text-base text-[var(--fb-text)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.35)] outline-none transition placeholder:text-[color-mix(in_srgb,var(--fb-muted)_85%,transparent)] focus:border-[color-mix(in_srgb,var(--fb-accent)_75%,transparent)] focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--fb-accent)_15%,transparent)]";
@@ -80,7 +90,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
     const name = str(data.get("name") as string).trim();
     // Single opt-in: pressing the button is the yes, so they're saved now.
     // The artist's preview saves nothing.
-    let fan: Fan = { email: typed.toLowerCase(), name, phone };
+    let fan: Fan = { email: typed.toLowerCase(), name, phone, mailed: rt.isPreview && p.welcome !== false };
     if (!rt.isPreview) {
       setSending(true);
       try {
@@ -99,9 +109,11 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
             replaces: rt.state.fan?.token,
           }),
         });
-        const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; error?: string } | null;
+        const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; mailed?: boolean; error?: string } | null;
         if (!res.ok) throw new Error(json?.error ?? "Couldn't save that. Try again.");
-        fan = { ...fan, token: json?.token, gift: json?.gift };
+        // Joining again doesn't send a second email, but they may still be looking for the first.
+        const before = rt.state.fan;
+        fan = { ...fan, token: json?.token, gift: json?.gift, mailed: json?.mailed || (before?.email === fan.email && before.mailed) };
         // A sign-up from an ad. Nothing about the fan is sent.
         if (rt.funnel.theme.pixelId) tellMeta("Lead");
       } catch (err) {
@@ -129,6 +141,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
         </span>
         <Markdown text={thanks(p.successMessage)} className="mt-4 text-lg" />
         <GiftButton url={rt.state.fan?.gift} />
+        <MailedNote fan={rt.state.fan} />
       </div>
     );
   }

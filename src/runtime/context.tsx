@@ -30,8 +30,9 @@ export type RuntimeState = {
 };
 
 // The fan who joined on this device. token: their entry on the artist's list
-// (so a corrected email replaces it); gift: the form's download link, if any.
-export type Fan = { email: string; name: string; phone?: string; token?: string; gift?: string | null };
+// (so a corrected email replaces it); gift: the form's download link, if any;
+// mailed: joining sent them an email.
+export type Fan = { email: string; name: string; phone?: string; token?: string; gift?: string | null; mailed?: boolean };
 
 // Which fan this is on the artist's list, and what they've done (migration 0018).
 // key: from joining on this device, or from the email they came back through.
