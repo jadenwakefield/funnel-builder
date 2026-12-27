@@ -18,6 +18,8 @@ export const PARTY_ID = "00000000-0000-4000-8000-0000000000b1";
 export const PAGE_LINK = "https://funnel.invalid/page/"; // + the page's address
 export const SURVEY_LINK = `https://funnel.invalid/survey/${SURVEY_ID}`;
 
+const FEEDBACK = "Song feedback";
+
 export type Extras = { survey?: Survey; party?: Party; emails?: SequenceEmail[] };
 export type Kit = { funnel: Funnel; extras: Extras };
 
@@ -25,6 +27,17 @@ export function buildExtras(kind: StarterKind): Extras {
   switch (kind) {
     case "backstage":
       return backstage();
+    case "feedback":
+      return {
+        survey: {
+          title: FEEDBACK,
+          intro: "",
+          questions: [blankQuestion({ text: "What did you think?", options: ["Love it", "Not for me"], must: true })],
+          thanks: "Thanks for the feedback.",
+          link_label: "",
+          link_url: "",
+        },
+      };
     case "party":
       return { party: { ...blankParty(), about: "We'll listen together, and I'll tell you where it came from." } };
     case "customsong":
@@ -40,7 +53,7 @@ export function buildExtras(kind: StarterKind): Extras {
 export function fillExtras(x: Extras, d: StarterDetails, zone?: string): Extras {
   const by = d.artist?.trim();
   return {
-    ...(x.survey && { survey: x.survey.purpose === "application" ? { ...x.survey, price: d.price?.trim() ?? "" } : x.survey }),
+    ...(x.survey && { survey: x.survey.purpose === "application" ? { ...x.survey, price: d.price?.trim() ?? "" } : x.survey.title === FEEDBACK && d.title?.trim() ? { ...x.survey, title: `Feedback: ${d.title.trim()}`.slice(0, 100) } : x.survey }),
     ...(x.party && { party: { ...x.party, title: d.title?.trim() || "Listening party", starts_at: d.date || null, zone: zone ?? x.party.zone } }),
     ...(x.emails && { emails: by ? x.emails.map((e) => ({ ...e, body: e.body.replaceAll("{Your name}", () => by) })) : x.emails }),
   };

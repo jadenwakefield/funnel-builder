@@ -48,3 +48,9 @@ the old ones. Deleting it deletes the answers.
   before the code goes live, and it must be run first.
 - `src/lib/surveys/survey.ts`: the question types and every rule about them.
 - Checks: `npm run test:checks` and `npm run test:surveys`.
+
+## One-press questions
+
+On a funnel page, a survey with a single pick-one or yes/no question (up to four
+answers) shows as buttons. One press saves it and moves on. See the Song feedback
+starter, and `docs/SPEC.md`, 27 Dec.

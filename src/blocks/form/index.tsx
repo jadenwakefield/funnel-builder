@@ -1,7 +1,7 @@
 import { ArrowRight, Check, Download, Loader2, Mail as Icon, Mail, MapPin, Phone, User, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Markdown } from "@/lib/markdown";
-import { useRuntime, type Fan } from "@/runtime/context";
+import { onTheList, useRuntime, type Fan } from "@/runtime/context";
 import { Overlay } from "@/runtime/Overlay";
 import type { BlockDef } from "../types";
 import { bool, premiumButton, shineClass, str } from "../shared";
@@ -145,6 +145,9 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       </div>
     );
   }
+
+  // Fans from an email are on the list already. Hidden until we know who this is, so it never flashes up.
+  if (rt.mode === "live" && bool(p.newOnly) && (rt.fan.knowing || onTheList(rt))) return null;
 
   return (
     <form onSubmit={onSubmit} onFocus={() => formSeen(block.id)} noValidate className="flex flex-col gap-3 text-left">
@@ -305,6 +308,7 @@ export const form: BlockDef = {
     buttonLabel: "Send it to me",
     consentText: CONSENT,
     display: "inline",
+    newOnly: false,
     after: "message",
     successMessage: THANKS,
     afterStep: "",
@@ -316,6 +320,7 @@ export const form: BlockDef = {
   fields: [
     { key: "heading", label: "Heading (optional)", kind: "text" },
     { key: "intro", label: "Line under the heading (optional)", kind: "textarea", rows: 2 },
+    { key: "newOnly", label: "Hide it from fans on your list", kind: "toggle", help: "Fans who joined before, or come from one of your emails, don't see it." },
     { key: "askName", label: "Ask for first name", kind: "toggle" },
     { key: "askPhone", label: "Ask for mobile (optional for fans)", kind: "toggle", help: "Adds \"If you add your mobile, you agree to get texts too.\" to the consent line, unless yours already mentions texts." },
     { key: "askCity", label: "Ask for city", kind: "toggle" },

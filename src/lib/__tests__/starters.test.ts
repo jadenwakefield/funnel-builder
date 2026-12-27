@@ -17,6 +17,7 @@ const now = Date.parse("2026-12-24T00:00:00Z");
 const LINK: Partial<Record<StarterKind, string>> = {
   video: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   song: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+  feedback: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   links: "https://open.spotify.com/artist/4uLU6hMCjMI75M1A2tKUQC",
   merch: "https://shop.example.com/tee",
 };
@@ -28,6 +29,7 @@ test("with the details filled in, only what the artist must add is left to fix",
   assert.deepEqual(left, {
     video: [],
     song: [],
+    feedback: ['"Ask for a custom song" on "A custom song" does nothing yet. Add its link.', '"Buy the merch" on "Official Long Way Home merch" does nothing yet. Add its link.'],
     // Only the artist can tell these. Each one stops it going live until it's filled in.
     backstage: [
       "Fill in the gap: {Where are you from, and how did music start for you?}",

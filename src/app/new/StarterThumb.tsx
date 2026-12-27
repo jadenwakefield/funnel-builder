@@ -40,6 +40,18 @@ const SHAPES: Record<StarterKind, ReactNode> = {
       <Button />
     </>
   ),
+  feedback: (
+    <>
+      <Photo short />
+      <i className="grid h-10 w-full place-items-center rounded border border-white/15 bg-white/5">
+        <i className="block border-y-[5px] border-l-8 border-y-transparent border-l-white/85" />
+      </i>
+      <i className="grid w-full grid-cols-2 gap-1">
+        <i className="block h-5 rounded border border-[#e2b84b]/70" />
+        <i className="block h-5 rounded border border-white/25" />
+      </i>
+    </>
+  ),
   soon: (
     <>
       <Photo />
