@@ -12,6 +12,16 @@ export type ReadList = {
 
 const EMAIL = /^[^@\s<>",;:()]+@[^@\s<>",;:()]+\.[^@\s<>",;:().]{2,}$/;
 
+// The one address in something pasted from a chat ("yeah it's sam@example.com!").
+// Null when there's none, or more than one to choose from.
+export function findEmail(text: string): string | null {
+  const found = (text.match(/[^\s<>",;:()]+@[^\s<>",;:()]+/g) ?? [])
+    .map((e) => e.replace(/^['.]+|['.!?]+$/g, "").toLowerCase())
+    .filter((e) => EMAIL.test(e) && !e.includes("..") && e.length <= 254);
+  const one = new Set(found);
+  return one.size === 1 ? found[0] : null;
+}
+
 // Rows of cells. Handles quotes, commas inside quotes, and files that use ; or tabs.
 export function readCells(text: string): string[][] {
   const t = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");

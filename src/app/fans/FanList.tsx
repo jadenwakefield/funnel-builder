@@ -29,7 +29,7 @@ export function FanList({ fans }: { fans: ListedFan[] }) {
       {cities.length > 0 && (
         <section className="mb-4 rounded-lg border border-zinc-200 bg-white p-4">
           <h2 className="text-sm font-semibold">Where your fans are</h2>
-          <p className="mt-0.5 text-xs text-zinc-500">From forms that ask for a city. Press one to see who&apos;s there.</p>
+          <p className="mt-0.5 text-xs text-zinc-500">From forms that ask for a city, and fans you add. Press one to see who&apos;s there.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {cities.slice(0, 12).map((c) => (
               <button
