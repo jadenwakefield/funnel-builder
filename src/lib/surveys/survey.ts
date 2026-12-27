@@ -110,6 +110,12 @@ export function birthday(v: string): string | null {
   return month >= 0 && day >= 1 && day <= LONGEST[month] ? `${day} ${MONTHS[month]}` : null;
 }
 
+// A single pick-one question on a page shows as buttons, and one press answers it.
+export const oneTap = (s: Pick<Survey, "questions" | "purpose">): Question | null => {
+  const [q] = s.questions;
+  return s.purpose !== "application" && s.questions.length === 1 && (q.kind === "one" || q.kind === "yesno") && choices(q).length <= 4 ? q : null;
+};
+
 export const MUST = "This one needs an answer.";
 const CHANGED = "This survey changed while you were answering. Refresh the page and try again.";
 

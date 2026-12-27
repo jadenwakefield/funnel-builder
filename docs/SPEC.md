@@ -484,3 +484,14 @@ Jaden: three email addresses "is all too much. There needs to be an inbuilt mail
 - **One address per artist**, on the builder's sending address, changed in Settings. "Replies go to" is gone once the Inbox is on.
 - Off until `RESEND_RECEIVE_KEY` is set. **Online and switched on** 26 Dec. **Not tried**: a real email coming in.
 - Fans of Jaden see `jaden@jadenwakefield.com`; their replies still land in the Inbox (`src/lib/mail/seen.ts`).
+
+### 27 Dec, Song feedback pages
+
+Jaden wants an email per song, each telling its story with one button to that song's own page: "two buttons, one that says love it, the other one says not for me. Whatever button they press, it says thanks for the feedback. Would you like a custom song or would you like to buy the official merch?"
+
+- **Song feedback starter**: Watch (the video, then the two buttons) and Thanks (custom song, then merch). Both answers go to the same page.
+- **A survey with one pick-one question (up to four answers) shows as buttons** on a funnel page, and one press answers it (`oneTap` in `src/lib/surveys/survey.ts`). Longer surveys, applications and `/s/…` links are unchanged.
+  - Nobody is asked to join first. A fan's answer is saved to them; anybody else's press is counted in the stats.
+  - Fans who've answered stay with the video and can change their answer.
+- **"Hide it from fans on your list"** on the Email form. On in this starter.
+- Make each song's page from the starter, not by duplicating: a copy shares the first page's survey, so the answers would mix.

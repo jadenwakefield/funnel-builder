@@ -58,7 +58,7 @@ test("the backstage emails: music lovers and music makers each get their own, on
 });
 
 test("every survey and party a starter brings is ready, bar what only the artist knows", () => {
-  for (const kind of ["backstage", "customsong", "privateshow"] as const) {
+  for (const kind of ["backstage", "feedback", "customsong", "privateshow"] as const) {
     const { survey } = fillExtras(buildExtras(kind), { price: "From $500" });
     assert.equal(whatsWrong(survey!), null, kind);
   }

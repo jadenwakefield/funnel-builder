@@ -13,7 +13,7 @@ import { newId, newStepId } from "../lib/tree.ts";
 import { PARTY_ID, SURVEY_ID } from "./extras.ts";
 import { DEFAULT_THEME } from "./theme.ts";
 
-export type StarterKind = "video" | "song" | "soon" | "tour" | "links" | "merch" | "list" | "backstage" | "party" | "customsong" | "privateshow" | "blank";
+export type StarterKind = "video" | "song" | "feedback" | "soon" | "tour" | "links" | "merch" | "list" | "backstage" | "party" | "customsong" | "privateshow" | "blank";
 export type StarterDetails = { artist?: string; title?: string; link?: string; date?: string; photo?: string; price?: string };
 type Asks = { title?: { label: string; placeholder: string }; link?: { label: string; placeholder: string }; date?: { label: string }; price?: { label: string; placeholder: string } };
 
@@ -33,6 +33,13 @@ export const STARTERS: Starter[] = [
     about: "Fans listen for 30 seconds to unlock a free download.",
     good: "Release week",
     asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Song link", placeholder: "https://open.spotify.com/track/..." } },
+  },
+  {
+    kind: "feedback",
+    name: "Song feedback",
+    about: "Fans watch, press Love it or Not for me, then see your custom songs and merch.",
+    good: "Emailing the story behind one song at a time",
+    asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Video link", placeholder: "https://youtube.com/watch?v=..." } },
   },
   {
     kind: "backstage",
@@ -164,6 +171,31 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
           thanks("Your download is on its way."),
         ];
       }
+      // Whichever button they press, they get the same thank-you page.
+      case "feedback":
+        return [
+          step("Watch", "watch", [
+            hero("Watch the video", "{title}", { height: "short" }),
+            make("video", { url: "{link}", title: "{title}" }),
+            make("survey", { survey: SURVEY_ID, after: thanksId, skip: false }, { width: "narrow", spaceAbove: "l" }),
+          ]),
+          step(
+            "Thanks",
+            "thanks",
+            [
+              make("heading", { text: "Thanks for the feedback", size: "big" }, { align: "center" }),
+              intro("Would you like a custom song, or the official merch?"),
+              make("offer", { name: "A custom song", price: "", description: "Written for you, about whatever you want it to say.", buttonLabel: "Ask for a custom song", link: "" }),
+              make("offer", { name: "Official {title} merch", price: "", description: "", buttonLabel: "Buy the merch", link: "" }),
+              make(
+                "form",
+                { display: "inline", newOnly: true, heading: "Not on my list yet?", intro: "Get the stories behind the songs in your inbox.", askName: true, buttonLabel: "Join the list", consentText: "By joining, you agree to get emails from {from}. You can unsubscribe any time." },
+                { width: "narrow", spaceAbove: "l" },
+              ),
+            ],
+            thanksId,
+          ),
+        ];
       case "soon":
         return [
           step("Coming soon", "soon", [

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { toCsv } from "../csv.ts";
 import { renderMail } from "../mail/render.ts";
-import { birthday, blankQuestion, blankSurvey, checkAnswers, cleanQuestions, markSurveyLinks, MUST, problemWith, ready, starter, surveyEmail, surveyUrl, tally, whatsWrong, type Question } from "../surveys/survey.ts";
+import { birthday, blankQuestion, blankSurvey, checkAnswers, cleanQuestions, markSurveyLinks, MUST, oneTap, problemWith, ready, starter, surveyEmail, surveyUrl, tally, whatsWrong, type Question } from "../surveys/survey.ts";
 
 const q = (more: Partial<Question>) => blankQuestion({ text: "Q?", ...more });
 const one = q({ options: ["Red", "Blue"], must: true });
@@ -98,4 +98,15 @@ test("the email it writes has a button to the survey", () => {
 
 test("a spreadsheet can't be made to run what a fan typed", () => {
   assert.equal(toCsv([["=1+1", 'say "hi"', null, "ok"]]), '\uFEFF"\'=1+1","say ""hi""","","ok"');
+});
+
+test("one pick-one question can be answered with one press, and nothing longer can", () => {
+  const q = blankQuestion({ text: "What did you think?", options: ["Love it", "Not for me"], must: true });
+  assert.equal(oneTap({ questions: [q] })?.id, q.id);
+  assert.equal(oneTap({ questions: [blankQuestion({ kind: "yesno", text: "Coming?", options: [] })] })?.kind, "yesno");
+  assert.equal(oneTap({ questions: [q, blankQuestion()] }), null, "two questions");
+  assert.equal(oneTap({ questions: [] }), null);
+  assert.equal(oneTap({ questions: [q], purpose: "application" }), null, "an application is never sent by one press");
+  assert.equal(oneTap({ questions: [{ ...q, kind: "many" }] }), null, "pick any needs a send button");
+  assert.equal(oneTap({ questions: [{ ...q, options: ["a", "b", "c", "d", "e"] }] }), null, "too many for buttons");
 });
