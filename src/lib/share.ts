@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { parseEmbed } from "@/lib/embeds";
-import { APP_URL, funnelUrl } from "@/lib/site";
+import { APP_URL } from "@/lib/site";
 import type { Block, Funnel } from "@/lib/types";
 
 // What a link to a funnel shows when it's sent in WhatsApp, Messages,
@@ -37,7 +37,8 @@ function absolute(src: string): string {
   return "";
 }
 
-export function shareMetadata(funnel: Funnel, pageName?: string): Metadata {
+// url: the funnel's one address to share, wherever this visitor found it.
+export function shareMetadata(funnel: Funnel, url: string, pageName?: string): Metadata {
   const blocks = funnel.steps[0]?.blocks ?? [];
   const hero = find(blocks, "hero");
   const heroTitle = str(hero?.props.title);
@@ -46,7 +47,6 @@ export function shareMetadata(funnel: Funnel, pageName?: string): Metadata {
     str(funnel.theme.shareTitle) || (heroTitle && artist ? `${heroTitle} · ${artist}` : heroTitle || artist || funnel.name);
   const description = str(funnel.theme.shareText) || str(hero?.props.eyebrow) || undefined;
   const image = absolute(str(funnel.theme.shareImage) || str(hero?.props.image) || videoCover(blocks));
-  const url = funnelUrl(funnel.slug);
   const full = /^https?:\/\//.test(url) ? url : undefined;
   return {
     title: pageName ? `${pageName} · ${title}` : title,

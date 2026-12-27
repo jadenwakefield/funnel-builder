@@ -44,10 +44,10 @@ export function mailLog(event: string, more: Record<string, unknown> = {}) {
 // Links in emails always point at the builder itself.
 export const mailBase = (request?: Request) => APP_URL || (request ? new URL(request.url).origin : "http://localhost:3100");
 
-function toOutgoing(m: Claimed, base: string, address?: string): Outgoing {
+function toOutgoing(m: Claimed, base: string, address?: string, host?: string): Outgoing {
   const replyTo = address ?? m.reply_to;
   // A link to a survey, party or funnel page carries this email's id, so it knows which fan this is.
-  const own = (text: string) => markPageLinks(markSurveyLinks(text, base, `m=${m.id}`), base, `m=${m.id}`);
+  const own = (text: string) => markPageLinks(markSurveyLinks(text, base, `m=${m.id}`), base, `m=${m.id}`, host);
   const mail = renderMail(
     { subject: m.subject, body: own(m.body), buttonLabel: m.button_label, buttonUrl: own(m.button_url), songTitle: m.song_title, songCover: m.song_cover, songUrl: m.song_url, giftUrl: m.gift_url },
     { fromName: m.from_name, replyTo, address: m.address },
@@ -64,6 +64,14 @@ async function sendersOf(db: NonNullable<ReturnType<typeof createAdminClient>>, 
   const { data, error } = await db.rpc("inbox_senders", { p_messages: ids });
   if (error) mailLog("senders_failed", { code: error.code });
   return new Map(((data ?? []) as { id: string; name: string }[]).map((r) => [r.id, `${r.name}@${domain}`]));
+}
+
+// The web address each email's artist has connected (migration 0020), so links to
+// their pages are known. If that can't be read, the emails still go.
+async function hostsOf(db: NonNullable<ReturnType<typeof createAdminClient>>, ids: string[]): Promise<Map<string, string>> {
+  const { data, error } = await db.rpc("message_hosts", { p_messages: ids });
+  if (error) mailLog("hosts_failed", { code: error.code });
+  return new Map(((data ?? []) as { id: string; host: string }[]).map((r) => [r.id, r.host]));
 }
 
 export async function runQueue(base: string, budgetMs = 20_000): Promise<{ sent: number; failed: number }> {
@@ -89,8 +97,9 @@ export async function runQueue(base: string, budgetMs = 20_000): Promise<{ sent:
     const claim = data as { batch: string; messages: Claimed[] } | null;
     if (!claim?.messages?.length) break;
 
-    const senders = await sendersOf(db, claim.messages.map((m) => m.id));
-    const out = await sendBatch(config, claim.batch, claim.messages.map((m) => toOutgoing(m, base, senders.get(m.id))));
+    const ids = claim.messages.map((m) => m.id);
+    const [senders, hosts] = await Promise.all([sendersOf(db, ids), hostsOf(db, ids)]);
+    const out = await sendBatch(config, claim.batch, claim.messages.map((m) => toOutgoing(m, base, senders.get(m.id), hosts.get(m.id))));
     if (out.done.length) {
       const saved = await db.rpc("email_sent", { p_results: out.done });
       if (saved.error) mailLog("save_failed", { code: saved.error.code, batch: claim.batch });

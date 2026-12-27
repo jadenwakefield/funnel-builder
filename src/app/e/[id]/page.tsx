@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { io } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import { DEFAULT_THEME } from "@/editor/theme";
-import { funnelUrl } from "@/lib/site";
+import { funnelUrl, pageRoot, type Address } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isId } from "@/lib/surveys/survey";
 import type { Theme } from "@/lib/types";
@@ -33,6 +33,9 @@ async function Open({ params, searchParams }: Pick<PageProps<"/e/[id]">, "params
   const { data, error } = isId(id) && admin ? await admin.rpc("event_open", { p_event: id, p_key: key }) : { data: null, error: null };
   const p = data as Opened | null;
   const theme = { ...DEFAULT_THEME, ...p?.theme };
+  const { data: address } = p?.page && admin ? await admin.rpc("event_address", { p_event: id }) : { data: null };
+  // Before database update 0020 there's no address, and everyone is on the first artist's site.
+  const root = pageRoot((address as Address | null) ?? { handle: null, host: null, site: true });
   if (error) return <Look theme={theme}><Say title="That didn't load" words="Try the button in the email again in a minute." /></Look>;
   if (!p) return <Look theme={theme}><Say title="This link isn't right" words="Go back to the email and press the button again." /></Look>;
   return (
@@ -41,7 +44,7 @@ async function Open({ params, searchParams }: Pick<PageProps<"/e/[id]">, "params
         id={id}
         party={{ title: p.title, about: p.about, starts_at: p.starts_at, minutes: p.minutes, replay: p.replay, closed: p.closed, saved: p.saved, artist: p.artist ?? "" }}
         fanKey={p.fan ? key : null}
-        page={p.page ? funnelUrl(p.page) : null}
+        page={p.page ? funnelUrl(root, p.page) : null}
       />
     </Look>
   );

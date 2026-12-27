@@ -4,7 +4,7 @@
 // artist id is never taken from the browser: the database fills it from the
 // session (auth.uid()).
 
-import { loadDraft } from "@/lib/funnels";
+import { artistIn, loadDraft, myAddress } from "@/lib/funnels";
 import { RESERVED_ADDRESSES } from "@/lib/site";
 import { blankEmail, cleanEmails } from "@/lib/mail/sequence";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +29,7 @@ function cleanDoc(f: Funnel): { doc: Doc } | { error: string } {
   if (!SLUG.test(f.slug ?? "") || f.slug.length < 2 || f.slug.length > 60) {
     return { error: "The funnel's web address can only use a to z, 0 to 9 and dashes." };
   }
-  if (RESERVED_ADDRESSES.includes(f.slug)) return { error: `"${f.slug}" is a page on your website already. Pick another web address.` };
+  if (RESERVED_ADDRESSES.includes(f.slug)) return { error: `"${f.slug}" is used for something else. Pick another web address.` };
   if (f.steps.length === 0 || f.steps.length > 50) return { error: "A funnel needs between 1 and 50 pages." };
   const seen = new Set<string>();
   const steps: Doc["steps"] = [];
@@ -49,7 +49,7 @@ function cleanDoc(f: Funnel): { doc: Doc } | { error: string } {
 }
 
 function friendly(e: { code?: string } | null): string {
-  if (e?.code === "23505") return "That web address is taken. Pick another one in Page settings.";
+  if (e?.code === "23505") return "You already have a funnel at that web address. Pick another one in Page settings.";
   if (e?.code === "28000") return "You're signed out. Sign in again to keep saving.";
   if (e?.code === "P0002") return "This funnel wasn't found.";
   return "Couldn't save. Check your connection and try again.";
@@ -64,7 +64,9 @@ export async function createFunnel(draft: Funnel): Promise<Result<{ id: string }
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "You're signed out. Sign in again." };
 
-  // Web addresses are unique across everyone, so add a short ending if taken.
+  // Their link name comes from the artist on their first funnel (it can be changed in Settings).
+  await myAddress(artistIn([draft]));
+  // They have one funnel at each web address, so add a short ending if it's used.
   for (let attempt = 0; attempt < 4; attempt++) {
     const slug = attempt === 0 ? checked.doc.slug : `${checked.doc.slug.slice(0, 52)}-${Math.random().toString(36).slice(2, 7)}`;
     const { data, error } = await supabase.from("funnels").insert({ name: checked.doc.name, slug }).select("id").single();

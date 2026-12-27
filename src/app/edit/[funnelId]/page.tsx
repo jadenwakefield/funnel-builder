@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Editor } from "@/editor/Editor";
-import { loadDraft } from "@/lib/funnels";
+import { loadDraft, myRoot } from "@/lib/funnels";
 
 export const metadata: Metadata = { title: "Editor · Funnel Builder", robots: { index: false } };
 
@@ -18,7 +18,7 @@ export default function EditPage({ params }: PageProps<"/edit/[funnelId]">) {
 
 async function EditorLoader({ params }: { params: PageProps<"/edit/[funnelId]">["params"] }) {
   const { funnelId } = await params;
-  const draft = await loadDraft(funnelId);
+  const [draft, root] = await Promise.all([loadDraft(funnelId), myRoot()]);
   if (!draft || draft.funnel.steps.length === 0) notFound();
-  return <Editor initial={draft.funnel} publishedAt={draft.publishedAt} live={draft.live} />;
+  return <Editor initial={draft.funnel} publishedAt={draft.publishedAt} live={draft.live} root={root} />;
 }

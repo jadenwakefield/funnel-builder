@@ -5,7 +5,6 @@ import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
 import { allBlocks, findBlock } from "@/lib/tree";
-import { funnelUrl } from "@/lib/site";
 
 export const ACTIONS = [
   { value: "next", label: "Go to the next step" },
@@ -71,7 +70,7 @@ function say(message: string) {
 // Opens the phone's own share menu, or copies the link where there isn't one.
 // Friends always start at the first page, and count as "Shared by a fan" in the stats.
 async function share(rt: Runtime) {
-  const url = `${new URL(funnelUrl(rt.funnel.slug), window.location.origin)}?from=friend`;
+  const url = `${new URL(rt.link, window.location.origin)}?from=friend`;
   const hero = allBlocks(rt.funnel.steps[0]?.blocks ?? []).find((b) => b.type === "hero");
   const title = rt.funnel.theme.shareTitle || str(hero?.props.title);
   try {

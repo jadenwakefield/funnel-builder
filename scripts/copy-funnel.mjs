@@ -50,7 +50,9 @@ const must = (r, what) => {
 };
 
 // 1. The funnel and its pages, from this computer.
-const funnel = must(await src.from("funnels").select("*").eq("slug", slug).maybeSingle(), "reading the funnel");
+// Two artists can use the same address (migration 0020): never guess between them.
+const [funnel, another] = must(await src.from("funnels").select("*").eq("slug", slug).limit(2), "reading the funnel");
+if (another) throw new Error(`More than one artist here has a funnel at "${slug}". Change one of them first.`);
 if (!funnel) throw new Error(`No funnel at "${slug}" here.`);
 const steps = must(await src.from("funnel_steps").select("*").eq("funnel_id", funnel.id).order("position"), "reading pages");
 
@@ -62,8 +64,8 @@ for (let page = 1; !owner; page++) {
   if (users.length < 1000) break;
 }
 if (!owner) throw new Error(`${ownerEmail} has no account online yet. Sign in to the online builder once, then run this again.`);
-const taken = must(await dst.from("funnels").select("id").eq("slug", newSlug).maybeSingle(), "checking the address");
-if (taken) throw new Error(`"${newSlug}" is already used online. Pick another with --as.`);
+const taken = must(await dst.from("funnels").select("id").eq("slug", newSlug).eq("artist_id", owner.id).limit(1), "checking the address");
+if (taken.length) throw new Error(`"${newSlug}" is already used by this artist online. Pick another with --as.`);
 
 // 3. New ids, swapped everywhere they appear (published copy, buttons that go to a page).
 const ids = new Map([[funnel.id, randomUUID()], ...steps.map((s) => [s.id, randomUUID()])]);

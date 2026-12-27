@@ -46,6 +46,7 @@ export type Runtime = {
   isPreview: boolean;
   previewUnlocked: boolean;
   funnel: Funnel;
+  link: string; // the funnel's address to share
   version?: VersionKey; // public page: which half of an A/B test this fan sees
   step: Step;
   state: RuntimeState;
@@ -111,6 +112,7 @@ export function EditorRuntime({
       isPreview: true,
       previewUnlocked,
       funnel,
+      link: "",
       step,
       state: EMPTY_STATE,
       fan: NOBODY,
@@ -137,6 +139,7 @@ export function EditorRuntime({
 export function LiveRuntime({
   funnel,
   step,
+  link,
   onGoToStep,
   isPreview,
   version,
@@ -145,6 +148,7 @@ export function LiveRuntime({
 }: {
   funnel: Funnel;
   step: Step;
+  link: string;
   onGoToStep: (stepId: string, replace?: boolean) => void;
   isPreview: boolean;
   version?: VersionKey;
@@ -179,12 +183,12 @@ export function LiveRuntime({
 
   // Who is this? The key from an email wins, once the builder says it's real.
   // A key is only ever used to ask; what comes back is what they've done.
-  const slug = funnel.slug;
+  const { id: funnelId, slug } = funnel;
   const meet = useCallback(
     async (key: string, mailed: boolean, mine: Pick<Hello, "name" | "since">): Promise<boolean> => {
       let hello: Hello | null;
       try {
-        hello = await askHello(slug, key);
+        hello = await askHello(funnelId, slug, key);
       } catch {
         // No connection: carry on with what this device knows.
         if (!mailed) setKnown({ ...NOBODY, ...mine, key });
@@ -198,7 +202,7 @@ export function LiveRuntime({
       setState((s) => (s.joined ? s : { ...s, joined: true }));
       return true;
     },
-    [slug, whoKey, joinedKey],
+    [funnelId, slug, whoKey, joinedKey],
   );
   useEffect(() => {
     let here = true;
@@ -324,6 +328,7 @@ export function LiveRuntime({
       isPreview,
       previewUnlocked: false,
       funnel,
+      link,
       version,
       step,
       state,
@@ -343,7 +348,7 @@ export function LiveRuntime({
       goToStep: onGoToStep,
       nextStep,
     }),
-    [funnel, version, step, isPreview, state, known, did, forget, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
+    [funnel, link, version, step, isPreview, state, known, did, forget, openFormId, addListened, startApproxListen, click, formSeen, join, rememberUnlock, reopenForm, endCountdown, onGoToStep, nextStep],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

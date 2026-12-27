@@ -3,7 +3,7 @@
 // The editor: steps and blocks on the left, the page in the middle, settings
 // on the right. On a phone the side panels open as sheets from the bottom bar.
 
-import { funnelUrl } from "@/lib/site";
+import { funnelUrl, withoutHttp } from "@/lib/site";
 import {
   ArrowDown,
   ChevronLeft,
@@ -42,12 +42,13 @@ import { Settings } from "./Settings";
 import { draftChannel } from "./channel";
 import { HistoryDialog } from "./HistoryDialog";
 import { OwnContext, useOwnList } from "./OwnPicker";
+import { RootContext } from "./RootContext";
 import { PublishDialog, type PublishView } from "./PublishDialog";
 import { initState, reducer, starterFunnel, type Action, type EditorState } from "./store";
 
 export type SaveStatus = { kind: "saved" } | { kind: "saving" } | { kind: "error"; message: string };
 
-export function Editor({ initial, publishedAt, live }: { initial: Funnel; publishedAt: string | null; live: Funnel | null }) {
+export function Editor({ initial, publishedAt, live, root }: { initial: Funnel; publishedAt: string | null; live: Funnel | null; root: string }) {
   const [state, dispatch] = useReducer(reducer, initial, initState);
   const [device, setDevice] = useState<Device>("phone");
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
@@ -160,6 +161,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
   );
 
   return (
+    <RootContext.Provider value={root}>
     <OwnContext.Provider value={own}>
     <div className="flex h-dvh flex-col bg-zinc-100 font-sans text-zinc-900">
       <TopBar
@@ -212,6 +214,7 @@ export function Editor({ initial, publishedAt, live }: { initial: Funnel; publis
       </nav>
     </div>
     </OwnContext.Provider>
+    </RootContext.Provider>
   );
 }
 
@@ -256,6 +259,7 @@ function TopBar({
   // Checked as the artist edits, a beat behind the typing so it never slows it.
   const checking = useDeferredValue(state.funnel);
   const own = useContext(OwnContext);
+  const link = funnelUrl(useContext(RootContext), state.funnel.slug);
   const issues = useMemo(() => checkFunnel(checking, undefined, own), [checking, own]);
   const toFix = issues.filter((i) => i.level === "fix").length;
   const [live, setLive] = useState(initialLive);
@@ -295,8 +299,8 @@ function TopBar({
       ) : (
         published.at && (
           // The live link follows the funnel's address as soon as it's saved.
-          <a href={funnelUrl(state.funnel.slug)} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
-            Live at {funnelUrl(state.funnel.slug).replace(/^https?:\/\//, "")}
+          <a href={link} target="_blank" rel="noopener" className="text-xs text-green-800 hover:underline">
+            Live at {withoutHttp(link)}
           </a>
         )
       )}

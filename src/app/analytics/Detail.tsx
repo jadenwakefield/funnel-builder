@@ -6,7 +6,7 @@ import { biggestDrop, safeZone, type TestResult } from "@/lib/analytics/report";
 import { sourceName } from "@/lib/analytics/source";
 import { conversionRate, formatDuration, formatPercent, type PageNumbers, type Range } from "@/lib/analytics/stats";
 import { loadDetail } from "@/lib/analytics/store";
-import type { FunnelSummary } from "@/lib/funnels";
+import { myRoot, type FunnelSummary } from "@/lib/funnels";
 import { funnelUrl } from "@/lib/site";
 import { DayChart, RememberZone } from "./DayChart";
 import { ShareLinks } from "./ShareLinks";
@@ -18,7 +18,7 @@ const num = (n: number) => n.toLocaleString("en-AU");
 
 export async function Detail({ funnel, pages, range }: { funnel: FunnelSummary; pages: PageNumbers[]; range: Range }) {
   const zone = safeZone((await cookies()).get("tz")?.value);
-  const { days, path, sources, presses, test } = await loadDetail(funnel, range, zone);
+  const [{ days, path, sources, presses, test }, root] = await Promise.all([loadDetail(funnel, range, zone), myRoot()]);
   const drop = biggestDrop(path);
   const most = Math.max(1, ...sources.map((s) => s.visitors));
 
@@ -153,7 +153,7 @@ export async function Detail({ funnel, pages, range }: { funnel: FunnelSummary; 
 
       {funnel.publishedAt && (
         <Part title="Links to share" id="share" note="One for each place, so you can see which brings the most fans.">
-          <ShareLinks link={funnelUrl(funnel.slug)} slug={funnel.slug} />
+          <ShareLinks link={funnelUrl(root, funnel.slug)} slug={funnel.slug} />
         </Part>
       )}
     </div>

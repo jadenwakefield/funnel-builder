@@ -7,13 +7,17 @@ import { telegramConfig } from "@/lib/alerts/telegram";
 import { stripeState } from "@/lib/connect/status";
 import { myConnection, saveStripeStatus, type Connection } from "@/lib/connect/store";
 import { accountStatus, platformStripe } from "@/lib/connect/stripe";
-import { lastUsed } from "@/lib/funnels";
+import { domains } from "@/lib/domains/run";
+import { mainDomain, recordFor } from "@/lib/domains/domain";
+import { lastUsed, myAddress } from "@/lib/funnels";
 import { inboxDomain, sendsFrom } from "@/lib/mail/run";
 import { mySender } from "@/lib/mail/store";
+import { pageRoot, SITE_URL, withoutHttp } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { SignInEmail, SignOutButtons } from "./Account";
 import { connectStripe, disconnectStripe } from "./actions";
 import { DisconnectButton, GoButton } from "./Buttons";
+import { DisconnectDomain, DomainSteps, LinkName, StartDomain } from "./Links";
 import { ConnectedPhone, ConnectPhone } from "./PhoneAlerts";
 
 export const metadata: Metadata = { title: "Settings · Funnel Builder" };
@@ -80,6 +84,10 @@ async function Body({ searchParams }: { searchParams: Search }) {
           <Card>
             <SignOutButtons />
           </Card>
+        </Section>
+
+        <Section title="Your links" about="Where fans open your pages.">
+          <Links />
         </Section>
 
         <Section title="Emails" about="What fans see when an email arrives from you.">
@@ -149,6 +157,59 @@ function CardTitle({ children, badge, warn }: { children: ReactNode; badge?: str
       <h3 className="flex-1 font-semibold">{children}</h3>
       {badge && <span className={`rounded-full px-2 py-0.5 text-xs ${warn ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>{badge}</span>}
     </div>
+  );
+}
+
+// Where their pages are, and connecting a web address of their own (docs/ADDRESSES.md).
+async function Links() {
+  const db = await createClient();
+  const address = await myAddress((await lastUsed()).artist);
+  const [{ data: domain, error }, { data: links }] = await Promise.all([
+    db.from("artist_domains").select("host, connected_at, working").maybeSingle(),
+    db.from("artist_links").select("domain_code").maybeSingle(),
+  ]);
+  const on = !error && links ? domains() : null;
+  const live = !!domain?.connected_at && domain.working;
+  // Without their own address: what their links go back to.
+  const usual = withoutHttp(pageRoot({ ...address, host: null }));
+  return (
+    <>
+      <Card>
+        {address.site || !address.handle ? (
+          <p className="text-sm">
+            Your links start with <strong className="break-all">{SITE_URL ? withoutHttp(SITE_URL) : usual}</strong>.
+          </p>
+        ) : (
+          <LinkName handle={address.handle} before={usual.slice(0, -address.handle.length)} />
+        )}
+      </Card>
+      <Card>
+        <CardTitle badge={live ? "Connected" : !!domain && (domain.connected_at ? "Not working" : "One job left")} warn={!live}>
+          Your own web address
+        </CardTitle>
+        {live ? (
+          <>
+            <p className="mt-2 text-sm text-zinc-600">
+              Fans see <strong className="break-all text-zinc-900">{domain.host}</strong> on all your pages. Your older links still work, and take them there.
+            </p>
+            <div className="mt-4">
+              <DisconnectDomain host={domain.host} />
+            </div>
+          </>
+        ) : on && domain && links ? (
+          <DomainSteps key={domain.host} host={domain.host} main={mainDomain(domain.host)} record={recordFor(domain.host, links.domain_code, on.target)} lost={!!domain.connected_at} />
+        ) : on ? (
+          <>
+            <p className="mt-2 text-sm text-zinc-600">
+              Have a website name already? Fans can see <strong className="font-medium text-zinc-900">fans.yourname.com</strong> on your pages. Your main website stays as it is.
+            </p>
+            <StartDomain />
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-zinc-500">Connecting your own web address isn&apos;t switched on for this builder yet.</p>
+        )}
+      </Card>
+    </>
   );
 }
 

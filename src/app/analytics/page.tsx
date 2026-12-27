@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { loadAnalytics } from "@/lib/analytics/store";
 import { RANGES, formatDuration, formatPercent, parseRange, type Range } from "@/lib/analytics/stats";
-import { funnelUrl } from "@/lib/site";
+import { myRoot } from "@/lib/funnels";
+import { funnelUrl, withoutHttp } from "@/lib/site";
 import { Detail } from "./Detail";
 
 export const metadata: Metadata = { title: "Stats · Funnel Builder" };
@@ -33,7 +34,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const only = typeof sp.funnel === "string" ? sp.funnel : null;
-  const all = await loadAnalytics(range);
+  const [all, root] = await Promise.all([loadAnalytics(range), myRoot()]);
   const shown = only ? all.filter((a) => a.funnel.id === only) : all;
   const detailed = shown.length === 1;
   const href = (r: Range) => `/analytics?range=${r}${only ? `&funnel=${only}` : ""}`;
@@ -67,8 +68,8 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-zinc-100 px-4 py-3">
             <h2 className="font-semibold">{funnel.name}</h2>
             {funnel.publishedAt && (
-              <a href={funnelUrl(funnel.slug)} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
-                {funnelUrl(funnel.slug).replace(/^https?:\/\//, "")}
+              <a href={funnelUrl(root, funnel.slug)} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
+                {withoutHttp(funnelUrl(root, funnel.slug))}
               </a>
             )}
             <Link href={`/edit/${funnel.id}`} className="ml-auto text-sm text-zinc-600 hover:text-zinc-900">

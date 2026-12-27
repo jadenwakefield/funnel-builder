@@ -30,8 +30,10 @@ export async function POST(request: Request) {
 
   switch (body.do) {
     case "hello": {
-      if (!key || typeof body.slug !== "string") return say(null);
-      const { data, error } = await admin.rpc("fan_hello", { p_slug: body.slug.slice(0, 60), p_key: key });
+      if (!key) return say(null);
+      // By its address: a page opened before it knew its id, or a database without update 0020 yet.
+      const byId = isId(body.funnel) ? await admin.rpc("fan_hello_on", { p_funnel: body.funnel, p_key: key }) : null;
+      const { data, error } = byId && byId.error?.code !== "PGRST202" ? byId : await admin.rpc("fan_hello", { p_slug: String(body.slug ?? "").slice(0, 60), p_key: key });
       return error ? say({ error: "Try again soon." }, 500) : say(data ?? null);
     }
     case "survey": {

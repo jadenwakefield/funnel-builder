@@ -2,10 +2,10 @@
 
 // What a live funnel page asks the builder about the fan on it (/api/fan): what
 // they've done, a survey's questions, a party's details. The page is shown
-// through the artist's own site, so these go to appUrl().
+// through an artist's own address, so these go to apiUrl().
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { appUrl } from "@/lib/site";
+import { apiUrl } from "@/lib/site";
 import type { Question, Sent } from "@/lib/surveys/survey";
 
 export type Hello = { name: string; since: string | null; surveys: string[]; parties: string[] };
@@ -38,13 +38,13 @@ export type PublicParty = {
 const NO_NET = "No connection. Check your internet and try again.";
 
 async function ask<T>(body: object): Promise<T> {
-  const res = await fetch(appUrl("/api/fan"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(apiUrl("/api/fan"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`fan: ${res.status}`);
   return (await res.json()) as T;
 }
 
 // null: this key belongs to nobody on this artist's list.
-export const askHello = (slug: string, key: string) => ask<Hello | null>({ do: "hello", slug, key });
+export const askHello = (funnel: string, slug: string, key: string) => ask<Hello | null>({ do: "hello", funnel, slug, key });
 export const askSurvey = (id: string, key: string | null) => ask<PublicSurvey | null>({ do: "survey", id, key });
 export const askParty = (id: string, key: string | null) => ask<PublicParty | null>({ do: "party", id, key });
 export const askWatch = (id: string, key: string) => ask<{ url: string | null }>({ do: "watch", id, key });

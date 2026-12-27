@@ -3,13 +3,14 @@
 // The right-hand panel. With a block selected: Content / Style / Unlock tabs,
 // built from each block's field list. With nothing selected: page and theme.
 
-import { addressProblem, funnelUrl } from "@/lib/site";
+import { addressProblem, funnelUrl, withoutHttp } from "@/lib/site";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { useState, type Dispatch, type ReactNode } from "react";
+import { useContext, useState, type Dispatch, type ReactNode } from "react";
 import { blockName, REGISTRY } from "@/blocks/registry";
 import { items } from "@/blocks/shared";
 import { toInput, withOffset } from "@/lib/moment";
 import type { Field } from "@/blocks/types";
+import { RootContext } from "./RootContext";
 import { isPixelId, pixelIdFrom } from "@/lib/checks";
 import { findTest, TESTABLE, type VersionKey } from "@/lib/abtest";
 import { parseEmbed } from "@/lib/embeds";
@@ -530,7 +531,7 @@ function UnlockTab({ block, step, dispatch }: { block: Block; step: Step; dispat
 
 // ---------- page and theme (nothing selected) ---------------------------------
 
-// The funnel's own address: jadenwakefield.com/{address}. Typed here, used only
+// The funnel's own address: example.page/mia/{address}. Typed here, used only
 // when "Use this address" is pressed, because a live funnel moves to the new
 // link straight away (the old one stops working).
 function AddressField({ slug, onChange }: { slug: string; onChange: (slug: string) => void }) {
@@ -538,9 +539,10 @@ function AddressField({ slug, onChange }: { slug: string; onChange: (slug: strin
   const [copied, setCopied] = useState(false);
   const clean = text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const problem = clean === slug ? null : addressProblem(clean);
-  const link = (s: string) => funnelUrl(s).replace(/^https?:\/\//, "");
+  const root = useContext(RootContext);
+  const link = (s: string) => withoutHttp(funnelUrl(root, s));
   const copy = () => {
-    const url = funnelUrl(slug);
+    const url = funnelUrl(root, slug);
     navigator.clipboard?.writeText(url.startsWith("/") ? location.origin + url : url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -598,6 +600,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
     { key: "accentText", label: "Button text" },
   ];
   const isFirst = funnel.steps[0]?.id === step.id;
+  const link = withoutHttp(funnelUrl(useContext(RootContext), funnel.slug));
   return (
     <div className="space-y-6">
       <section className="space-y-4">
@@ -605,7 +608,7 @@ function PagePanel({ funnel, step, dispatch }: { funnel: Funnel; step: Step; dis
         <Row label="Page name">
           <input className={input} value={step.name} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { name: e.target.value } })} />
         </Row>
-        <Row label="Web address" help={`${funnelUrl(funnel.slug).replace(/^https?:\/\//, "")}${isFirst ? " (the first page uses the funnel's address)" : `/${step.slug}`}`}>
+        <Row label="Web address" help={`${link}${isFirst ? " (the first page uses the funnel's address)" : `/${step.slug}`}`}>
           <input className={input} value={step.slug} onChange={(e) => dispatch({ type: "updateStep", stepId: step.id, patch: { slug: e.target.value } })} />
         </Row>
       </section>

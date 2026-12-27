@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { loadDraft } from "@/lib/funnels";
+import { loadDraft, myRoot } from "@/lib/funnels";
+import { funnelUrl } from "@/lib/site";
 import { PreviewClient } from "./PreviewClient";
 
 export const metadata: Metadata = { title: "Preview · Funnel Builder", robots: { index: false } };
@@ -18,7 +19,7 @@ export default function PreviewPage({ params }: PageProps<"/edit/[funnelId]/prev
 
 async function PreviewLoader({ params }: { params: PageProps<"/edit/[funnelId]/preview/[stepId]">["params"] }) {
   const { funnelId, stepId } = await params;
-  const draft = await loadDraft(funnelId);
+  const [draft, root] = await Promise.all([loadDraft(funnelId), myRoot()]);
   if (!draft) notFound();
-  return <PreviewClient initial={draft.funnel} stepId={stepId} />;
+  return <PreviewClient initial={draft.funnel} stepId={stepId} link={funnelUrl(root, draft.funnel.slug)} />;
 }

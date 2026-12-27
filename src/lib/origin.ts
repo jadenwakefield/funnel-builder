@@ -1,10 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { isHosting } from "@/lib/hosts";
 import { APP_URL, SITE_URL } from "@/lib/site";
 
-// Public routes that live pages post to (/api/join, /api/track). The page is
-// shown through the artist's own site (SITE_URL), so posts come from there:
-// allow that one site (with or without www), nothing else.
+// Public routes that live pages post to (/api/join, /api/track, /api/fan). Pages on
+// the shared address or an artist's own web address post to that same address. Only
+// the first artist's site (SITE_URL, with or without www) reaches across to the
+// builder, so it's the one other site allowed.
 
 function siteOrigins(): string[] {
   if (!SITE_URL) return [];
@@ -19,15 +21,17 @@ export function cors(request: Request): Record<string, string> {
   return siteOrigins().includes(origin) ? { "access-control-allow-origin": origin, vary: "Origin" } : {};
 }
 
-// Did this post come from a live page: the artist's site, the builder itself,
-// or (on this computer, with neither set) the same host?
+// Did this post come from a live page: the first artist's site, the builder
+// itself, or the address it was sent to? Not from a test copy of the builder on
+// the hosting company's own address: those visits aren't fans.
 export function fromLivePage(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   if (siteOrigins().includes(origin)) return true;
-  if (APP_URL) return origin === new URL(APP_URL).origin;
+  if (APP_URL && origin === new URL(APP_URL).origin) return true;
   try {
-    return new URL(origin).host === request.headers.get("host");
+    const { host, hostname } = new URL(origin);
+    return host === request.headers.get("host") && !(APP_URL && isHosting(hostname));
   } catch {
     return false;
   }

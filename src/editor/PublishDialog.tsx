@@ -5,15 +5,16 @@
 //   live   it's published: the link, ready to copy or open.
 
 import { ArrowRight, Check, Copy, ExternalLink, Lightbulb, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Issue } from "@/lib/checks";
 import { funnelUrl } from "@/lib/site";
 import type { Funnel } from "@/lib/types";
+import { RootContext } from "./RootContext";
 
 export type PublishView = { kind: "check"; thenPublish: boolean } | { kind: "live"; slug: string };
 
-function fullLink(slug: string) {
-  const url = funnelUrl(slug);
+function fullLink(root: string, slug: string) {
+  const url = funnelUrl(root, slug);
   return url.startsWith("/") ? window.location.origin + url : url;
 }
 
@@ -140,7 +141,7 @@ function IssueList({ issues, funnel, onJump, icon }: { issues: Issue[]; funnel: 
 
 function Live({ slug, id }: { slug: string; id: string }) {
   const [copied, setCopied] = useState(false);
-  const link = fullLink(slug);
+  const link = fullLink(useContext(RootContext), slug);
   const copy = () =>
     navigator.clipboard?.writeText(link).then(() => {
       setCopied(true);

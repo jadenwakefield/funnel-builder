@@ -4,6 +4,7 @@ import { createClient, createPublicClient } from "@/lib/supabase/server";
 import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel, Theme } from "@/lib/types";
 import { DEFAULT_THEME } from "@/editor/theme";
+import { pageRoot, type Address, type Where } from "@/lib/site";
 
 // Reads for the signed-in artist (RLS: own rows only) and for visitors
 // (published snapshot only, through get_published_funnel).
@@ -47,28 +48,68 @@ export async function loadDraft(funnelId: string): Promise<DraftResult> {
   };
 }
 
+// The artist's name, from the Hero of the first funnel that has one.
+export const artistIn = (funnels: Funnel[]) =>
+  funnels
+    .flatMap((f) => f.steps.flatMap((s) => allBlocks(s.blocks)))
+    .map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""))
+    .find((n) => n && n !== "Your artist name") ?? "";
+
 // The artist name and look from the funnel they worked on last, so a new one
 // starts out matching.
 export async function lastUsed(): Promise<{ artist: string; look: Partial<Theme> | null }> {
   // The name may be missing from the last one (a links page has none), so look a few back.
   const drafts = (await Promise.all((await listMyFunnels()).slice(0, 4).map((f) => loadDraft(f.id)))).flatMap((d) => (d ? [d.funnel] : []));
   if (drafts.length === 0) return { artist: "", look: null };
-  const names = drafts.flatMap((f) => f.steps.flatMap((s) => allBlocks(s.blocks))).map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""));
   const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = drafts[0].theme;
   return {
-    artist: names.find((n) => n && n !== "Your artist name") ?? "",
+    artist: artistIn(drafts),
     look: { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont },
   };
 }
 
-export async function loadPublished(slug: string): Promise<Funnel | null> {
+// If this code goes online before database update 0020, everyone is still on the
+// first artist's site, and their pages keep working.
+const NOT_YET = "PGRST202"; // no such function
+const BEFORE: Address = { handle: null, host: null, site: true };
+
+// Where the signed-in artist's pages are. The first time, it makes their link
+// name from the name given (or the one they send emails as).
+export async function myAddress(name?: string): Promise<Address> {
   await io();
-  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return null;
-  const { data } = await createPublicClient().rpc("get_published_funnel", { p_slug: slug });
+  const { data, error } = await (await createClient()).rpc("my_address", { p_name: name || null });
+  if (error?.code === NOT_YET) return BEFORE;
+  if (error) throw new Error(`address: ${error.code}`);
+  return data as Address;
+}
+
+export const myRoot = async () => pageRoot(await myAddress());
+
+const withTheme = (f: Funnel, slug: string): Funnel => ({ ...f, slug, theme: { ...DEFAULT_THEME, ...f.theme } });
+
+// The signed-in artist's own funnel, as it is live.
+export async function loadMyLive(funnelId: string): Promise<Funnel | null> {
+  return (await loadDraft(funnelId))?.live ?? null;
+}
+
+// What's at an address, for visitors: a live funnel, or with no slug the
+// artist's newest one. `address` is where that artist's pages are now, which may
+// not be where this visitor looked. Null: nobody has this address.
+export type Found = { funnel: Funnel | null; address: Address };
+
+export async function loadPage(at: Where, slug: string | null): Promise<Found | null> {
+  await io();
+  if (slug !== null && !/^[a-z0-9-]{2,60}$/.test(slug)) return null;
+  const supabase = createPublicClient();
+  const { data, error } = await supabase.rpc("page_at", { p_slug: slug, p_handle: at.handle ?? null, p_host: at.host ?? null });
+  if (error?.code === NOT_YET && slug && !at.handle && !at.host) {
+    const { data: f } = await supabase.rpc("get_published_funnel", { p_slug: slug });
+    return f && { funnel: withTheme(f as Funnel, slug), address: BEFORE };
+  }
+  if (error) throw new Error(`page: ${error.code}`);
   if (!data) return null;
-  const f = data as Funnel;
+  const { funnel, slug: now, address } = data as { funnel: Funnel | null; slug: string; address: Address };
   // The snapshot keeps the address it was published with. If the artist has
-  // changed the address since, the page must use the current one (the one it
-  // was found by): sign-ups (/api/join) and page links look the funnel up by it.
-  return { ...f, slug, theme: { ...DEFAULT_THEME, ...f.theme } };
+  // changed it since, the page's own links must use the current one.
+  return { funnel: funnel && withTheme(funnel, now), address };
 }

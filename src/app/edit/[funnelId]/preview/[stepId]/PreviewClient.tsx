@@ -12,7 +12,7 @@ import { LiveRuntime } from "@/runtime/context";
 import { BlockList, PageRoot } from "@/runtime/RenderPage";
 import { draftChannel } from "@/editor/channel";
 
-export function PreviewClient({ initial, stepId }: { initial: Funnel; stepId: string }) {
+export function PreviewClient({ initial, stepId, link }: { initial: Funnel; stepId: string; link: string }) {
   const router = useRouter();
   const [funnel, setFunnel] = useState(initial);
 
@@ -38,7 +38,7 @@ export function PreviewClient({ initial, stepId }: { initial: Funnel; stepId: st
           Back to the editor
         </Link>
       </div>
-      <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview>
+      <LiveRuntime funnel={funnel} step={step} link={link} onGoToStep={goToStep} isPreview>
         <PageRoot theme={funnel.theme} className="flex-1">
           <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
         </PageRoot>

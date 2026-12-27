@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { runAlerts } from "@/lib/alerts/run";
 import { telegramConfig } from "@/lib/alerts/telegram";
+import { recheckDomains } from "@/lib/domains/run";
 import { queueReminders } from "@/lib/events/run";
 import { mailBase, runQueue } from "@/lib/mail/run";
 import { mailConfig } from "@/lib/mail/transport";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   if (!open && (secret.length < 32 || !timingSafeEqual(hash(given), hash(secret)))) return new Response("No", { status: 401 });
   const base = mailBase(request);
   await queueReminders(base); // listening parties: the day before, and an hour before
-  const [mail, alerts] = await Promise.all([runQueue(base), runAlerts(base)]);
+  // Are artists' own web addresses still pointing here (docs/ADDRESSES.md)?
+  const [mail, alerts] = await Promise.all([runQueue(base), runAlerts(base), recheckDomains()]);
   return Response.json({ ...mail, alerts });
 }

@@ -207,7 +207,7 @@ What we do differently: unlocks are a setting on every block (GHL has nothing li
 1. The editor saves to the step's **draft**.
 2. **Publish** checks the funnel (slugs set, buttons and forms point at real steps, locks point at blocks that exist), copies the whole draft (name, theme, every step) into `funnels.published`, and keeps a copy in `funnel_versions`. Draft edits, including deleting a page, never touch the live funnel until the next publish.
 3. Visitors only see published content. Unpublish takes it offline.
-4. **URLs**: `/f/{funnel-slug}` and `/f/{funnel-slug}/{step-slug}`. Later: the owner's own domain.
+4. **URLs**: `/f/{funnel-slug}` and `/f/{funnel-slug}/{step-slug}`. Every artist but the first has their own links, or their own domain: `docs/ADDRESSES.md` (27 Dec).
 5. Public pages are server-rendered from the published JSON, with small client parts for embeds, locks, forms and countdowns.
 6. **Visitor numbers** (no personal data): a random visitor id cookie and events (`view`, `unlock`, `click`, `signup`, `confirm`, `gift`, later `purchase`).
 

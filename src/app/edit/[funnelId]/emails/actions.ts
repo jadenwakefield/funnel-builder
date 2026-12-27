@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { builderBase } from "@/app/connections/origin";
-import { loadDraft, loadPublished } from "@/lib/funnels";
+import { loadDraft, loadPage, myAddress } from "@/lib/funnels";
 import { renderMail } from "@/lib/mail/render";
 import { canSend, mailLog, runQueue, sendDirect } from "@/lib/mail/run";
 import { asMail, cleanEmails, giftIn, problems, type SequenceEmail } from "@/lib/mail/sequence";
@@ -52,11 +52,11 @@ export async function goLive(funnelId: string, version: number): Promise<Result>
   if (!sequence?.draft.length) return { ok: false, error: REASONS["no emails"] };
   const first = problems(sequence.draft, surveys.map(asked))[0];
   if (first) return { ok: false, error: `Email ${first.number}: ${first.problem}` };
-  const base = await builderBase();
+  const [base, { host }] = await Promise.all([builderBase(), myAddress()]);
   // A button to a funnel page that isn't live, or has moved, would take fans nowhere.
   for (const [i, e] of sequence.draft.entries()) {
-    const to = pageIn(e.button_url, base);
-    const page = to && (await loadPublished(to.slug));
+    const to = pageIn(e.button_url, base, host);
+    const page = to && (await loadPage(to.at, to.slug))?.funnel;
     if (to && (!page || (to.step && !page.steps.some((s) => s.slug === to.step)))) {
       return { ok: false, error: `Email ${i + 1}: its button goes to a page that isn't live. Publish your funnel first, or change the link.` };
     }

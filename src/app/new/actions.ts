@@ -5,8 +5,9 @@ import { builderBase } from "@/app/connections/origin";
 import { pointAt, type Kit } from "@/editor/extras";
 import { LONGEST_ABOUT, suitTo } from "@/lib/ai/write";
 import { cleanParty } from "@/lib/events/event";
+import { myRoot } from "@/lib/funnels";
 import { cleanEmails } from "@/lib/mail/sequence";
-import { SITE_URL } from "@/lib/site";
+import { funnelUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { cleanQuestions, surveyUrl } from "@/lib/surveys/survey";
 
@@ -77,7 +78,8 @@ export async function makeFunnel(kit: Kit): Promise<Made> {
     // The address may have changed to one that was free.
     const { data: f } = await db.from("funnels").select("slug").eq("id", made.id).single();
     const base = await builderBase();
-    const pages = SITE_URL ? `${SITE_URL}/${f?.slug}` : `${base}/f/${f?.slug}`;
+    const url = funnelUrl(await myRoot(), f?.slug ?? "");
+    const pages = url.startsWith("/") ? base + url : url;
     const draft = cleanEmails(pointAt(emails, { survey: surveyId, surveyUrl: surveyId && surveyUrl(base, surveyId), pages }));
     const { error } = f && draft ? await db.rpc("email_sequence_save", { p_funnel_id: made.id, p_emails: draft, p_version: 0 }) : { error: true };
     if (error) {

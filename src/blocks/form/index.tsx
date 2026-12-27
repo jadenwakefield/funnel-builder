@@ -9,7 +9,7 @@ import type { Block } from "@/lib/types";
 import { suggestEmail } from "@/lib/email";
 import { WELCOME, WELCOME_PLAIN } from "@/lib/mail/welcome";
 import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
-import { appUrl } from "@/lib/site";
+import { apiUrl } from "@/lib/site";
 import { track as tellMeta } from "@/unlock/ui/Pixel";
 
 const THANKS = "You're in. Thanks for joining.";
@@ -94,10 +94,11 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
     if (!rt.isPreview) {
       setSending(true);
       try {
-        const res = await fetch(appUrl("/api/join"), {
+        const res = await fetch(apiUrl("/api/join"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
+            funnel: rt.funnel.id,
             slug: rt.funnel.slug,
             stepId: rt.step.id,
             formId: block.id,

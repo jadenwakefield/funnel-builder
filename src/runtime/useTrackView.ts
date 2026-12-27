@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { sourceOf } from "@/lib/analytics/source";
 import { nextVisit, type Action, type VisitMark } from "@/lib/analytics/stats";
-import { appUrl } from "@/lib/site";
+import { apiUrl } from "@/lib/site";
 
 // Visit analytics for a live funnel page (never the editor's preview).
 // On open: one "view", with where the fan came from (source.ts). Then what they
@@ -50,7 +50,7 @@ function touchVisit(funnelId: string): VisitMark {
 
 // Plain text, so there's no CORS check before it and sendBeacon accepts it.
 function send(data: object, beacon: boolean) {
-  const url = appUrl("/api/track");
+  const url = apiUrl("/api/track");
   const body = JSON.stringify(data);
   if (beacon && navigator.sendBeacon?.(url, body)) return Promise.resolve();
   return fetch(url, { method: "POST", body, keepalive: true, credentials: "omit" }).then(

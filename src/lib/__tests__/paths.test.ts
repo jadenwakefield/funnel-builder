@@ -115,15 +115,26 @@ test("party emails say when, keep {name} for later, and only store what the arti
 });
 
 test("only links to funnel pages say which fan came back", () => {
-  const site = "https://artist.test";
-  const mark = (t: string) => markPageLinks(t, "https://app.test", "m=1", site);
+  const urls = { app: "https://app.test", site: "https://artist.test", links: "https://links.test" };
+  const none = { app: "", site: "", links: "" };
+  const mark = (t: string, host?: string) => markPageLinks(t, "https://app.test", "m=1", host, urls);
   assert.equal(mark("https://artist.test/pass/backstage"), "https://artist.test/pass/backstage?m=1");
   assert.equal(mark("Go to https://artist.test/pass."), "Go to https://artist.test/pass?m=1.");
   assert.equal(mark("https://artist.test/pass?a=2&m=9"), "https://artist.test/pass?a=2&m=1");
   for (const other of ["https://artist.test/privacy", "https://artist.test/photo.jpg", "https://other.test/pass", "https://artist.test"]) assert.equal(mark(other), other);
-  assert.deepEqual(pageIn("https://artist.test/Pass/backstage?x=1", "", site), { slug: "pass", step: "backstage" });
-  assert.deepEqual(pageIn("http://localhost:3000/f/pass", "http://localhost:3000", ""), { slug: "pass", step: null });
-  for (const other of ["https://artist.test/privacy", "https://artist.test.evil.test/pass", "https://open.spotify.com/a/b", ""]) assert.equal(pageIn(other, "", site), null, other);
+  // Link names, and the artist's own web address (only theirs).
+  assert.equal(mark("https://links.test/mia/pass/backstage"), "https://links.test/mia/pass/backstage?m=1");
+  assert.equal(mark("https://app.test/a/mia/pass"), "https://app.test/a/mia/pass?m=1");
+  assert.equal(mark("https://fans.mia.test/pass", "fans.mia.test"), "https://fans.mia.test/pass?m=1");
+  for (const other of ["https://fans.mia.test/pass", "https://links.test/mia", "https://links.test/mia/privacy"]) assert.equal(mark(other), other);
+  const find = (url: string, host?: string) => pageIn(url, "https://app.test", host, urls);
+  assert.deepEqual(find("https://artist.test/Pass/backstage?x=1"), { at: {}, slug: "pass", step: "backstage" });
+  assert.deepEqual(find("https://links.test/Mia/pass"), { at: { handle: "mia" }, slug: "pass", step: null });
+  assert.deepEqual(find("https://app.test/a/mia/pass/two/"), { at: { handle: "mia" }, slug: "pass", step: "two" });
+  assert.deepEqual(find("https://fans.mia.test/pass", "fans.mia.test"), { at: { host: "fans.mia.test" }, slug: "pass", step: null });
+  assert.deepEqual(pageIn("http://localhost:3000/f/pass", "http://localhost:3000", null, none), { at: {}, slug: "pass", step: null });
+  assert.deepEqual(pageIn("http://localhost:3000/a/mia/pass", "http://localhost:3000", null, none), { at: { handle: "mia" }, slug: "pass", step: null });
+  for (const other of ["https://artist.test/privacy", "https://artist.test.evil.test/pass", "https://fans.mia.test/pass", "https://links.test/mia", "https://open.spotify.com/a/b", ""]) assert.equal(find(other), null, other);
 });
 
 const slot = (text: string, max = 2000): Slot => ({ id: "a", what: "", text, max });

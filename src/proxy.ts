@@ -1,18 +1,36 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { fanPath, HOST_ENV, visitOf } from "@/lib/hosts";
+import { AT_ROOT } from "@/fan/at";
+import { APP_URL } from "@/lib/site";
 
-// Runs before every page (Next 16 calls middleware "proxy"). Keeps the
-// Supabase session fresh and sends signed-out visitors to /login.
-// Public: sign-in, the magic-link callback, live funnels at /f/..., fan
+// Runs before every page (Next 16 calls middleware "proxy"). On the address
+// artists' links share, and on artists' own web addresses, it opens fan pages
+// and nothing else (src/lib/hosts.ts). On the builder's own address it keeps
+// the Supabase session fresh and sends signed-out visitors to /login.
+// Public: sign-in, the magic-link callback, live funnels at /f/... and /a/..., fan
 // sign-ups (/api/join), visit analytics (/api/track), unsubscribe links (/u/...),
 // fan surveys (/s/...), listening parties (/e/...) and what a live page asks about its fan (/api/fan).
 // /media: photos in public/media (any letter case, e.g. ".JPG").
 // /api/stripe/connect-webhook: Stripe's calls (checked by signature instead).
 // /api/telegram: what people write to the alerts bot (checked by Telegram's secret header).
 // /api/email: Resend reports, the sending timer and one-press unsubscribe (each checks its own key).
-const PUBLIC_PATHS = ["/login", "/auth", "/f", "/u", "/s", "/e", "/api/join", "/api/fan", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook", "/api/telegram", "/api/email"];
+const PUBLIC_PATHS = ["/login", "/auth", "/f", "/a", "/u", "/s", "/e", "/api/join", "/api/fan", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook", "/api/telegram", "/api/email"];
 
 export async function proxy(request: NextRequest) {
+  // Only this file may say a page was opened at an artist's address.
+  request.headers.delete(AT_ROOT);
+  const visit = visitOf(request.headers.get("host"), HOST_ENV);
+  if (visit.kind !== "builder") {
+    const to = fanPath(visit, request.nextUrl.pathname);
+    if (to === "pass") return NextResponse.next({ request });
+    if (!to) return APP_URL && request.nextUrl.pathname === "/" ? NextResponse.redirect(APP_URL) : new NextResponse("Not found", { status: 404 });
+    const url = request.nextUrl.clone();
+    url.pathname = to;
+    request.headers.set(AT_ROOT, "1");
+    return NextResponse.rewrite(url, { request });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {

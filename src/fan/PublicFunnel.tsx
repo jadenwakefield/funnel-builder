@@ -1,6 +1,5 @@
 "use client";
 
-import { funnelPath } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { findTest, keepVersion, keptVersion, showPage, withVersion, type VersionKey } from "@/lib/abtest";
@@ -28,7 +27,11 @@ function useVersion(testId: string | undefined, picked: VersionKey): VersionKey 
   return version;
 }
 
-export function PublicFunnel({ funnel: published, stepId, version: picked }: { funnel: Funnel; stepId: string; version: VersionKey }) {
+// base: this funnel's address where the fan is now, for moving between its pages.
+// link: the address to share. privacy: the artist's privacy page.
+type Props = { funnel: Funnel; stepId: string; version: VersionKey; base: string; link: string; privacy: string };
+
+export function PublicFunnel({ funnel: published, stepId, version: picked, base, link, privacy }: Props) {
   const test = useMemo(() => findTest(published), [published]);
   const testId = test?.block.test.id;
   const version = useVersion(testId, picked);
@@ -44,12 +47,12 @@ export function PublicFunnel({ funnel: published, stepId, version: picked }: { f
   const goToStep = useCallback(
     (id: string, replace?: boolean) => {
       const to = funnel.steps.find((s) => s.id === id);
-      if (to) router[replace ? "replace" : "push"](to === funnel.steps[0] ? funnelPath(funnel.slug) : funnelPath(funnel.slug, to.slug));
+      if (to) router[replace ? "replace" : "push"](to === funnel.steps[0] ? base : `${base}/${to.slug}`);
     },
-    [funnel, router],
+    [funnel, base, router],
   );
   return (
-    <LiveRuntime funnel={funnel} step={step} onGoToStep={goToStep} isPreview={false} version={version} track={track}>
+    <LiveRuntime funnel={funnel} step={step} link={link} onGoToStep={goToStep} isPreview={false} version={version} track={track}>
       {/* Meta counts each page itself, moves between pages included. */}
       <Pixel id={funnel.theme.pixelId ?? ""} />
       <PageRoot theme={funnel.theme} className="min-h-dvh">
@@ -57,6 +60,11 @@ export function PublicFunnel({ funnel: published, stepId, version: picked }: { f
         <div key={step.id} className="fb-fade">
           <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
         </div>
+        <p className="mt-10 text-center text-xs text-[var(--fb-muted)]">
+          <a href={privacy} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
+            Privacy
+          </a>
+        </p>
       </PageRoot>
     </LiveRuntime>
   );

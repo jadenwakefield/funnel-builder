@@ -1,7 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { listMyFunnels, loadPublished, type FunnelSummary } from "@/lib/funnels";
+import { listMyFunnels, loadMyLive, type FunnelSummary } from "@/lib/funnels";
 import { daysOf, pathOf, pressesOf, sourcesOf, testOf, todayIn, type ActionRow, type DayRow, type SourceRow, type TestRow } from "./report";
 import { funnelNumbers, rangeStart, type FunnelNumbers, type Range, type SignupRow, type StatRow, type StepInfo } from "./stats";
 
@@ -22,7 +22,7 @@ export async function loadDetail(funnel: FunnelSummary, range: Range, zone: stri
     supabase.rpc("funnel_action_stats", { p_since: since }).eq("funnel_id", funnel.id),
     supabase.rpc("funnel_days", { p_since: since, p_tz: zone }).eq("funnel_id", funnel.id),
     supabase.rpc("funnel_tests", { p_funnel_id: funnel.id }), // database update 0010
-    funnel.publishedAt ? loadPublished(funnel.slug) : null,
+    funnel.publishedAt ? loadMyLive(funnel.id) : null,
   ]);
   const actionRows = (actions.data ?? []) as ActionRow[];
   return {

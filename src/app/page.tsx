@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
-import { listMyFunnels } from "@/lib/funnels";
+import { listMyFunnels, myRoot } from "@/lib/funnels";
 import { isAdmin } from "@/lib/mail/admin";
 import { myUnread } from "@/lib/mail/inboxStore";
-import { funnelUrl } from "@/lib/site";
+import { funnelUrl, withoutHttp } from "@/lib/site";
 import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
 
@@ -89,7 +89,7 @@ export default function Home() {
 }
 
 async function FunnelList() {
-  const funnels = await listMyFunnels();
+  const [funnels, root] = await Promise.all([listMyFunnels(), myRoot()]);
   if (funnels.length === 0) return <p className="text-sm text-zinc-600">No funnels yet. Make your first one above.</p>;
   return (
     <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">
@@ -102,8 +102,8 @@ async function FunnelList() {
             {f.publishedAt ? "Live" : "Draft"}
           </span>
           {f.publishedAt && (
-            <a href={funnelUrl(f.slug)} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
-              {funnelUrl(f.slug).replace(/^https?:\/\//, "")}
+            <a href={funnelUrl(root, f.slug)} target="_blank" rel="noopener" className="text-sm text-blue-700 hover:underline">
+              {withoutHttp(funnelUrl(root, f.slug))}
             </a>
           )}
           {f.publishedAt && (

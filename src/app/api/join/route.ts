@@ -7,6 +7,7 @@ import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
 import { welcomeFor } from "@/lib/mail/welcome";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isId } from "@/lib/surveys/survey";
 import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel } from "@/lib/types";
 
@@ -49,7 +50,6 @@ export async function POST(request: Request) {
   if (!body) return fail("That didn't come through. Try again.");
   if (text(body.company, 200)) return Response.json({ ok: true }, { headers }); // honeypot: pretend it worked
 
-  const slug = text(body.slug, 60);
   const stepId = text(body.stepId, 36);
   const formId = text(body.formId, 40);
   const email = text(body.email, 254).toLowerCase();
@@ -61,7 +61,9 @@ export async function POST(request: Request) {
   if (!admin) return fail("Sign-up isn't working right now. Try again soon.", 503);
 
   // The live copy of the funnel, to find the form and the consent line it shows.
-  const { data: funnel } = await admin.rpc("get_published_funnel", { p_slug: slug });
+  // By its address: a page opened before it knew its id, or a database without update 0020 yet.
+  const byId = isId(body.funnel) ? await admin.rpc("published_by_id", { p_funnel: body.funnel }) : null;
+  const { data: funnel } = byId && byId.error?.code !== "PGRST202" ? byId : await admin.rpc("get_published_funnel", { p_slug: text(body.slug, 60) });
   // In an A/B test, the version this fan saw: the consent saved must be the line they read.
   const f = funnel ? withVersion(funnel as Funnel, body.version === "b" ? "b" : "a") : null;
   const step = f?.steps.find((s) => s.id === stepId);
