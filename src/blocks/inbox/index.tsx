@@ -1,7 +1,7 @@
 import { ArrowRight, BadgeCheck as Icon, Check } from "lucide-react";
 import { useRuntime, type Fan, type Runtime } from "@/runtime/context";
 import type { Block, Props } from "@/lib/types";
-import { GiftButton } from "../form";
+import { GiftButton, MailedNote } from "../form";
 import type { BlockDef } from "../types";
 import { str } from "../shared";
 
@@ -27,7 +27,7 @@ function sourceForm(rt: Runtime): { formId: string; stepId: string } | null {
   return first;
 }
 
-const SAMPLE = { email: "fan@gmail.com", name: "Sam" };
+const SAMPLE = { email: "fan@gmail.com", name: "Sam", mailed: true };
 
 export const inbox: BlockDef = {
   type: "inbox",
@@ -111,6 +111,7 @@ export function InboxView({
           Wrong email? Change it
         </button>
       )}
+      <MailedNote fan={fan} />
 
       {extra && (
         <a

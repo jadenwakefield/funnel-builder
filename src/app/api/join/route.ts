@@ -91,9 +91,15 @@ export async function POST(request: Request) {
   after(() => runAlerts(mailBase(request))); // tells the artist's phone (docs/ALERTS.md)
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
 
+  // Whether an email is on its way to them, so the page can say where to look.
+  let mailed = false;
+
   // Joining on a page with a listening party saves their spot too.
   for (const b of allBlocks(step.blocks)) {
-    if (b.type === "party" && (await saveSpotFor(b.props.party, out.token, mailBase(request))).mailed) after(() => runQueue(mailBase(request)));
+    if (b.type === "party" && (await saveSpotFor(b.props.party, out.token, mailBase(request))).mailed) {
+      mailed = true;
+      after(() => runQueue(mailBase(request)));
+    }
   }
 
   // The fan is saved and has their gift on the page, whatever happens here.
@@ -104,14 +110,17 @@ export async function POST(request: Request) {
     if (joined.error) mailLog("sequence_join_failed", { code: joined.error.code });
     else if (joined.data !== "off") {
       if (joined.data !== "limit") after(() => runQueue(mailBase(request)));
-      return Response.json({ ok: true, token: out.token, gift }, { headers });
+      return Response.json({ ok: true, token: out.token, gift, mailed: mailed || joined.data === "started" }, { headers });
     }
   }
   const mail = canSend() ? welcomeFor(form.props, gift) : null;
   if (mail) {
     const queued = await admin.rpc("email_welcome", { p_token: out.token, p_subject: mail.subject, p_body: mail.body, p_button_label: mail.buttonLabel, p_button_url: mail.buttonUrl });
     if (queued.error) mailLog("welcome_failed", { code: queued.error.code });
-    else if (queued.data) after(() => runQueue(mailBase(request)));
+    else if (queued.data) {
+      mailed = true;
+      after(() => runQueue(mailBase(request)));
+    }
   }
-  return Response.json({ ok: true, token: out.token, gift }, { headers });
+  return Response.json({ ok: true, token: out.token, gift, mailed }, { headers });
 }
