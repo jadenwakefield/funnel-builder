@@ -35,7 +35,7 @@ export default function FinishSignIn() {
   }, []);
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-zinc-100 px-4 font-sans text-sm text-zinc-600">
+    <main data-app className="grid min-h-dvh place-items-center bg-background px-4 font-sans text-sm text-muted-foreground">
       <p role="status">Signing you in…</p>
     </main>
   );

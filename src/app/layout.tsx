@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Archivo, Geist, Geist_Mono, Inter, Playfair_Display } from "next/font/google";
 import { APP_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -21,6 +21,11 @@ const display = Playfair_Display({
   weight: ["500"],
 });
 
+// The Artist OS fonts, for the artists' own pages. Not loaded ahead: a fan's page
+// never uses them, so a fan never downloads them.
+const dsSans = Inter({ variable: "--ds-sans", subsets: ["latin"], display: "swap", preload: false });
+const dsDisplay = Archivo({ variable: "--ds-display", subsets: ["latin"], axes: ["wdth"], display: "swap", preload: false });
+
 export const metadata: Metadata = {
   title: "Funnel Builder",
   description: "Build funnel pages from blocks, publish them and collect opted-in emails.",
@@ -33,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-AU"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} ${dsSans.variable} ${dsDisplay.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

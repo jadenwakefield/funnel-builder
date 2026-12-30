@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkDomain, dnsOf, mainDomain, readHost, recordFor, type Hosting, type Resolver } from "../domains/domain.ts";
+import { netlifyHosting } from "../domains/netlify.ts";
 import { vercelHosting } from "../domains/vercel.ts";
 import { fanPath, visitOf } from "../hosts.ts";
 import { pageRoot } from "../site.ts";
@@ -23,6 +24,15 @@ test("which address a visitor came through", () => {
   assert.deepEqual(visitOf("Fans.Mia.test", LIVE), { kind: "own", host: "fans.mia.test" });
   // As it is online today, with none of the new settings: always the builder.
   for (const h of ["fans.first.test", "first.test", "fans.mia.test"]) assert.equal(kind(h, { NEXT_PUBLIC_APP_URL: LIVE.NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SITE_URL: LIVE.NEXT_PUBLIC_SITE_URL }), "builder", h);
+});
+
+test("after the shared address changes, the old ones still work", () => {
+  const now = { ...LIVE, NEXT_PUBLIC_LINKS_URL: "https://new.test", OLD_LINKS_HOSTS: "links.test, https://Older.test/" };
+  for (const h of ["new.test", "links.test", "www.links.test", "older.test:443"]) assert.equal(visitOf(h, now).kind, "links", h);
+  assert.equal(visitOf("fans.mia.test", now).kind, "own");
+  assert.equal(visitOf("fans.first.test", now).kind, "builder");
+  // Nobody can connect one as their own.
+  for (const h of ["mia.links.test", "a.older.test", "a.new.test"]) assert.match((readHost(h, now) as { problem: string }).problem, /somebody else/, h);
 });
 
 test("an artist's address opens fan pages and nothing else", () => {
@@ -55,8 +65,9 @@ test("the address an artist types", () => {
   assert.deepEqual(read("music.mia.com.au"), { host: "music.mia.com.au" });
   assert.deepEqual(read("fans.beyoncé.com"), { host: "fans.xn--beyonc-gva.com" });
   const why = (t: string) => (read(t) as { problem: string }).problem;
-  for (const t of ["mia.com", "www.mia.com"]) assert.match(why(t), /like fans\.mia\.com/, t);
-  assert.match(why("mia.com.au"), /like fans\.mia\.com\.au/);
+  // Just their domain: their main website is never touched.
+  for (const t of ["mia.com", "www.mia.com", "https://Mia.com/about"]) assert.deepEqual(read(t), { host: "fans.mia.com" }, t);
+  assert.deepEqual(read("mia.com.au"), { host: "fans.mia.com.au" });
   for (const t of ["", "mia", "my song", "127.0.0.1", "a.b.netlify.app", "x.localhost", "-a.mia.com", "http://"]) assert.match(why(t), /doesn't look like/, t);
   for (const t of ["fans.first.test", "x.first.test", "mia.links.test", "a.connect.links.test"]) assert.match(why(t), /somebody else/, t);
   assert.equal(mainDomain("a.b.mia.co.nz"), "mia.co.nz");
@@ -127,4 +138,67 @@ test("what we ask Vercel", async () => {
   assert.equal(await fake([[200, { misconfigured: false }], [0, null]]).ready("fans.mia.com"), false); // no padlock yet
   assert.equal(await fake([[404, {}]]).remove("fans.mia.com"), true);
   assert.equal(await fake([[500, {}]]).remove("fans.mia.com"), false);
+});
+
+test("Netlify: nobody else's address is ever dropped", async () => {
+  const env = { NETLIFY_DOMAINS_TOKEN: "t", SITE_ID: "s1" };
+  assert.equal(netlifyHosting({ SITE_ID: "s1" }), null);
+  assert.equal(netlifyHosting({ NETLIFY_DOMAINS_TOKEN: "t" }), null);
+
+  // A pretend Netlify that keeps a list, like the real one.
+  const netlify = (aliases: string[] | null, { read = 200, save = 200, cert = ["app.test"] as string[] | null, padlock = true } = {}) => {
+    const it = { aliases, calls: [] as string[] };
+    const hosting = netlifyHosting(env, (async (url: URL | string, init?: RequestInit) => {
+      const u = new URL(url);
+      const ours = u.hostname === "api.netlify.com";
+      assert.equal((init?.headers as Record<string, string> | undefined)?.authorization, ours ? "Bearer t" : undefined, "the token only goes to Netlify");
+      it.calls.push(`${init?.method} ${ours ? u.pathname.replace("/api/v1/sites/s1", "") || "/" : u.host}`);
+      if (!ours) {
+        if (!padlock) throw new Error("certificate");
+        return new Response(null, { status: 404 });
+      }
+      if (u.pathname.endsWith("/ssl") && init?.method === "GET") return cert ? Response.json({ domains: cert }) : Response.json({}, { status: 404 });
+      if (init?.method === "POST") return Response.json({});
+      if (init?.method === "GET") return Response.json(read === 200 ? { id: "s1", domain_aliases: it.aliases } : {}, { status: read });
+      if (save === 200) it.aliases = (JSON.parse(String(init?.body)) as { domain_aliases: string[] }).domain_aliases;
+      return Response.json({}, { status: save });
+    }) as typeof fetch)!;
+    return Object.assign(it, { hosting });
+  };
+
+  let n = netlify(["links.test", "fans.leo.com"]);
+  assert.deepEqual(await n.hosting.add("fans.mia.com"), { ok: true, extra: null });
+  assert.deepEqual(n.aliases, ["links.test", "fans.leo.com", "fans.mia.com"]);
+  assert.equal((await n.hosting.add("fans.mia.com")).ok, true); // again: nothing to save
+  assert.equal(n.calls.filter((c) => c.startsWith("PATCH")).length, 1);
+  assert.equal(await n.hosting.remove("fans.leo.com"), true);
+  assert.deepEqual(n.aliases, ["links.test", "fans.mia.com"]);
+  await n.hosting.keep!(["fans.mia.com", "fans.leo.com"]);
+  assert.deepEqual(n.aliases, ["links.test", "fans.mia.com", "fans.leo.com"]);
+
+  n = netlify(null); // the first one ever
+  assert.equal((await n.hosting.add("fans.mia.com")).ok, true);
+  assert.deepEqual(n.aliases, ["fans.mia.com"]);
+
+  // The list couldn't be read: save nothing, or everyone would lose theirs.
+  n = netlify(["fans.leo.com"], { read: 500 });
+  assert.equal((await n.hosting.add("fans.mia.com")).ok, false);
+  assert.equal(await n.hosting.remove("fans.leo.com"), false);
+  assert.deepEqual(n.calls, ["GET /", "GET /"]);
+
+  assert.equal((await netlify([], { save: 422 }).hosting.add("fans.mia.com")).ok, false);
+  const full = netlify(Array.from({ length: 95 }, (_, i) => `fans.a${i}.com`));
+  assert.equal((await full.hosting.add("fans.mia.com")).ok, false);
+  assert.equal(await full.hosting.remove("fans.a1.com"), true);
+
+  assert.equal(await netlify([]).hosting.ready("fans.mia.com"), true);
+  n = netlify([], { padlock: false });
+  assert.equal(await n.hosting.ready("fans.mia.com"), false);
+  assert.deepEqual(n.calls, ["HEAD fans.mia.com", "GET /ssl", "POST /ssl/renew"]);
+  n = netlify([], { padlock: false, cert: null });
+  await n.hosting.ready("fans.mia.com");
+  assert.equal(n.calls.at(-1), "POST /ssl");
+  n = netlify([], { padlock: false, cert: ["fans.mia.com"] }); // made, still arriving: don't ask twice
+  await n.hosting.ready("fans.mia.com");
+  assert.deepEqual(n.calls, ["HEAD fans.mia.com", "GET /ssl"]);
 });

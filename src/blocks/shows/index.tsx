@@ -54,7 +54,7 @@ export const shows: BlockDef = {
     const all = items(p.shows)
       .map((s) => ({ date: str(s.date), city: str(s.city).trim(), venue: str(s.venue).trim(), link: str(s.link).trim(), status: str(s.status, "sale") }))
       .filter((s) => s.city || s.venue || s.date);
-    if (all.length === 0) return <Placeholder>Add your shows in the settings.</Placeholder>;
+    if (all.length === 0) return <Placeholder rows>Add your shows in the settings.</Placeholder>;
     const next = upcoming(all, rt.state.now);
     return (
       <section className="text-left">

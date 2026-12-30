@@ -3,6 +3,7 @@ import { promises as dns } from "node:dns";
 import { domainTarget, HOST_ENV } from "@/lib/hosts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkDomain, dnsOf, type Checked, type Hosting } from "./domain";
+import { netlifyHosting } from "./netlify";
 import { vercelHosting } from "./vercel";
 
 export function domainLog(event: string, more: Record<string, unknown> = {}) {
@@ -12,7 +13,8 @@ export function domainLog(event: string, more: Record<string, unknown> = {}) {
 // Null while artists can't connect their own web addresses on this builder yet.
 export function domains(): { target: string; hosting: Hosting } | null {
   const target = domainTarget(HOST_ENV);
-  const hosting = vercelHosting(process.env, fetch, (event, status) => domainLog(event, { status }));
+  const log = (event: string, status?: number) => domainLog(event, { status });
+  const hosting = netlifyHosting(process.env, fetch, log) ?? vercelHosting(process.env, fetch, log);
   return target && hosting ? { target, hosting } : null;
 }
 
@@ -56,13 +58,16 @@ export async function recheckDomains(): Promise<void> {
   if (!on || !db) return;
   const { data, error } = await db.rpc("domains_due", { p_limit: 50 });
   if (error) return domainLog("due_failed", { code: error.code });
+  const here: string[] = [];
   await Promise.all(
     (data as { artist_id: string; host: string; code: string }[]).map(async (d) => {
       const now = await dnsOf(d.host, d.code, on.target, resolver);
       if (now === "unsure") return;
-      if (now !== "right") domainLog("missing", { artist: d.artist_id });
+      if (now === "right") here.push(d.host);
+      else domainLog("missing", { artist: d.artist_id });
       const saved = await db.rpc("domain_checked", { p_artist: d.artist_id, p_host: d.host, p_ok: now === "right" });
       if (saved.error) domainLog("save_failed", { code: saved.error.code });
     }),
   );
+  await on.hosting.keep?.(here);
 }

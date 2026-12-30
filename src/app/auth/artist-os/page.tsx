@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Door } from "@/components/shell/door";
+import { Button } from "@/components/ui/button";
 import type { EnterResult, StopReason } from "@/lib/artist-os/enter";
 
 // Artist OS sends the artist here with a signed pass after the # in the
@@ -55,52 +57,39 @@ export default function FromArtistOs() {
 
   if (view.name === "working") {
     return (
-      <main className="grid min-h-dvh place-items-center bg-zinc-100 px-4 font-sans text-sm text-zinc-600">
+      <main data-app className="grid min-h-dvh place-items-center bg-background px-4 font-sans text-sm text-muted-foreground">
         <p role="status">Signing you in…</p>
       </main>
     );
   }
+  if (view.name === "switch") {
+    return (
+      <Door title="Switch accounts?" body={`You're signed in as ${view.current}. Artist OS wants to sign you in as ${view.next}.`}>
+        <div className="mt-8 space-y-2.5">
+          <Button
+            size="lg"
+            className="h-auto min-h-11 w-full font-semibold break-words whitespace-normal"
+            onClick={() => {
+              setView({ name: "working" });
+              void send(view.pass, true).then((result) => show(view.pass, result));
+            }}
+          >
+            Switch to {view.next}
+          </Button>
+          {/* A full page load on purpose: it clears the pass from memory. */}
+          <Button size="lg" variant="outline" className="h-auto min-h-11 w-full break-words whitespace-normal" onClick={() => window.location.replace("/")}>
+            Stay as {view.current}
+          </Button>
+        </div>
+      </Door>
+    );
+  }
   return (
-    <main className="grid min-h-dvh place-items-center bg-zinc-100 px-4 font-sans text-zinc-900">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-sm">
-        {view.name === "switch" ? (
-          <>
-            <h1 className="text-xl font-semibold">Switch accounts?</h1>
-            <p className="mt-2 text-sm break-words text-zinc-700">
-              You&apos;re signed in as <strong>{view.current}</strong>. Artist OS wants to sign you in as <strong>{view.next}</strong>.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setView({ name: "working" });
-                void send(view.pass, true).then((result) => show(view.pass, result));
-              }}
-              className="mt-5 w-full rounded-md bg-blue-600 px-3 py-2.5 text-sm font-semibold break-words text-white"
-            >
-              Switch to {view.next}
-            </button>
-            {/* A full page load on purpose: it clears the pass from memory. */}
-            <button
-              type="button"
-              onClick={() => window.location.replace("/")}
-              className="mt-2 w-full rounded-md border border-zinc-300 px-3 py-2.5 text-sm font-semibold break-words text-zinc-800 hover:bg-zinc-50"
-            >
-              Stay as {view.current}
-            </button>
-          </>
-        ) : (
-          <>
-            <h1 className="text-xl font-semibold">Couldn&apos;t sign you in</h1>
-            <p className="mt-2 text-sm text-zinc-700" role="alert">
-              {MESSAGES[view.reason]}
-            </p>
-            {/* A plain link: a full page load. */}
-            <a href="/login" className="mt-5 inline-block text-sm font-medium text-blue-700 hover:underline">
-              Sign in with your email instead
-            </a>
-          </>
-        )}
-      </div>
-    </main>
+    <Door title="Couldn't sign you in" body={<span role="alert">{MESSAGES[view.reason]}</span>}>
+      {/* A plain link: a full page load. */}
+      <a href="/login" className="mt-8 inline-block text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">
+        Sign in with your email instead
+      </a>
+    </Door>
   );
 }

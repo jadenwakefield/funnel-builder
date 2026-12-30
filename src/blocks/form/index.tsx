@@ -387,10 +387,11 @@ export const form: BlockDef = {
     if (display !== "popup" && display !== "card") return <FormBody block={block} />;
 
     if (rt.mode === "editor") {
+      if (rt.still) return null;
       return (
         <div className="rounded-[var(--fb-radius)] border-2 border-dashed border-[color-mix(in_srgb,var(--fb-text)_25%,transparent)] p-4">
-          <p className="mb-3 text-xs font-semibold tracking-wide text-[var(--fb-muted)] uppercase">
-            {display === "card" ? "Form · shows inside the Reward card when its button is pressed" : "Pop-up form · opens from a button"}
+          <p className="mb-3 text-center text-xs font-medium text-[var(--fb-muted)]">
+            {display === "card" ? "Fans see this inside the Reward card, once they press its button" : "This pops up when fans press its button"}
           </p>
           <FormBody block={block} />
         </div>

@@ -29,7 +29,7 @@ export type Field = FieldBase &
     | { kind: "date" } // a plain day, no time
     | { kind: "text" | "url" | "datetime"; placeholder?: string }
     | { kind: "image"; placeholder?: string } // a photo: upload one, or paste a link
-    | { kind: "textarea"; placeholder?: string; rows?: number }
+    | { kind: "textarea"; placeholder?: string; rows?: number; styled?: boolean } // styled: bold, italic and links
     | { kind: "number"; min?: number; max?: number; step?: number; suffix?: string }
     | { kind: "select"; options: { value: string; label: string }[] }
     | { kind: "toggle"; onIfUnset?: boolean } // onIfUnset: a block made before this setting existed counts as on

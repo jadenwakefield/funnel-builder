@@ -4,6 +4,7 @@
 
 import { DEFAULT_STYLE, newBlock, REGISTRY } from "@/blocks/registry";
 import { findTest, type VersionKey } from "@/lib/abtest";
+import { copyBlocks } from "@/lib/flow";
 import { slugify } from "@/lib/slug";
 import { buildStarter, fillStarter } from "./starters";
 import type { Block, BlockStyle, BlockType, Funnel, Props, Step, Theme, Unlock } from "@/lib/types";
@@ -37,22 +38,25 @@ export type EditorState = {
 
 export type Action =
   | { type: "selectStep"; stepId: string }
-  | { type: "select"; id: string | null }
-  | { type: "addBlock"; blockType: BlockType; at?: Location }
+  // stepId: the page it's on, when that isn't the one being worked on.
+  | { type: "select"; id: string | null; stepId?: string }
+  | { type: "addBlock"; blockType: BlockType; at?: Location; stepId?: string }
   | { type: "updateProps"; id: string; patch: Props }
   | { type: "updateStyle"; id: string; patch: Partial<BlockStyle> }
   | { type: "startTest"; id: string }
   | { type: "endTest"; id: string; keep: VersionKey }
   | { type: "showVersion"; version: VersionKey }
   | { type: "setUnlock"; id: string; unlock: Unlock | undefined }
-  | { type: "move"; id: string; to: Location }
+  | { type: "move"; id: string; to: Location; stepId?: string; toStep?: string }
   | { type: "nudge"; id: string; dir: -1 | 1 }
   | { type: "duplicate"; id: string }
   | { type: "remove"; id: string }
-  | { type: "addStep" }
+  | { type: "addStep"; after?: string }
+  | { type: "duplicateStep"; stepId: string }
   | { type: "updateStep"; stepId: string; patch: Partial<Pick<Step, "name" | "slug">> }
   | { type: "removeStep"; stepId: string }
   | { type: "moveStep"; stepId: string; dir: -1 | 1 }
+  | { type: "orderSteps"; ids: string[] }
   | { type: "updateFunnel"; patch: Partial<Pick<Funnel, "name" | "slug">> }
   | { type: "updateTheme"; patch: Partial<Theme> }
   | { type: "undo" }
@@ -104,7 +108,10 @@ function resizeLists(block: Block, count: number): Block {
   return { ...block, children: lists };
 }
 
-export function reducer(s: EditorState, a: Action): EditorState {
+export function reducer(state: EditorState, a: Action): EditorState {
+  // All the pages are on screen at once, so an action can be for another one.
+  const elsewhere = (a.type === "select" || a.type === "addBlock" || a.type === "move") && a.stepId && a.stepId !== state.stepId && state.funnel.steps.some((st) => st.id === a.stepId);
+  const s = elsewhere ? { ...state, stepId: a.stepId!, selectedId: null } : state;
   const step = currentStep(s);
   switch (a.type) {
     case "selectStep":
@@ -168,8 +175,17 @@ export function reducer(s: EditorState, a: Action): EditorState {
         `unlock:${a.id}`,
       );
 
-    case "move":
-      return commit(s, withBlocks(s, (b) => moveBlock(b, a.id, a.to)));
+    case "move": {
+      const target = a.toStep && a.toStep !== s.stepId ? s.funnel.steps.find((st) => st.id === a.toStep) : undefined;
+      if (!target) {
+        const blocks = moveBlock(step.blocks, a.id, a.to);
+        return blocks === step.blocks ? s : commit(s, withBlocks(s, () => blocks), null, { selectedId: a.id });
+      }
+      const block = findBlock(step.blocks, a.id);
+      if (!block || !canContain(parentType(target.blocks, a.to), block.type)) return s;
+      const steps = s.funnel.steps.map((st) => (st === step ? { ...st, blocks: removeBlock(st.blocks, a.id) } : st === target ? { ...st, blocks: insertAt(st.blocks, a.to, block) } : st));
+      return commit(s, { ...s.funnel, steps }, null, { stepId: target.id, selectedId: a.id });
+    }
     case "nudge": {
       const loc = locate(step.blocks, a.id);
       if (!loc) return s;
@@ -192,7 +208,17 @@ export function reducer(s: EditorState, a: Action): EditorState {
     case "addStep": {
       const slug = uniqueSlug("new-page", s.funnel.steps.map((st) => st.slug));
       const newStep: Step = { id: newStepId(), name: "New page", slug, type: "page", blocks: [newBlock("heading")] };
-      return commit(s, { ...s.funnel, steps: [...s.funnel.steps, newStep] }, null, { stepId: newStep.id, selectedId: null });
+      const steps = [...s.funnel.steps];
+      const after = steps.findIndex((st) => st.id === a.after);
+      steps.splice(after < 0 ? steps.length : after + 1, 0, newStep);
+      return commit(s, { ...s.funnel, steps }, null, { stepId: newStep.id, selectedId: null });
+    }
+    case "duplicateStep": {
+      const i = s.funnel.steps.findIndex((st) => st.id === a.stepId);
+      const from = s.funnel.steps[i];
+      if (!from) return s;
+      const copy: Step = { ...from, id: newStepId(), name: `${from.name} (copy)`.slice(0, 120), slug: uniqueSlug(`${from.slug.slice(0, 50)}-copy`, s.funnel.steps.map((st) => st.slug)), blocks: copyBlocks(from.blocks) };
+      return commit(s, { ...s.funnel, steps: s.funnel.steps.toSpliced(i + 1, 0, copy) }, null, { stepId: copy.id, selectedId: null });
     }
     case "updateStep": {
       const patch = { ...a.patch };
@@ -221,6 +247,10 @@ export function reducer(s: EditorState, a: Action): EditorState {
       if (i < 0 || j < 0 || j >= steps.length) return s;
       [steps[i], steps[j]] = [steps[j], steps[i]];
       return commit(s, { ...s.funnel, steps });
+    }
+    case "orderSteps": {
+      const steps = a.ids.flatMap((id) => s.funnel.steps.find((st) => st.id === id) ?? []);
+      return steps.length === s.funnel.steps.length ? commit(s, { ...s.funnel, steps }) : s;
     }
     case "updateFunnel": {
       const patch = { ...a.patch };

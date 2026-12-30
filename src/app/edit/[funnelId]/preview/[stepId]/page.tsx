@@ -5,9 +5,9 @@ import { loadDraft, myRoot } from "@/lib/funnels";
 import { funnelUrl } from "@/lib/site";
 import { PreviewClient } from "./PreviewClient";
 
-export const metadata: Metadata = { title: "Preview · Funnel Builder", robots: { index: false } };
+export const metadata: Metadata = { title: "Preview", robots: { index: false } };
 
-const Loading = () => <div className="grid min-h-dvh place-items-center text-sm text-zinc-500">Loading the preview…</div>;
+const Loading = () => <div className="grid min-h-dvh place-items-center text-sm text-muted-foreground">Loading the preview…</div>;
 
 export default function PreviewPage({ params }: PageProps<"/edit/[funnelId]/preview/[stepId]">) {
   return (

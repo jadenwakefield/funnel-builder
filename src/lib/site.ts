@@ -16,6 +16,8 @@
 // from APP_URL. The other two are served by the builder itself (src/proxy.ts).
 // With nothing set (this computer) it's /f/{funnel} and /a/{link name}/{funnel}.
 
+import { HOST_ENV, oldLinksHosts } from "./hosts.ts";
+
 const trim = (v: string | undefined) => (v ?? "").replace(/\/+$/, "");
 
 export const APP_URL = trim(process.env.NEXT_PUBLIC_APP_URL);
@@ -25,8 +27,9 @@ export const LINKS_URL = trim(process.env.NEXT_PUBLIC_LINKS_URL);
 // Where one artist's pages are (address_of() in migration 0020). host: their own
 // web address, while it's working. site: they're on the first artist's site.
 export type Address = { handle: string | null; host: string | null; site: boolean };
-export type Urls = { app: string; site: string; links: string };
-const URLS: Urls = { app: APP_URL, site: SITE_URL, links: LINKS_URL };
+// oldLinks: hosts the shared address used to be, so links to them in emails still count.
+export type Urls = { app: string; site: string; links: string; oldLinks?: string[] };
+const URLS: Urls = { app: APP_URL, site: SITE_URL, links: LINKS_URL, oldLinks: oldLinksHosts(HOST_ENV) };
 
 // What goes in front of an artist's funnel addresses.
 export function pageRoot(a: Address, { app, site, links }: Urls = URLS): string {
@@ -63,8 +66,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Everywhere a funnel page can be. `base` is the builder's address, for this
 // computer. `host` is the artist's own web address, if they've connected one.
-function places(base: string, host: string | null | undefined, { site, links }: Urls): string {
-  return [site ? escape(site) : `${escape(base)}/f`, `${escape(base)}/a/[a-z0-9-]+`, links && `${escape(links)}/[a-z0-9-]+`, host && `https://${escape(host)}`]
+function places(base: string, host: string | null | undefined, { site, links, oldLinks = [] }: Urls): string {
+  return [site ? escape(site) : `${escape(base)}/f`, `${escape(base)}/a/[a-z0-9-]+`, links && `${escape(links)}/[a-z0-9-]+`, ...oldLinks.map((h) => `https://(?:www\\.)?${escape(h)}/[a-z0-9-]+`), host && `https://${escape(host)}`]
     .filter(Boolean)
     .join("|");
 }

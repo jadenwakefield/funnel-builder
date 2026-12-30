@@ -157,6 +157,13 @@ try {
 
     const r = await open(links, `/leo-${run}/midnight`);
     check("a link name opens its page", r.text.includes("Leo Midnight") && canonical(r) === `${process.env.NEXT_PUBLIC_LINKS_URL}/leo-${run}/midnight`, canonical(r));
+    // With OLD_LINKS_HOSTS set: the shared address from before it changed.
+    for (const h of (process.env.OLD_LINKS_HOSTS ?? "").split(",").filter(Boolean)) {
+      const was = await open(h, `/leo-${run}/midnight`);
+      check(`it still opens at the old shared address (${h})`, was.status === 200 && was.text.includes("Leo Midnight"), String(was.status));
+      check("which says the new one is the real one", canonical(was) === `${process.env.NEXT_PUBLIC_LINKS_URL}/leo-${run}/midnight`, canonical(was));
+      check("and the builder can't be opened there", (await open(h, "/api/fans")).status === 404);
+    }
     check("its privacy page is linked", r.text.includes(`href="/leo-${run}/privacy"`));
     check("and so does its second page", (await open(links, `/leo-${run}/midnight/youre-in`)).text.includes("Leo Midnight two"));
     const old = goes(await open(links, `/mia-the-${run}-2/midnight/youre-in?from=friend`));

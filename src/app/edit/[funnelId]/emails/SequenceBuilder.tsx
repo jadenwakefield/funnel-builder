@@ -6,9 +6,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ChevronLeft, GripVertical, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Preview } from "@/app/emails/[id]/Preview";
-import { SurveyPicker } from "@/app/surveys/SurveyPicker";
-import { WhoPicker } from "@/app/surveys/WhoPicker";
+import { Preview } from "@/app/(app)/emails/[id]/Preview";
+import { SurveyPicker } from "@/app/(app)/surveys/SurveyPicker";
+import { WhoPicker } from "@/app/(app)/surveys/WhoPicker";
 import { ImageField } from "@/editor/ImageField";
 import { renderMail } from "@/lib/mail/render";
 import { asMail, blankEmail, dayOf, days, daysFor, LONGEST_WAIT, moveEmail, outline, problems, problemWith, removeEmail, sameEmails, type SequenceEmail } from "@/lib/mail/sequence";
@@ -21,10 +21,10 @@ import { addFans, goLive, pauseSequence, saveSequence, testEmail, type Result } 
 // how it looks. On a phone the list and the email take turns on the screen.
 // It saves by itself; fans only see changes once the artist puts them live.
 
-const input = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm";
-const main = "rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50";
-const quiet = "rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
-const card = "rounded-lg border border-zinc-200 bg-white p-4";
+const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-base font-normal outline-none focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm";
+const main = "rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50";
+const quiet = "rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-medium hover:bg-foreground/[0.045] disabled:opacity-50";
+const card = "rounded-2xl bg-card ring-1 ring-foreground/[0.08] p-4";
 const n = (v: number) => v.toLocaleString("en-AU");
 const fans = (v: number) => `${n(v)} ${v === 1 ? "fan" : "fans"}`;
 const LOST = "That didn't work. Check your internet and try again.";
@@ -165,33 +165,35 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
 
   return (
     <>
-      <header className="flex items-center gap-3 border-b border-zinc-200 bg-white px-4 py-3">
-        <Link href={`/edit/${funnelId}`} className="min-w-0 truncate text-sm text-zinc-600 hover:text-zinc-900">
-          ← {funnelName}
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card px-3">
+        <Link href={`/edit/${funnelId}`} aria-label={`Back to ${funnelName}`} className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <h1 className="flex-1 text-base font-semibold">Emails</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">
+          Follow-up emails <span className="ml-1.5 font-normal text-muted-foreground">{funnelName}</span>
+        </h1>
         {emails.length > 0 && (
-          <span aria-live="polite" className={`text-xs ${saved === "saved" || saved === "saving" ? "text-zinc-500" : "text-red-700"}`}>
+          <span aria-live="polite" className={`text-xs ${saved === "saved" || saved === "saving" ? "text-muted-foreground" : "text-destructive"}`}>
             {saved === "saved" ? "Saved" : saved === "saving" ? "Saving…" : saved}
           </span>
         )}
       </header>
 
-      <div className="mx-auto max-w-6xl space-y-4 p-4">
+      <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-8">
         {emails.length === 0 ? (
           <section className={card}>
             <h2 className="text-lg font-semibold">Send fans a few emails after they join</h2>
-            <p className="mt-1 max-w-prose text-sm text-zinc-600">
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">
               Write them once. Each new fan gets the first one straight away, then the rest over the days after. Nothing is sent until you turn it on.
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => begin(outline(artist, song, !!gift))} className="rounded-lg border-2 border-blue-600 p-4 text-left hover:bg-blue-50">
+              <button type="button" onClick={() => begin(outline(artist, song, !!gift))} className="rounded-lg border-2 border-foreground/60 p-4 text-left hover:bg-foreground/[0.045]">
                 <span className="block font-semibold">Start with six emails</span>
-                <span className="mt-1 block text-sm text-zinc-600">A welcome, three songs and their stories, who you are, and a thank you with your merch. Over two weeks. You fill in the gaps.</span>
+                <span className="mt-1 block text-sm text-muted-foreground">A welcome, three songs and their stories, who you are, and a thank you with your merch. Over two weeks. You fill in the gaps.</span>
               </button>
-              <button type="button" onClick={() => begin([blankEmail({ wait: 0, subject: welcome.subject, body: welcome.body })])} className="rounded-lg border border-zinc-300 p-4 text-left hover:bg-zinc-50">
+              <button type="button" onClick={() => begin([blankEmail({ wait: 0, subject: welcome.subject, body: welcome.body })])} className="rounded-lg border border-input p-4 text-left hover:bg-foreground/[0.045]">
                 <span className="block font-semibold">Start with your welcome email</span>
-                <span className="mt-1 block text-sm text-zinc-600">The one fans of this funnel get now. Add the others yourself.</span>
+                <span className="mt-1 block text-sm text-muted-foreground">The one fans of this funnel get now. Add the others yourself.</span>
               </button>
             </div>
           </section>
@@ -201,11 +203,11 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <div className="min-w-0 flex-1 basis-72">
                   <p className="flex items-center gap-2 font-semibold">
-                    <span className={`rounded-full px-2.5 py-0.5 text-sm ${status === "on" ? "bg-green-100 text-green-900" : status === "paused" ? "bg-amber-100 text-amber-950" : "bg-zinc-100 text-zinc-700"}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 text-sm ${status === "on" ? "bg-ok/12 text-ok" : status === "paused" ? "bg-warn/12 text-foreground" : "bg-secondary text-foreground/85"}`}>
                       {status === "on" ? "On" : status === "paused" ? "Paused" : "Off"}
                     </span>
                   </p>
-                  <p className="mt-1.5 text-sm text-zinc-600">
+                  <p className="mt-1.5 text-sm text-muted-foreground">
                     {status === "on"
                       ? "Everyone who joins this funnel gets these, starting straight away."
                       : status === "paused"
@@ -214,7 +216,7 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                   </p>
                   {sequence && sequence.stats.part_way + sequence.stats.finished + sequence.stats.left > 0 && (
                     <p className="mt-1.5 text-sm tabular-nums">
-                      {n(sequence.stats.part_way)} part-way through · {n(sequence.stats.finished)} finished · {n(sequence.stats.left)} left early
+                      {n(sequence.stats.part_way)} part-way through, {n(sequence.stats.finished)} finished, {n(sequence.stats.left)} left early
                     </p>
                   )}
                 </div>
@@ -238,15 +240,15 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                 </div>
               </div>
 
-              {blocked && <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">{blocked}</p>}
+              {blocked && <p className="mt-3 rounded-md bg-warn/12 px-3 py-2 text-sm text-foreground">{blocked}</p>}
               {!blocked && joinable !== "yes" && (
-                <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                <p className="mt-3 rounded-md bg-warn/12 px-3 py-2 text-sm text-foreground">
                   {joinable === "not live" ? "This funnel isn't live yet, so nobody can join it. Publish it when you're ready." : "This funnel has no email form, so nobody can join it. Add one in the funnel."}
                 </p>
               )}
               {changed && (
-                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-blue-50 p-3">
-                  <p className="min-w-0 flex-1 basis-60 text-sm text-blue-950">You&apos;ve made changes that fans don&apos;t get yet.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-accent p-3">
+                  <p className="min-w-0 flex-1 basis-60 text-sm text-foreground">You&apos;ve made changes that fans don&apos;t get yet.</p>
                   <button type="button" disabled={busy || !!blocked} onClick={() => askLive(putLive)} className={main}>
                     {busy ? "One moment…" : "Put changes live"}
                   </button>
@@ -254,7 +256,7 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
               )}
               {note?.where === "top" &&
                 (!note.result.ok && note.result.error === "unfinished" && left.length ? (
-                  <div role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-900">
+                  <div role="alert" className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
                     <p className="font-semibold">Finish {left.length === 1 ? "this" : "these"} first:</p>
                     <ul className="mt-1 space-y-1">
                       {left.map((x) => (
@@ -302,11 +304,11 @@ export function SequenceBuilder({ funnelId, funnelName, sequence, sender, loginE
                   </label>
                 )}
                 <EmailList emails={emails} asked={asked} fan={fan} picked={picked?.id} stats={sequence?.stats.steps ?? {}} onOpen={open} onMove={(from, to) => change(moveEmail(emails, from, to))} onWait={(id, wait) => set({ wait }, id)} />
-                <button type="button" onClick={add} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-zinc-300 px-4 py-3 text-sm font-semibold text-zinc-700 hover:border-blue-400 hover:text-blue-700">
+                <button type="button" onClick={add} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input px-4 py-3 text-sm font-semibold text-foreground/85 hover:border-foreground/40 hover:text-foreground">
                   <Plus className="size-4" aria-hidden /> Add an email
                 </button>
-                <details className="mt-3 text-sm text-zinc-600">
-                  <summary className="cursor-pointer py-1 font-medium text-zinc-800">What if I change things later?</summary>
+                <details className="mt-3 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer py-1 font-medium text-foreground">What if I change things later?</summary>
                   <ul className="mt-1 list-disc space-y-1.5 pl-5">
                     <li>Each fan gets the next email in your list that they haven&apos;t had. Nobody gets the same one twice.</li>
                     <li>New words go to fans who haven&apos;t had that email yet.</li>
@@ -371,7 +373,7 @@ function fanKinds(emails: SequenceEmail[], asked: Asked[]): { key: string; name:
 
 function Note({ result }: { result: Result }) {
   return (
-    <p role={result.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm ${result.ok ? "bg-green-50 text-green-900" : "bg-red-50 text-red-800"}`}>
+    <p role={result.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm ${result.ok ? "bg-ok/12 text-ok" : "bg-destructive/10 text-destructive"}`}>
       {result.ok ? result.message : result.error}
     </p>
   );
@@ -379,14 +381,14 @@ function Note({ result }: { result: Result }) {
 
 function Ask({ title, yes, busy, onYes, onNo, children }: { title: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void; children: ReactNode }) {
   return (
-    <div role="alertdialog" aria-label={title} className="mt-3 rounded-lg border border-zinc-300 bg-zinc-50 p-4">
+    <div role="alertdialog" aria-label={title} className="mt-3 rounded-lg border border-input bg-secondary/50 p-4">
       <p className="font-semibold">{title}</p>
-      <p className="mt-1 max-w-prose text-sm text-zinc-600">{children}</p>
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">{children}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" autoFocus disabled={busy} onClick={onYes} className={main}>
           {busy ? "One moment…" : yes}
         </button>
-        <button type="button" disabled={busy} onClick={onNo} className="rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100">
+        <button type="button" disabled={busy} onClick={onNo} className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/70">
           Not yet
         </button>
       </div>
@@ -455,7 +457,7 @@ function Row({ email, asked, number, day, on, stats, onOpen, onWait }: {
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={isDragging ? "relative z-10 opacity-80" : day === null ? "opacity-50" : ""}>
       {number > 1 && <Wait value={email.wait} number={number} onChange={onWait} />}
-      <div className={`flex items-stretch rounded-lg border bg-white ${on ? "border-blue-500 ring-1 ring-blue-500" : "border-zinc-200"}`}>
+      <div className={`flex items-stretch overflow-hidden rounded-2xl bg-card ${on ? "ring-2 ring-foreground/50" : "ring-1 ring-foreground/[0.08]"}`}>
         <button
           ref={setActivatorNodeRef}
           type="button"
@@ -463,23 +465,23 @@ function Row({ email, asked, number, day, on, stats, onOpen, onWait }: {
           {...listeners}
           aria-label={`Move email ${number}`}
           title="Drag to move"
-          className="flex w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-lg text-zinc-400 hover:bg-zinc-50 hover:text-zinc-700 active:cursor-grabbing"
+          className="flex w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-lg text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground active:cursor-grabbing"
         >
           <GripVertical className="size-4" aria-hidden />
         </button>
-        <button type="button" onClick={onOpen} aria-current={on || undefined} className="min-w-0 flex-1 rounded-r-lg py-3 pr-3 text-left hover:bg-zinc-50">
-          <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-600">
+        <button type="button" onClick={onOpen} aria-current={on || undefined} className="min-w-0 flex-1 rounded-r-lg py-3 pr-3 text-left hover:bg-foreground/[0.045]">
+          <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
             <span>
               Email {number}
-              {problem && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-950">Not finished</span>}
+              {problem && <span className="ml-1.5 rounded-full bg-warn/12 px-1.5 py-0.5 text-foreground">Not finished</span>}
             </span>
             <span className="shrink-0">{day === null ? "They don't get this" : day === 0 ? "Straight away" : `Day ${day}`}</span>
           </span>
           <span className="mt-0.5 block truncate text-sm font-semibold">{email.subject.trim() || "No subject yet"}</span>
-          {email.who && <span className="mt-0.5 block truncate text-xs text-blue-800">Only: {sayWho(email.who, asked)}</span>}
+          {email.who && <span className="mt-0.5 block truncate text-xs text-foreground">Only: {sayWho(email.who, asked)}</span>}
           {stats && stats.sent > 0 && (
-            <span className="mt-1 block text-xs text-zinc-600 tabular-nums">
-              {n(stats.sent)} sent · {n(stats.delivered)} arrived · {n(stats.left)} left after it
+            <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+              {n(stats.sent)} sent, {n(stats.delivered)} arrived, {n(stats.left)} left after it
             </span>
           )}
         </button>
@@ -491,8 +493,8 @@ function Row({ email, asked, number, day, on, stats, onOpen, onWait }: {
 function Wait({ value, number, onChange }: { value: number; number: number; onChange: (v: number) => void }) {
   const [typed, setTyped] = useState<string | null>(null); // so the box can be empty while they type
   return (
-    <label className="flex items-center gap-2 py-1.5 pl-10 text-sm text-zinc-600">
-      <span aria-hidden className="h-6 border-l-2 border-zinc-300" />
+    <label className="flex items-center gap-2 py-1.5 pl-10 text-sm text-muted-foreground">
+      <span aria-hidden className="h-6 border-l-2 border-input" />
       <input
         type="number"
         inputMode="numeric"
@@ -506,7 +508,7 @@ function Wait({ value, number, onChange }: { value: number; number: number; onCh
           if (v >= 1 && v <= LONGEST_WAIT) onChange(v);
         }}
         onBlur={() => setTyped(null)}
-        className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-base text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+        className="w-16 rounded-md border border-input bg-card px-2 py-1 text-base text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm"
       />
       {value === 1 ? "day later" : "days later"}
     </label>
@@ -536,15 +538,15 @@ function EmailForm({ email, number, count, day, hidden, set, gift, surveys, aske
   const [deleting, setDeleting] = useState(false);
   const [hasSong] = useState(!!(email.song_title || email.song_url || email.song_cover)); // as opened, so it never shuts while they type
   const problem = problemWith(email, asked);
-  const icon = "rounded-md p-2 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30";
+  const icon = "rounded-md p-2 text-muted-foreground hover:bg-accent/70 disabled:opacity-30";
   return (
     <section aria-label={`Email ${number}`} className={`${card} space-y-4 self-start xl:row-span-2 ${hidden ? "hidden lg:block" : ""}`}>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={onBack} className="-ml-2 flex items-center gap-1 rounded-md px-2 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 lg:hidden">
+        <button type="button" onClick={onBack} className="-ml-2 flex items-center gap-1 rounded-md px-2 py-2 text-sm font-medium text-foreground/85 hover:bg-accent/70 lg:hidden">
           <ChevronLeft className="size-4" aria-hidden /> All emails
         </button>
         <h2 className="flex-1 font-semibold">
-          Email {number} <span className="font-normal text-zinc-600">· {day === 0 ? "straight away" : `day ${day}`}</span>
+          Email {number} <span className="ml-1 font-normal text-muted-foreground">{day === 0 ? "straight away" : `day ${day}`}</span>
         </h2>
         <button type="button" disabled={number === 1} onClick={() => onMove(-1)} aria-label="Move earlier" title="Move earlier" className={icon}>
           <ArrowUp className="size-4" aria-hidden />
@@ -553,7 +555,7 @@ function EmailForm({ email, number, count, day, hidden, set, gift, surveys, aske
           <ArrowDown className="size-4" aria-hidden />
         </button>
       </div>
-      {number === 1 ? <p className="text-sm text-zinc-600">Everyone who joins gets this one.</p> : <WhoPicker surveys={asked} value={email.who} onChange={(who) => set({ who })} className={input} />}
+      {number === 1 ? <p className="text-sm text-muted-foreground">Everyone who joins gets this one.</p> : <WhoPicker surveys={asked} value={email.who} onChange={(who) => set({ who })} className={input} />}
       <label className="block text-sm font-medium">
         Subject
         <input value={email.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={150} placeholder="The story behind my song" className={input} />
@@ -561,15 +563,15 @@ function EmailForm({ email, number, count, day, hidden, set, gift, surveys, aske
       <label className="block text-sm font-medium">
         Your email
         <textarea value={email.body} onChange={(e) => set({ body: e.target.value })} maxLength={20000} rows={14} className={`${input} leading-relaxed`} />
-        <span className="mt-1 block text-xs font-normal text-zinc-500">
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">
           {"{name}"} becomes their first name. **Two stars** make bold. Links work when you paste them in.
         </span>
       </label>
-      {gift && <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm text-zinc-700">Your form gives fans a download, so its button is added to this email by itself.</p>}
+      {gift && <p className="rounded-md bg-secondary/50 px-3 py-2 text-sm text-foreground/85">Your form gives fans a download, so its button is added to this email by itself.</p>}
 
-      <details open={hasSong} className="rounded-lg border border-zinc-200 p-3">
+      <details open={hasSong} className="rounded-lg border p-3">
         <summary className="cursor-pointer text-sm font-semibold">Song (optional)</summary>
-        <p className="mt-1 text-xs text-zinc-500">Shows its cover and a Listen button. Email can&apos;t play music, so the button opens your link.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Shows its cover and a Listen button. Email can&apos;t play music, so the button opens your link.</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium">
             Song name
@@ -599,7 +601,7 @@ function EmailForm({ email, number, count, day, hidden, set, gift, surveys, aske
       <SurveyPicker surveys={surveys} label={email.button_label} url={email.button_url} onPick={set} className={input} />
 
       {problem && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm break-words text-amber-950">
+        <p className="rounded-md bg-warn/12 px-3 py-2 text-sm break-words text-foreground">
           <strong className="font-semibold">Still to do.</strong> {problem}
         </p>
       )}
@@ -612,20 +614,20 @@ function EmailForm({ email, number, count, day, hidden, set, gift, surveys, aske
         {deleting ? (
           <span role="alertdialog" aria-label="Delete this email?" className="flex items-center gap-2 text-sm">
             Delete it?
-            <button type="button" autoFocus onClick={onDelete} className="rounded-lg bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800">
+            <button type="button" autoFocus onClick={onDelete} className="rounded-lg bg-destructive/15 px-3 py-2 font-semibold text-destructive ring-1 ring-destructive/40 hover:bg-destructive/25">
               Yes
             </button>
-            <button type="button" onClick={() => setDeleting(false)} className="rounded-lg px-3 py-2 hover:bg-zinc-100">
+            <button type="button" onClick={() => setDeleting(false)} className="rounded-lg px-3 py-2 hover:bg-accent/70">
               No
             </button>
           </span>
         ) : (
-          <button type="button" onClick={() => setDeleting(true)} className="rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50">
+          <button type="button" onClick={() => setDeleting(true)} className="rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
             Delete
           </button>
         )}
       </div>
-      <p className="text-xs text-zinc-500">The team behind this builder can read the emails you send, to help you and to keep spam out.</p>
+      <p className="text-xs text-muted-foreground">The team behind this builder can read the emails you send, to help you and to keep spam out.</p>
     </section>
   );
 }
@@ -638,7 +640,7 @@ function AddFans({ live, canAdd, busy, onAdd, onClose }: { live: SequenceEmail[]
   const can = canAdd[from] ?? { everyone: 0, here: 0 };
   const count = here ? can.here : can.everyone;
   return (
-    <div role="group" aria-label="Add fans" className="mt-3 rounded-lg border border-zinc-300 bg-zinc-50 p-4">
+    <div role="group" aria-label="Add fans" className="mt-3 rounded-lg border border-input bg-secondary/50 p-4">
       <p className="font-semibold">Add people already on your list</p>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium">
@@ -659,14 +661,14 @@ function AddFans({ live, canAdd, busy, onAdd, onClose }: { live: SequenceEmail[]
           </select>
         </label>
       </div>
-      <p className="mt-3 max-w-prose text-sm text-zinc-600">
+      <p className="mt-3 max-w-prose text-sm text-muted-foreground">
         Left out: anyone who has unsubscribed, is part-way through, or has had that email. The first one goes straight away, and can&apos;t be taken back.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={busy || count === 0} onClick={() => onAdd(from, here)} className={main}>
           {busy ? "One moment…" : count === 0 ? "Nobody to add" : `Send it to ${fans(count)}`}
         </button>
-        <button type="button" disabled={busy} onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100">
+        <button type="button" disabled={busy} onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/70">
           Cancel
         </button>
       </div>

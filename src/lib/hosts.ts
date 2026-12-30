@@ -1,7 +1,7 @@
 // Which address did this visitor come through (docs/ADDRESSES.md)?
 //
 //   builder  the builder itself, or anything we don't treat specially
-//   links    the address artists' links share: /mia/midnight
+//   links    the address artists' links share, or used to: /mia/midnight
 //   own      a web address an artist connected: fans.mia.com/midnight
 //
 // The builder is only ever at its own address. On the other two there's nothing
@@ -16,6 +16,7 @@ export const HOST_ENV: Env = {
   NEXT_PUBLIC_LINKS_URL: process.env.NEXT_PUBLIC_LINKS_URL,
   URL: process.env.URL,
   BUILDER_HOSTS: process.env.BUILDER_HOSTS,
+  OLD_LINKS_HOSTS: process.env.OLD_LINKS_HOSTS,
   DOMAIN_TARGET: process.env.DOMAIN_TARGET,
 };
 
@@ -27,13 +28,19 @@ const hostOf = (url: string | undefined) => {
   }
 };
 const bare = (host: string) => host.replace(/^www\./, "");
+// "old.page, https://older.page/" -> ["old.page", "older.page"]
+const listed = (v: string | undefined) => (v ?? "").split(",").map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/:].*$/, "")).filter(Boolean).map(bare);
 
 // Hosts that belong to us or to the hosting company, so no artist can connect them.
 export function builderHosts(env: Env): string[] {
   // BUILDER_HOSTS: addresses the builder used to have, so old links keep working.
-  const old = (env.BUILDER_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase());
-  return [hostOf(env.NEXT_PUBLIC_APP_URL), hostOf(env.NEXT_PUBLIC_SITE_URL), hostOf(env.URL), ...old].filter(Boolean).map(bare);
+  return [hostOf(env.NEXT_PUBLIC_APP_URL), hostOf(env.NEXT_PUBLIC_SITE_URL), hostOf(env.URL), ...listed(env.BUILDER_HOSTS)].filter(Boolean).map(bare);
 }
+// OLD_LINKS_HOSTS: addresses artists' links used to share. They open the same
+// pages as today's, so a link in a bio or on a poster never dies.
+export const oldLinksHosts = (env: Env) => listed(env.OLD_LINKS_HOSTS);
+export const linksHosts = (env: Env): string[] => [bare(hostOf(env.NEXT_PUBLIC_LINKS_URL)), ...oldLinksHosts(env)].filter(Boolean);
+
 export const isHosting = (host: string) =>
   /(^|\.)(localhost|netlify\.app|vercel\.app)$/.test(host) || /^[\d.]+$/.test(host) || host.includes(":") || !host.includes(".");
 
@@ -45,9 +52,8 @@ export type Visit = { kind: "builder" } | { kind: "links" } | { kind: "own"; hos
 
 export function visitOf(hostHeader: string | null, env: Env): Visit {
   const host = (hostHeader ?? "").toLowerCase().replace(/:\d+$/, "");
-  const links = hostOf(env.NEXT_PUBLIC_LINKS_URL);
   if (!host || isHosting(host) || builderHosts(env).includes(bare(host))) return { kind: "builder" };
-  if (links && bare(host) === bare(links)) return { kind: "links" };
+  if (linksHosts(env).includes(bare(host))) return { kind: "links" };
   return domainTarget(env) ? { kind: "own", host } : { kind: "builder" };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { Own } from "@/lib/checks";
 import { myOwn } from "./own";
 
@@ -10,8 +10,9 @@ import { myOwn } from "./own";
 
 export const OwnContext = createContext<Own | null>(null);
 
-export function useOwnList(): Own | null {
+export function useOwnList(): [Own | null, () => Promise<void>] {
   const [own, setOwn] = useState<Own | null>(null);
+  const again = useCallback(() => myOwn().then(setOwn, () => {}), []);
   useEffect(() => {
     let here = true;
     const load = () => {
@@ -24,7 +25,7 @@ export function useOwnList(): Own | null {
       document.removeEventListener("visibilitychange", load);
     };
   }, []);
-  return own;
+  return [own, again];
 }
 
 const WORDS = {
@@ -37,7 +38,7 @@ export function OwnPicker({ what, value, onChange, className }: { what: "survey"
   const w = WORDS[what];
   const list = own?.[what === "survey" ? "surveys" : "parties"];
   const here = list?.find((x) => x.id === value);
-  const link = "font-semibold text-blue-700 hover:underline";
+  const link = "font-semibold underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground";
   return (
     <span className="block space-y-1.5">
       <select value={value} onChange={(e) => onChange(e.target.value)} className={className}>
@@ -57,7 +58,7 @@ export function OwnPicker({ what, value, onChange, className }: { what: "survey"
         ) : (
           list && (
             <>
-              {list.length === 0 && <span className="text-zinc-500">{w.none} </span>}
+              {list.length === 0 && <span className="text-muted-foreground">{w.none} </span>}
               <a href={w.at} target="_blank" rel="noopener" className={link}>
                 {w.make}
               </a>

@@ -15,11 +15,13 @@ import { allBlocks } from "./tree.ts";
 import { text } from "./versions.ts";
 import type { Block, Funnel, Props, Step } from "./types";
 
-export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b" };
+export type Issue = { level: "fix" | "tip"; message: string; stepId: string; blockId?: string; version?: "b"; does?: "sender" };
 
 // The artist's surveys and listening parties. problem: why fans can't use it yet.
 export type OwnThing = { id: string; name: string; problem: string | null; closed: boolean };
-export type Own = { surveys: OwnThing[]; parties: OwnThing[] };
+// offerDomain: they could connect a domain of their own, and haven't.
+// needsSender: they haven't said who their emails are from, so none can go out yet.
+export type Own = { surveys: OwnThing[]; parties: OwnThing[]; needsSender?: { loginEmail: string; inboxDomain: string | null } | null; offerDomain?: boolean };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const isWeb = (v: unknown) => /^https?:\/\/\S+\.\S+/i.test(str(v));
@@ -44,7 +46,7 @@ const EXAMPLE: Partial<Record<Block["type"], Record<string, string[]>>> = {
   hero: { artist: ["Your artist name"], title: ["Song title", "Your title"] },
   heading: { text: ["Your headline here", "Your starting price"] },
   pass: { artist: ["Your artist name"] },
-  text: { text: ["Write something here. Use **bold**, *italic* and [links](https://example.com)."] },
+  text: { text: ["Write something here.", "Write something here. Use **bold**, *italic* and [links](https://example.com)."] },
   offer: { name: ["Tour shirt", "Your title"] },
 };
 
@@ -207,9 +209,9 @@ function checkPages(funnel: Funnel, now: number, own?: Own | null): Issue[] {
         else add("fix", "Pick the page fans go to after they join.", b);
       }
       if (str(p.gift) && !isWeb(p.gift)) add("fix", "The gift needs a full link, like https://example.com/song.zip. Fans get no download until it does.", b);
-      // The page offers them something, and nothing here hands it over.
+      // The page offers them something, and nothing here hands it over: a broken promise, not a nice-to-have.
       if (!str(p.gift) && (openers.some((x) => x.type === "reward") || /\b(send|download)\b/i.test(str(p.buttonLabel)))) {
-        add("tip", "Fans are promised something here, but nothing is set to give them. Add its link under \"Gift to send\" and it goes in their welcome email too.", b);
+        add("fix", "Fans are promised something here, but they'd get nothing. Add its link under \"Gift to send\", and it goes in their welcome email too.", b);
       }
       if (!/unsubscribe/i.test(consentLine(p))) add("tip", "Tell fans in the consent text that they can unsubscribe.", b);
     }
@@ -264,6 +266,7 @@ function checkPages(funnel: Funnel, now: number, own?: Own | null): Issue[] {
       if (!reached.has(s.id)) out.push({ level: "tip", message: `Nothing leads to ${quote(s.name)}. Fans only find it if you send them its link.`, stepId: s.id });
     }
     if (forms.length === 0) out.push({ level: "tip", message: "There's no email form, so you won't collect any fans.", stepId: first.id });
+    if (own?.needsSender && forms.some((f) => f.props.welcome !== false)) out.push({ level: "fix", message: "Fans won't get your welcome email yet. Say who it's from.", stepId: first.id, does: "sender" });
     const top = allBlocks(first.blocks);
     const picture = str(funnel.theme.shareImage) || top.some((b) => (b.type === "hero" && str(b.props.image)) || (b.type === "video" && parseEmbed(str(b.props.url))?.provider === "youtube"));
     const pixel = str(funnel.theme.pixelId);

@@ -7,7 +7,7 @@ import { imageOr, onCoverError, str, videoThumbnail } from "../shared";
 // a big italic title over a fade into the page colour. Best as the first block.
 export const hero: BlockDef = {
   type: "hero",
-  label: "Hero",
+  label: "Cover",
   icon: Icon,
   group: "Content",
   styleDefaults: { align: "center", width: "full", spaceAbove: "none", spaceBelow: "m" },
@@ -35,23 +35,40 @@ export const hero: BlockDef = {
       ],
     },
   ],
-  summary: (p) => str(p.title) || str(p.artist) || "Hero",
+  summary: (p) => str(p.title) || str(p.artist) || "Cover",
   Render: function HeroRender({ block }) {
     const rt = useRuntime();
     const p = block.props;
     const image = imageOr(p.image, videoThumbnail(rt.step.blocks));
     const logo = imageOr(p.logo, "");
-    // Bleed past the page padding; pull up to the top edge when it's the first block.
+    // Pull up to the top edge when it's the first block. Straight on the page, reach both
+    // edges of the screen; inside columns, only past the page padding.
     const first = rt.step.blocks[0]?.id === block.id;
+    const edges = rt.step.blocks.some((b) => b.id === block.id);
     return (
       <header
-        className={`relative -mx-5 overflow-hidden @xl:-mx-8 ${first ? "-mt-8 @xl:-mt-12" : ""} ${
+        className={`relative overflow-hidden ${edges ? "mx-[calc(50%-50cqw)]" : "-mx-5 @xl:-mx-8"} ${first ? "-mt-8 @xl:-mt-12" : ""} ${
           p.height === "short" ? "min-h-72" : "min-h-[28rem] @xl:min-h-[32rem]"
         } flex flex-col items-center justify-between text-center`}
       >
         {image && (
-          // eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks
-          <img src={image} alt="" aria-hidden fetchPriority="high" onError={onCoverError} className="absolute inset-0 size-full object-cover object-center" />
+          <>
+            {/* On a wide screen a soft copy fills the sides and the photo melts into it. Stretching
+                the photo itself would crop faces out of tall pictures. */}
+            {edges && (
+              // eslint-disable-next-line @next/next/no-img-element -- images come from any host the artist picks
+              <img src={image} alt="" aria-hidden onError={onCoverError} className="absolute inset-0 hidden size-full scale-110 object-cover object-center opacity-55 blur-3xl @5xl:block" />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+            <img
+              src={image}
+              alt=""
+              aria-hidden
+              fetchPriority="high"
+              onError={onCoverError}
+              className="absolute inset-y-0 left-1/2 h-full w-full max-w-5xl -translate-x-1/2 object-cover object-center @5xl:[mask-image:linear-gradient(to_right,transparent,black_22%,black_78%,transparent)]"
+            />
+          </>
         )}
         {!image && (
           // No photo yet: a glow in the brand colour, so the top is never just empty.

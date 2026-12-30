@@ -14,8 +14,9 @@ import { PARTY_ID, SURVEY_ID } from "./extras.ts";
 import { DEFAULT_THEME } from "./theme.ts";
 
 export type StarterKind = "video" | "song" | "feedback" | "soon" | "tour" | "links" | "merch" | "list" | "backstage" | "party" | "customsong" | "privateshow" | "blank";
-export type StarterDetails = { artist?: string; title?: string; link?: string; date?: string; photo?: string; price?: string };
-type Asks = { title?: { label: string; placeholder: string }; link?: { label: string; placeholder: string }; date?: { label: string }; price?: { label: string; placeholder: string } };
+export type StarterDetails = { artist?: string; title?: string; link?: string; date?: string; photo?: string; price?: string; gift?: string };
+// plays: the link has to be one our player can play. gift: the page promises it, so it's asked for up front.
+type Asks = { title?: { label: string; placeholder: string }; link?: { label: string; placeholder: string; plays?: boolean }; gift?: { label: string }; date?: { label: string }; price?: { label: string; placeholder: string } };
 
 export type Starter = { kind: StarterKind; name: string; about: string; good: string; asks: Asks };
 
@@ -25,21 +26,21 @@ export const STARTERS: Starter[] = [
     name: "Music video",
     about: "Fans watch, unlock a fan pack, then join your list.",
     good: "Turning views into fans you can reach",
-    asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Video link", placeholder: "https://youtube.com/watch?v=..." } },
+    asks: { title: { label: "Song title", placeholder: "Blinding Lights" }, link: { label: "Video link", placeholder: "https://youtube.com/watch?v=...", plays: true }, gift: { label: "Link to your fan pack" } },
   },
   {
     kind: "song",
     name: "New song",
     about: "Fans listen for 30 seconds to unlock a free download.",
     good: "Release week",
-    asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Song link", placeholder: "https://open.spotify.com/track/..." } },
+    asks: { title: { label: "Song title", placeholder: "Blinding Lights" }, link: { label: "Song link", placeholder: "https://open.spotify.com/track/...", plays: true }, gift: { label: "Link to the free download" } },
   },
   {
     kind: "feedback",
     name: "Song feedback",
     about: "Fans watch, press Love it or Not for me, then see your custom songs and merch.",
     good: "Emailing the story behind one song at a time",
-    asks: { title: { label: "Song title", placeholder: "No Destination" }, link: { label: "Video link", placeholder: "https://youtube.com/watch?v=..." } },
+    asks: { title: { label: "Song title", placeholder: "Blinding Lights" }, link: { label: "Video link", placeholder: "https://youtube.com/watch?v=...", plays: true } },
   },
   {
     kind: "backstage",
@@ -53,14 +54,14 @@ export const STARTERS: Starter[] = [
     name: "Listening party",
     about: "Fans save a spot, get reminded, then hear it live with you.",
     good: "Playing a song before it's out",
-    asks: { title: { label: "What are you calling it?", placeholder: "First listen: No Destination" }, date: { label: "When is it?" } },
+    asks: { title: { label: "What are you calling it?", placeholder: "First listen: Blinding Lights" }, date: { label: "When is it?" } },
   },
   {
     kind: "soon",
     name: "Coming soon",
     about: "A countdown to release day, and a list to tell on the day.",
     good: "The weeks before a release",
-    asks: { title: { label: "Song or album title", placeholder: "No Destination" }, date: { label: "Release date and time" } },
+    asks: { title: { label: "Song or album title", placeholder: "Blinding Lights" }, date: { label: "Release date and time" } },
   },
   {
     kind: "links",
@@ -74,21 +75,21 @@ export const STARTERS: Starter[] = [
     name: "Tour dates",
     about: "Every show with tickets, and a city sign-up for the rest.",
     good: "Selling tickets, and finding out where to play next",
-    asks: { title: { label: "Tour name", placeholder: "The No Destination Tour" } },
+    asks: { title: { label: "Tour name", placeholder: "The Eras Tour" } },
   },
   {
     kind: "merch",
     name: "Merch drop",
     about: "One product, the questions people ask, and a buy button that stays in reach.",
     good: "A new shirt, vinyl or bundle",
-    asks: { title: { label: "What are you selling?", placeholder: "No Destination tee" }, link: { label: "Shop link", placeholder: "https://..." } },
+    asks: { title: { label: "What are you selling?", placeholder: "Blinding Lights tee" }, link: { label: "Shop link", placeholder: "https://..." } },
   },
   {
     kind: "list",
     name: "Join the list",
     about: "One free thing for an email. The shortest path to a new fan.",
     good: "Ads, and shows where you say it from the stage",
-    asks: { title: { label: "What do they get?", placeholder: "The acoustic version" } },
+    asks: { title: { label: "What do they get?", placeholder: "The acoustic version" }, gift: { label: "Link to it" } },
   },
   {
     kind: "customsong",
@@ -132,7 +133,7 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
     switch (kind) {
       case "video": {
         const video = make("video", { url: "{link}", title: "{title}" });
-        const form = joinForm({ display: "card", heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" });
+        const form = joinForm({ gift: "{gift}", display: "card", heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" });
         return [
           step("Watch", "watch", [
             hero("Watch the official music video"),
@@ -145,7 +146,7 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
       }
       case "song": {
         const song = make("music", { embed: "{link}", title: "{title}" });
-        const form = joinForm({ display: "card", heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" });
+        const form = joinForm({ gift: "{gift}", display: "card", heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" });
         return [
           step("Listen", "listen", [
             hero("Out now", "{title}", { height: "short" }),
@@ -250,7 +251,7 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
         return [
           step("Join", "join", [
             hero("Free for fans"),
-            joinForm({ heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" }, { width: "narrow" }),
+            joinForm({ gift: "{gift}", heading: "Where should we send it?", askName: true, buttonLabel: "Send it to me" }, { width: "narrow" }),
           ]),
           thanks("It's on its way."),
         ];
@@ -318,11 +319,11 @@ export function buildStarter(kind: StarterKind, newBlock: NewBlock): Funnel {
 }
 
 // Example words for empty gaps. checks.ts knows these and asks for them to be changed.
-const EMPTY: Record<string, string> = { artist: "Your artist name", title: "Your title", link: "", date: "", photo: "", price: "Your starting price", from: "us" };
+const EMPTY: Record<string, string> = { artist: "Your artist name", title: "Your title", link: "", date: "", photo: "", gift: "", price: "Your starting price", from: "us" };
 
 function fillIn(v: unknown, words: Record<string, string>): unknown {
   // One pass, so words the artist typed are never read as gaps themselves.
-  if (typeof v === "string") return v.replace(/\{(artist|title|link|date|photo|price|from)\}/g, (_, k: string) => words[k]);
+  if (typeof v === "string") return v.replace(/\{(artist|title|link|date|photo|gift|price|from)\}/g, (_, k: string) => words[k]);
   if (Array.isArray(v)) return v.map((x) => fillIn(x, words));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillIn(x, words)]));
   return v;

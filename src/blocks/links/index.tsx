@@ -41,7 +41,7 @@ export const links: BlockDef = {
       const service = serviceOf(str(l.url));
       return service ? [{ url: str(l.url).trim(), service, name: str(l.label).trim() || service.name }] : [];
     });
-    if (rows.length === 0) return <Placeholder>Paste your links in the settings: Spotify, Apple Music, Instagram, anything.</Placeholder>;
+    if (rows.length === 0) return <Placeholder rows>Paste your links in the settings: Spotify, Apple Music, Instagram, anything.</Placeholder>;
     return (
       <div className="overflow-hidden rounded-[1.5rem] border border-[color-mix(in_srgb,var(--fb-text)_9%,transparent)] bg-[var(--fb-surface)] text-left text-[var(--fb-text)]">
         {cover && (

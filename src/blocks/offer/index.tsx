@@ -17,7 +17,7 @@ export const offer: BlockDef = {
     { key: "description", label: "Short description", kind: "textarea", rows: 3 },
     { key: "image", label: "Picture", kind: "image" },
     { key: "buttonLabel", label: "Button label", kind: "text" },
-    { key: "link", label: "Button opens", kind: "url", placeholder: "https://...", help: "For now a link. With Stripe (part 2) it adds the product to checkout." },
+    { key: "link", label: "Button opens", kind: "url", placeholder: "https://...", help: "The page where fans buy it: your store, Bandcamp or a payment link." },
   ],
   summary: (p) => `${str(p.name)} ${str(p.price)}`.trim(),
   Render: function OfferRender({ block }) {
