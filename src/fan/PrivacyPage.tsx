@@ -14,7 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 type Card = { name: string | null; inbox: string | null };
 
 // Who helps run the pages, and what for.
-const HELPERS = "Netlify (showing the pages), Supabase (storing the list), Resend (sending email), Stripe (payments), Telegram (telling the artist when someone joins) and, for artists who keep their list there too, Kit";
+const HELPERS = "Netlify (showing the pages), Supabase (storing the list), Resend (sending email), Stripe (payments), Telegram (telling the artist when someone joins) and, for artists who keep their list there too, Kit or Notion";
 
 export async function PrivacyPage({ at }: { at: Where }) {
   await io();

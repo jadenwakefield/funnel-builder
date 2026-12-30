@@ -4,7 +4,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 // imports from the app, so it can be tested alone.
 
 export type Telegram = { token: string; api: string };
-export type AlertFan = { email: string; name: string | null; city: string | null; from: string | null };
+export type AlertFan = { email: string; name: string | null; city: string | null; from: string | null; music?: boolean; known?: boolean };
 export type Alert = { chat: number; ids: string[]; total: number; fans: AlertFan[] };
 
 const local = (url: string | undefined) => /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url ?? "");
@@ -53,9 +53,12 @@ export function alertText(a: Pick<Alert, "ids" | "total" | "fans">): string {
   const who = (f: AlertFan) => (line(f.name) ? `${line(f.name)} (${f.email})` : f.email);
   const where = (f: AlertFan) => [line(f.city), line(f.from)].filter(Boolean).join(" · ");
   const total = `${a.total.toLocaleString("en-AU")} ${a.total === 1 ? "fan" : "fans"} on your list.`;
-  if (a.ids.length === 1 && a.fans.length === 1) return ["New fan 🎉", who(a.fans[0]), where(a.fans[0]), "", total].filter((s, i) => s || i === 3).join("\n");
+  if (a.ids.length === 1 && a.fans.length === 1) {
+    const f = a.fans[0];
+    return [f.known ? "A fan of yours makes music too 🎤" : "New fan 🎉", who(f), f.music && !f.known ? "Makes music too 🎤" : "", where(f), "", total].filter((s, i) => s || i === 4).join("\n");
+  }
   const more = a.ids.length - a.fans.length;
-  return [`${a.ids.length} new fans 🎉`, ...a.fans.map((f) => `• ${who(f)}${where(f) ? `, ${where(f)}` : ""}`), ...(more > 0 ? [`and ${more} more`] : []), "", total].join("\n");
+  return [a.fans.some((f) => f.known) ? `${a.ids.length} fans joined 🎉` : `${a.ids.length} new fans 🎉`, ...a.fans.map((f) => `• ${who(f)}${where(f) ? `, ${where(f)}` : ""}${f.music ? " 🎤 makes music" : ""}`), ...(more > 0 ? [`and ${more} more`] : []), "", total].join("\n");
 }
 
 // A fan wrote back. Their words stay in the builder.

@@ -1,7 +1,9 @@
 import { after } from "next/server";
 import { withVersion } from "@/lib/abtest";
+import { sourceName, tidy } from "@/lib/analytics/source";
 import { runAlerts } from "@/lib/alerts/run";
 import { saveSpotFor } from "@/lib/events/run";
+import { runProspects } from "@/lib/notion/run";
 import { cors, ipHash } from "@/lib/origin";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
@@ -90,6 +92,14 @@ export async function POST(request: Request) {
     return fail("Couldn't save that. Try again.", 500);
   }
   const out = data as { token: string; gift: string | null };
+  // "I make music too" (docs/MAKES-MUSIC.md). Before the alert, so it can say so.
+  if (form.props.askMusic && body.music === true) {
+    const [source, campaign] = text(body.from, 120).split(" / ");
+    const from = [tidy(source, 40), tidy(campaign, 60)].filter(Boolean);
+    const marked = await admin.rpc("fan_makes_music", { p_token: out.token, p_funnel_id: f.id, p_from: from.map((s, i) => (i ? s : sourceName(s))).join(" / ") });
+    if (marked.error) console.log(JSON.stringify({ scope: "join", event: "music_not_saved", code: marked.error.code }));
+    else after(() => runProspects());
+  }
   after(() => runAlerts(mailBase(request))); // tells the artist's phone (docs/ALERTS.md)
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
 

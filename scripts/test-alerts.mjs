@@ -103,6 +103,25 @@ try {
   must(await admin.from("fan_contacts").delete().eq("id", amy));
   check("removing a fan removes their waiting alert", (await waiting(a)) === 0);
 
+  // ---------- "I make music too" (0023) ----------
+  const tick = async (id) => must(await admin.rpc("fan_makes_music", { p_token: must(await admin.from("fan_contacts").select("unsubscribe_token").eq("id", id).single()).unsubscribe_token, p_funnel_id: null, p_from: "DM" }));
+  must(await admin.from("fan_alerts").delete().eq("artist_id", a.id));
+  const hal = await makeFan(a, "hal");
+  await tick(hal);
+  await rested(a);
+  const music = await claim();
+  check("a new fan who ticks it: one alert that says so", music?.ids?.length === 1 && music.fans[0].music === true && music.fans[0].known === false, JSON.stringify(music));
+  must(await admin.rpc("fan_alerts_done", { p_fans: music.ids }));
+  await tick(hal);
+  check("ticking it again is quiet", (await waiting(a)) === 0);
+  const ivy = await makeFan(a, "ivy", "import");
+  await tick(ivy);
+  await rested(a);
+  const known = await claim();
+  check("a fan already on the list who ticks it sets one off too", known?.ids?.[0] === ivy && known.fans[0].known === true, JSON.stringify(known));
+  must(await admin.rpc("fan_alerts_done", { p_fans: known.ids }));
+  check("nobody else can tick it for them", !!(await anon.rpc("fan_makes_music", { p_token: randomUUID(), p_funnel_id: null, p_from: "" })).error && !!(await a.client.rpc("fan_makes_music", { p_token: randomUUID(), p_funnel_id: null, p_from: "" })).error);
+
   // ---------- several senders at once ----------
   await rested(a);
   await rested(b);

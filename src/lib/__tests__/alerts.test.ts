@@ -73,3 +73,9 @@ test("a blocked bot is told apart from a problem that passes, and the token neve
   assert.equal(await gone(says(429, "Too Many Requests: retry after 5")), false);
   assert.equal(await gone(async (u) => { throw new Error(`failed ${u}`); }), false);
 });
+
+test("a fan who makes music is pointed out, new or not", () => {
+  assert.equal(alertText({ ids: ["1"], total: 3, fans: [fan({ music: true })] }), "New fan 🎉\nAmy (amy@x.com)\nMakes music too 🎤\nSydney · Music video\n\n3 fans on your list.");
+  assert.equal(alertText({ ids: ["1"], total: 3, fans: [fan({ music: true, known: true })] }), "A fan of yours makes music too 🎤\nAmy (amy@x.com)\nSydney · Music video\n\n3 fans on your list.");
+  assert.equal(alertText({ ids: ["1", "2"], total: 3, fans: [fan({ music: true, known: true }), fan({ city: null, from: null })] }), "2 fans joined 🎉\n• Amy (amy@x.com), Sydney · Music video 🎤 makes music\n• Amy (amy@x.com)\n\n3 fans on your list.");
+});

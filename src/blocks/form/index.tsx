@@ -10,6 +10,7 @@ import { suggestEmail } from "@/lib/email";
 import { WELCOME, WELCOME_PLAIN } from "@/lib/mail/welcome";
 import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
 import { apiUrl } from "@/lib/site";
+import { cameFrom } from "@/runtime/useTrackView";
 import { track as tellMeta } from "@/unlock/ui/Pixel";
 
 const THANKS = "You're in. Thanks for joining.";
@@ -108,6 +109,7 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
             phone,
             city: str(data.get("city") as string),
             replaces: rt.state.fan?.token,
+            ...(data.has("music") ? { music: true, from: cameFrom(rt.funnel.id) } : {}),
           }),
         });
         const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; mailed?: boolean; error?: string } | null;
@@ -217,6 +219,12 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
           <input name="city" autoComplete="address-level2" placeholder="City" aria-label="City" className={field} />
         </Field>
       )}
+      {bool(p.askMusic) && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px]">
+          <input name="music" type="checkbox" className="size-5 shrink-0 accent-[var(--fb-accent)]" />
+          I make music too
+        </label>
+      )}
       {/* Honeypot: hidden from people, filled by bots. */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       {error && (
@@ -306,6 +314,7 @@ export const form: BlockDef = {
     askName: true,
     askPhone: false,
     askCity: false,
+    askMusic: false,
     buttonLabel: "Send it to me",
     consentText: CONSENT,
     display: "inline",
@@ -325,6 +334,7 @@ export const form: BlockDef = {
     { key: "askName", label: "Ask for first name", kind: "toggle" },
     { key: "askPhone", label: "Ask for mobile (optional for fans)", kind: "toggle", help: "Adds \"If you add your mobile, you agree to get texts too.\" to the consent line, unless yours already mentions texts." },
     { key: "askCity", label: "Ask for city", kind: "toggle" },
+    { key: "askMusic", label: "Add an \"I make music too\" tick box", kind: "toggle", help: "Fans who tick it are marked on your Fans list and counted in Stats." },
     { key: "buttonLabel", label: "Button label", kind: "text" },
     {
       key: "consentText",
