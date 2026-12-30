@@ -80,7 +80,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
           <dl className="grid grid-cols-2 gap-px bg-zinc-100 sm:grid-cols-4">
             <Tile label="Visitors" value={numbers.visitors.toLocaleString("en-AU")} note={`${numbers.views.toLocaleString("en-AU")} page views`} />
             <Tile label="Average visit" value={formatDuration(numbers.avgSeconds)} note={`${numbers.visits.toLocaleString("en-AU")} visits`} />
-            <Tile label="Sign-ups" value={numbers.signups.toLocaleString("en-AU")} note="new fans" />
+            <Tile label="Sign-ups" value={numbers.signups.toLocaleString("en-AU")} note="joined on this funnel" />
             <Tile label="Conversion" value={formatPercent(numbers.conversion)} note="visitors who signed up" />
           </dl>
 
@@ -96,7 +96,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
 
       {shown.length > 0 && (
         <p className="text-xs leading-relaxed text-zinc-500">
-          Visitors are people, counted once per phone or computer. Time is how long the page was on screen. Your own previews in the editor
+          Every funnel is counted on its own. A fan who joins two of them counts as a sign-up on both. Visitors are people, counted once per phone or computer. Time is how long the page was on screen. Your own previews in the editor
           aren&apos;t counted, and nor are links opened with <span className="whitespace-nowrap">?fresh</span>. Visits are counted from the day this was switched on, so fans who joined
           before then have no visit to match. Where fans come from and what they press started being counted later, so those numbers can be smaller at first.
         </p>
