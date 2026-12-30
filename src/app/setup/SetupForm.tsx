@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
 import { slugify } from "@/lib/slug";
 import { finishSetup } from "./actions";
@@ -9,7 +8,7 @@ const input = "w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py
 
 const linkFrom = (name: string) => (name.trim() ? slugify(name).slice(0, 40).replace(/-+$/, "") : "");
 
-type Start = { name: string; replyTo: string; address: string; handle: string };
+type Start = { name: string; replyTo: string; handle: string };
 
 // before: what goes in front of their link name, or null when they can't pick one.
 // askReply: false when replies land in the builder's Inbox.
@@ -35,9 +34,6 @@ export function SetupForm({ start, before, askReply }: { start: Start; before: s
           <input name="reply_to" type="email" required maxLength={254} value={v.replyTo} className={input} onChange={(e) => set({ replyTo: e.target.value })} />
         </Field>
       )}
-      <Field label="Postal address (optional)" help="Shown at the bottom of your emails. US law asks for one if you have fans there. A PO box is fine.">
-        <input name="address" maxLength={200} value={v.address} autoComplete="off" className={input} onChange={(e) => set({ address: e.target.value })} />
-      </Field>
       {state.error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
           {state.error}
@@ -46,11 +42,6 @@ export function SetupForm({ start, before, askReply }: { start: Start; before: s
       <button type="submit" disabled={busy} className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
         {busy ? "Saving…" : "Save and make my first page"}
       </button>
-      <p className="text-center text-sm">
-        <Link href="/?later=1" className="text-zinc-600 underline hover:text-zinc-900">
-          Do this later
-        </Link>
-      </p>
     </form>
   );
 }

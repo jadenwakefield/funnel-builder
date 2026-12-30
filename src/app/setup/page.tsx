@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { lastUsed, myAddress } from "@/lib/funnels";
 import { inboxDomain } from "@/lib/mail/run";
@@ -8,8 +9,9 @@ import { SetupForm } from "./SetupForm";
 
 export const metadata: Metadata = { title: "Set up your account · Funnel Builder" };
 
-// The first thing a new artist sees (src/app/page.tsx sends them). Without a
-// sender, fans who join get no welcome email.
+// The first thing a new artist sees, and they can't skip it: the home page and
+// New funnel send them here until it's done. Without a sender, fans who join get
+// no welcome email.
 export default function SetupPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-zinc-100 px-4 py-8 font-sans text-zinc-900">
@@ -26,13 +28,14 @@ export default function SetupPage() {
 
 async function Body() {
   const [{ sender, loginEmail }, last, address] = await Promise.all([mySender(), lastUsed(), myAddress()]);
+  if (sender) redirect("/"); // done: changes are made in Settings
   const { handle } = address;
   // "artist-1a2b3c" is only a stand-in, until they have a name.
   const picked = handle && !/^artist-[0-9a-f]{6}$/.test(handle) ? handle : "";
   const before = address.site || !handle ? null : withoutHttp(pageRoot({ ...address, host: null })).slice(0, -handle.length);
   return (
     <SetupForm
-      start={{ name: sender?.from_name ?? last.artist, replyTo: sender?.reply_to ?? loginEmail, address: sender?.address ?? "", handle: picked }}
+      start={{ name: last.artist, replyTo: loginEmail, handle: picked }}
       before={before}
       askReply={!inboxDomain()}
     />

@@ -34,25 +34,13 @@ async function Unread() {
   );
 }
 
-// A new artist sets up first. If they put it off, this stays until it's done:
-// without a sender, fans who join get no welcome email.
-async function SetupFirst({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const [{ sender }, funnels, { later }] = await Promise.all([mySender(), listMyFunnels(), searchParams]);
-  if (sender) return null;
-  if (funnels.length === 0 && !later) redirect("/setup");
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-      <p className="min-w-0 flex-1 basis-56">
-        <strong>Finish setting up.</strong> Fans who join won&apos;t get a welcome email until you do.
-      </p>
-      <Link href="/setup" className="rounded-md bg-amber-950 px-3 py-2 font-medium text-white hover:bg-amber-900">
-        Set up now
-      </Link>
-    </div>
-  );
+// Setting up comes first, and can't be skipped (src/app/setup/page.tsx).
+async function SetupFirst() {
+  if (!(await mySender()).sender) redirect("/setup");
+  return null;
 }
 
-export default function Home({ searchParams }: PageProps<"/">) {
+export default function Home() {
   return (
     <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
       <header className="flex flex-wrap items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
@@ -98,7 +86,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <Suspense>
-          <SetupFirst searchParams={searchParams} />
+          <SetupFirst />
         </Suspense>
         <div className="flex justify-end">
           <NewFunnelButton />

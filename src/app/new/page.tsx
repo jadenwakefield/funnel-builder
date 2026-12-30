@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { canWrite, myAbout } from "@/lib/ai/write";
 import { lastUsed } from "@/lib/funnels";
@@ -27,5 +28,6 @@ export default function NewFunnelPage() {
 
 async function Gallery() {
   const [last, about, { sender }] = await Promise.all([lastUsed(), myAbout(), mySender()]);
-  return <StarterGallery lastArtist={last.artist || (sender?.from_name ?? "")} lastLook={last.look} about={canWrite() ? about : null} />;
+  if (!sender) redirect("/setup");
+  return <StarterGallery lastArtist={last.artist || sender.from_name} lastLook={last.look} about={canWrite() ? about : null} />;
 }
