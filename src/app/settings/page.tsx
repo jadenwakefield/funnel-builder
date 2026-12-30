@@ -10,6 +10,8 @@ import { accountStatus, platformStripe } from "@/lib/connect/stripe";
 import { domains } from "@/lib/domains/run";
 import { mainDomain, recordFor } from "@/lib/domains/domain";
 import { lastUsed, myAddress } from "@/lib/funnels";
+import { kitApi } from "@/lib/kit/api";
+import { kitForms } from "@/lib/kit/run";
 import { inboxDomain, sendsFrom } from "@/lib/mail/run";
 import { mySender } from "@/lib/mail/store";
 import { pageRoot, SITE_URL, withoutHttp } from "@/lib/site";
@@ -18,12 +20,13 @@ import { SignInEmail, SignOutButtons } from "./Account";
 import { connectStripe, disconnectStripe } from "./actions";
 import { DisconnectButton, GoButton } from "./Buttons";
 import { DisconnectDomain, DomainSteps, LinkName, StartDomain } from "./Links";
+import { ConnectedKit, ConnectKit } from "./Kit";
 import { ConnectedPhone, ConnectPhone } from "./PhoneAlerts";
 
 export const metadata: Metadata = { title: "Settings · Funnel Builder" };
 
 // Everything an artist sets once, in one place. Sales go straight into their own
-// Stripe account: the builder takes no cut. Printful and Kit come next (docs/SPEC.md).
+// Stripe account: the builder takes no cut. Printful comes next (docs/SPEC.md).
 
 type Search = PageProps<"/settings">["searchParams"];
 
@@ -113,6 +116,9 @@ async function Body({ searchParams }: { searchParams: Search }) {
               </Link>
             </div>
           </Card>
+          <Suspense fallback={<Card>Loading Kit…</Card>}>
+            <KitCard artistId={me.userId} />
+          </Suspense>
         </Section>
 
         <Section title="Coming soon" about="More of your own accounts to connect.">
@@ -120,9 +126,6 @@ async function Body({ searchParams }: { searchParams: Search }) {
             <ul className="space-y-2 text-sm text-zinc-600">
               <li>
                 <strong className="font-medium text-zinc-900">Printful:</strong> print and post your merch from your own store.
-              </li>
-              <li>
-                <strong className="font-medium text-zinc-900">Kit:</strong> add fans to your own Kit email list.
               </li>
             </ul>
           </Card>
@@ -303,6 +306,23 @@ async function PhoneAlerts({ artistId }: { artistId: string }) {
           : "Get a Telegram message on your phone each time a new fan joins, with their name, email and city. It's free, and Telegram is a free app."}
       </p>
       {on ? <ConnectedPhone /> : ready ? <ConnectPhone /> : <p className="mt-2 text-sm text-zinc-500">Phone alerts aren&apos;t switched on for this builder yet.</p>}
+    </Card>
+  );
+}
+
+// Their own Kit list, kept the same as their Fans list (docs/KIT.md).
+async function KitCard({ artistId }: { artistId: string }) {
+  if (!kitApi(process.env)) return null;
+  const { data, error } = await (await createClient()).from("kit_links").select("account_name, everyone, forms, started_at, looked_at, problem").eq("artist_id", artistId).maybeSingle();
+  if (error) return null; // no table yet (database update 0022)
+  const forms = data ? await kitForms(artistId) : null;
+  const badge = !data ? false : !data.started_at ? "One job left" : data.problem === "key" || data.problem === "access" ? "Not working" : "Connected";
+  return (
+    <Card>
+      <CardTitle badge={badge} warn={badge !== "Connected"}>
+        Kit
+      </CardTitle>
+      {!data ? <ConnectKit /> : <ConnectedKit link={data} forms={forms} />}
     </Card>
   );
 }

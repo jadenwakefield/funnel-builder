@@ -13,6 +13,7 @@
     "test:inbox": "node --env-file=.env.local scripts/test-inbox.mjs",
     "test:surveys": "node --env-file=.env.local scripts/test-surveys.mjs",
     "test:addresses": "node --env-file=.env.local scripts/test-addresses.mjs",
+    "test:kit": "node --env-file=.env.local scripts/test-kit.mjs",
     "test:paths": "node --env-file=.env.local scripts/test-paths.mjs",
     "funnel:copy": "node --env-file=.env.local scripts/copy-funnel.mjs",
     "db:start": "supabase start",
