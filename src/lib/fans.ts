@@ -13,6 +13,7 @@ export type FanRow = {
   email: string;
   name: string | null;
   phone: string | null;
+  country: string | null; // by name
   city: string | null;
   funnel: string | null;
   joinedAt: string;
@@ -36,16 +37,18 @@ type Row = {
   funnels: { name: string } | null;
   unlock_funnels: { song_title: string } | null;
   makes_music_at?: string | null;
+  country?: string | null;
 };
 
 export async function listMyFans(): Promise<FanRow[]> {
   await io();
   const supabase = await createClient();
-  let music = ", makes_music_at"; // not there before database update 0023
+  let newer = ", makes_music_at, country"; // not there before database updates 0023 and 0024
+  const names = new Intl.DisplayNames(["en"], { type: "region" });
   const page = (from: number) =>
     supabase
       .from("fan_contacts")
-      .select(`id, email, name, phone, city, source, opted_in_at, unsubscribed_at, email_status, consent_text, funnels(name), unlock_funnels(song_title)${music}`)
+      .select(`id, email, name, phone, city, source, opted_in_at, unsubscribed_at, email_status, consent_text, funnels(name), unlock_funnels(song_title)${newer}`)
       .order("opted_in_at", { ascending: false })
       .order("id")
       .range(from, from + PAGE - 1)
@@ -53,8 +56,8 @@ export async function listMyFans(): Promise<FanRow[]> {
   const rows: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await page(from);
-    if (error?.code === "42703" && music) {
-      music = "";
+    if (error?.code === "42703" && newer) {
+      newer = "";
       from = -PAGE; // start over
       continue;
     }
@@ -67,6 +70,7 @@ export async function listMyFans(): Promise<FanRow[]> {
     email: r.email,
     name: r.name,
     phone: r.phone,
+    country: r.country ? (names.of(r.country) ?? r.country) : null,
     city: r.city,
     funnel: r.funnels?.name ?? r.unlock_funnels?.song_title ?? (r.source === "import" ? "Added by you" : r.source === "kit" ? "Kit" : null),
     joinedAt: r.opted_in_at,

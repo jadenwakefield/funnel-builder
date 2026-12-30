@@ -74,7 +74,7 @@ try {
     const slug = `music-${name}-${run}`;
     const step = randomUUID();
     const { id } = must(await me.from("funnels").insert({ name, slug }).select("id").single());
-    const blocks = [{ id: "form1", type: "form", props: { askName: true, askMusic, welcome: false }, style: {} }];
+    const blocks = [{ id: "form1", type: "form", props: { askName: true, askMusic, askPhone: true, ...(askMusic ? { phoneCountry: true } : {}), welcome: false }, style: {} }];
     must(await me.rpc("save_funnel_draft", { p_funnel_id: id, p_doc: { name, slug, theme: {}, steps: [{ id: step, name: "Page", slug: "page", type: "page", blocks, settings: {} }] } }));
     must(await me.rpc("publish_funnel", { p_funnel_id: id }));
     return { id, slug, step };
@@ -107,6 +107,24 @@ try {
 
   const joins = must(await me.from("funnel_joins").select("funnel_id, makes_music"));
   check("Stats: counted on the funnel they ticked it on", joins.filter((j) => j.funnel_id === on.id && j.makes_music).length === 2 && !joins.some((j) => j.funnel_id === off.id && j.makes_music));
+
+  // ---------- mobiles with a country (0024) ----------
+  const phoneOf = async (who) => Object.values(must(await me.from("fan_contacts").select("phone, country").eq("email", `${who}-${run}@fan.test`).single())).join(" ");
+  for (const [who, phone, country, want] of [
+    ["au", "0400 123 456", "AU", "+61400123456 AU"],
+    ["us", "(415) 555-2671", "US", "+14155552671 US"],
+    ["mx", "+52 1 55 1234 5678", "AU", "+525512345678 AU"],
+    ["th", "081 234 5678", "TH", "+66812345678 TH"],
+    ["mx2", "55 1234 5678", "MX", "+525512345678 MX"],
+    ["code", "+66 81 234 5678", "", "+66812345678 TH"],
+    ["none", "", "AU", " AU"],
+  ]) {
+    await join(on, who, { phone, country });
+    check(`mobile saved in full: ${who}`, (await phoneOf(who)) === want, await phoneOf(who));
+  }
+  check("a number that isn't from that country is refused by the server", await join(on, "bad", { phone: "0400 123 456", country: "US" }).then(() => false, (e) => /400/.test(e.message)));
+  await join(off, "au", { phone: "0411 222 333" });
+  check("a form without the drop-down saves numbers as it always has", (await phoneOf("au")) === "0411222333 AU", await phoneOf("au"));
 
   rows.push({ id: "mine", Email: { rich_text: [{ text: { content: `dan-${run}@fan.test` } }] } });
   await join(on, "dan", { music: true });

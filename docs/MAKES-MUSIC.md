@@ -1,6 +1,6 @@
 # "I make music too"
 
-A tick box any email form can show. It's off until the artist turns on **Add an "I make music too" tick box** in the form's settings. Built 30 Dec 2026 (migration `0023_makes_music.sql`).
+A tick box any email form can show. It's off until the artist turns on **Ask if they make music** in the form's settings. The words beside it can be changed there. Whatever they say, a tick means the fan makes music. Built 30 Dec 2026 (migration `0023_makes_music.sql`).
 
 ## What happens when a fan ticks it
 
