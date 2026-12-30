@@ -28,6 +28,7 @@ test("with the details filled in, only what the artist must add is left to fix",
   const left = Object.fromEntries(STARTERS.map((s) => [s.kind, checkFunnel(full(s.kind), now).filter((i) => i.level === "fix").map((i) => i.message)]));
   assert.deepEqual(left, {
     video: [],
+    circle: [],
     song: [],
     feedback: ['"Ask for a custom song" on "A custom song" does nothing yet. Add its link.', '"Buy the merch" on "Official Long Way Home merch" does nothing yet. Add its link.'],
     // Only the artist can tell these. Each one stops it going live until it's filled in.
@@ -86,9 +87,19 @@ test("what the artist types is kept exactly, even if it looks like a gap", () =>
 test("web addresses come from the title and are always allowed", () => {
   assert.equal(full("video").slug, "long-way-home");
   assert.equal(make("links", { artist: "Sam Lee" }).slug, "sam-lee");
+  assert.equal(make("circle", { artist: "Sam Lee" }).slug, "inner-circle");
   assert.equal(make("list", { title: "List" }).slug, "list-join-the-list"); // "list" is the site's own page
   for (const title of ["X", "Unlock", "!!!", "日本", "a".repeat(100), `${"a".repeat(59)} b`]) {
     for (const s of STARTERS) assert.equal(addressProblem(make(s.kind, { title }).slug), null, `${s.kind}: ${title}`);
   }
   assert.equal(slugify("Café Don't Stop"), "cafe-dont-stop");
+});
+
+test("the inner circle asks for a mobile with its country, and never about music until it's switched on", () => {
+  const f = make("circle", { artist: "Sam Lee" });
+  const form = f.steps[0].blocks.find((b) => b.type === "form")!.props;
+  assert.equal(f.steps[0].blocks[0].props.title, "Join Sam Lee's Inner Circle");
+  assert.ok(form.askName && form.askPhone && form.phoneCountry && !form.askMusic);
+  assert.match(String(form.welcomeBody), /^Hi \{name\},[^]*Sam Lee$/);
+  assert.doesNotMatch(JSON.stringify(f), /jaden/i);
 });

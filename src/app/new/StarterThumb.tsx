@@ -40,6 +40,16 @@ const SHAPES: Record<StarterKind, ReactNode> = {
       <Button />
     </>
   ),
+  circle: (
+    <>
+      <Photo short />
+      <Field />
+      <Field />
+      <Field />
+      <Button />
+      <Line w="w-10" dim />
+    </>
+  ),
   feedback: (
     <>
       <Photo short />
