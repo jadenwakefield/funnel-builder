@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels, myRoot } from "@/lib/funnels";
 import { isAdmin } from "@/lib/mail/admin";
 import { myUnread } from "@/lib/mail/inboxStore";
+import { mySender } from "@/lib/mail/store";
 import { funnelUrl, withoutHttp } from "@/lib/site";
 import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
@@ -32,7 +34,25 @@ async function Unread() {
   );
 }
 
-export default function Home() {
+// A new artist sets up first. If they put it off, this stays until it's done:
+// without a sender, fans who join get no welcome email.
+async function SetupFirst({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const [{ sender }, funnels, { later }] = await Promise.all([mySender(), listMyFunnels(), searchParams]);
+  if (sender) return null;
+  if (funnels.length === 0 && !later) redirect("/setup");
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+      <p className="min-w-0 flex-1 basis-56">
+        <strong>Finish setting up.</strong> Fans who join won&apos;t get a welcome email until you do.
+      </p>
+      <Link href="/setup" className="rounded-md bg-amber-950 px-3 py-2 font-medium text-white hover:bg-amber-900">
+        Set up now
+      </Link>
+    </div>
+  );
+}
+
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
       <header className="flex flex-wrap items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
@@ -77,6 +97,9 @@ export default function Home() {
         </form>
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <Suspense>
+          <SetupFirst searchParams={searchParams} />
+        </Suspense>
         <div className="flex justify-end">
           <NewFunnelButton />
         </div>
