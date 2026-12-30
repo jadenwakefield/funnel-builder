@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Anton, Caveat, Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import { APP_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -21,6 +21,11 @@ const display = Playfair_Display({
   weight: ["500"],
 });
 
+// Other title fonts the Hero block offers. Not loaded ahead: a fan's phone only
+// downloads one if the page uses it.
+const poster = Anton({ variable: "--font-poster", subsets: ["latin"], weight: "400", preload: false });
+const hand = Caveat({ variable: "--font-hand", subsets: ["latin"], weight: "700", preload: false });
+
 export const metadata: Metadata = {
   title: "Funnel Builder",
   description: "Build funnel pages from blocks, publish them and collect opted-in emails.",
@@ -33,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-AU"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} ${poster.variable} ${hand.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

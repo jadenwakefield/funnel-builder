@@ -3,8 +3,23 @@ import { useRuntime } from "@/runtime/context";
 import type { BlockDef } from "../types";
 import { imageOr, onCoverError, str, videoThumbnail } from "../shared";
 
+const SERIF = "font-[family-name:var(--font-display),Georgia,serif]";
+const SANS = "font-[family-name:var(--font-geist-sans),system-ui,sans-serif]";
+const MONO = "font-[family-name:var(--font-geist-mono),ui-monospace,monospace]";
+
+// The title's fonts. The first is what every page had before there was a choice.
+// name: the artist name above it, in letters that go with the title.
+const TITLES: Record<string, { label: string; title: string; name: string }> = {
+  elegant: { label: "Elegant (slanted)", title: `${SERIF} text-[3.25rem] leading-[1.05] font-medium tracking-tight italic @xl:text-7xl`, name: SERIF },
+  classic: { label: "Classic", title: `${SERIF} text-5xl leading-[1.08] font-medium tracking-tight @xl:text-7xl`, name: SERIF },
+  clean: { label: "Clean", title: `${SANS} text-[2.75rem] leading-[1.06] font-bold tracking-tight @xl:text-6xl`, name: SANS },
+  poster: { label: "Bold capitals", title: "font-[family-name:var(--font-poster),Impact,sans-serif] text-[3.25rem] leading-[1.1] tracking-wide uppercase @xl:text-7xl", name: SANS },
+  hand: { label: "Handwritten", title: "font-[family-name:var(--font-hand),cursive] text-6xl leading-[0.95] font-bold @xl:text-8xl", name: SANS },
+  typewriter: { label: "Typewriter", title: `${MONO} text-4xl leading-[1.12] font-semibold tracking-tight @xl:text-5xl`, name: MONO },
+};
+
 // A full-width photo header: logo and artist name at the top, a small line and
-// a big italic title over a fade into the page colour. Best as the first block.
+// a big title over a fade into the page colour. Best as the first block.
 export const hero: BlockDef = {
   type: "hero",
   label: "Hero",
@@ -17,6 +32,7 @@ export const hero: BlockDef = {
     artist: "Your artist name",
     eyebrow: "Watch the official music video",
     title: "Song title",
+    titleFont: "elegant",
     height: "tall",
   }),
   fields: [
@@ -25,6 +41,7 @@ export const hero: BlockDef = {
     { key: "artist", label: "Artist name", kind: "text" },
     { key: "eyebrow", label: "Small line above the title", kind: "text" },
     { key: "title", label: "Title", kind: "text" },
+    { key: "titleFont", label: "Title font", kind: "select", options: Object.entries(TITLES).map(([value, t]) => ({ value, label: t.label })) },
     {
       key: "height",
       label: "Height",
@@ -41,6 +58,7 @@ export const hero: BlockDef = {
     const p = block.props;
     const image = imageOr(p.image, videoThumbnail(rt.step.blocks));
     const logo = imageOr(p.logo, "");
+    const font = TITLES[str(p.titleFont)] ?? TITLES.elegant;
     // Bleed past the page padding; pull up to the top edge when it's the first block.
     const first = rt.step.blocks[0]?.id === block.id;
     return (
@@ -74,7 +92,7 @@ export const hero: BlockDef = {
           )}
           {str(p.artist) && (
             <>
-              <p className="pl-[0.4em] font-[family-name:var(--font-display),Georgia,serif] text-[15px] tracking-[0.4em] uppercase drop-shadow-[0_1px_8px_color-mix(in_srgb,var(--fb-bg)_60%,transparent)]">
+              <p className={`pl-[0.4em] ${font.name} text-[15px] tracking-[0.4em] uppercase drop-shadow-[0_1px_8px_color-mix(in_srgb,var(--fb-bg)_60%,transparent)]`}>
                 {str(p.artist)}
               </p>
               <span aria-hidden className="h-px w-10 bg-[linear-gradient(90deg,transparent,var(--fb-accent),transparent)]" />
@@ -87,7 +105,7 @@ export const hero: BlockDef = {
               {str(p.eyebrow)}
             </p>
           )}
-          <h1 className="mt-1 font-[family-name:var(--font-display),Georgia,serif] text-[3.25rem] leading-[1.05] font-medium tracking-tight text-balance italic [text-shadow:0_2px_24px_color-mix(in_srgb,var(--fb-bg)_60%,transparent),0_0_40px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)] @xl:text-7xl">
+          <h1 className={`mt-1 ${font.title} text-balance [text-shadow:0_2px_24px_color-mix(in_srgb,var(--fb-bg)_60%,transparent),0_0_40px_color-mix(in_srgb,var(--fb-accent)_25%,transparent)]`}>
             {str(p.title)}
           </h1>
         </div>
