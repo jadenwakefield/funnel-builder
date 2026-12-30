@@ -9,6 +9,7 @@ import { tidy } from "@/lib/analytics/source";
 const PLACES: { label: string; from: string; campaign: string }[] = [
   { label: "Instagram bio", from: "instagram", campaign: "bio" },
   { label: "Instagram story", from: "instagram", campaign: "story" },
+  { label: "Instagram DM", from: "dm", campaign: "" },
   { label: "TikTok bio", from: "tiktok", campaign: "bio" },
   { label: "YouTube description", from: "youtube", campaign: "description" },
   { label: "Email", from: "email", campaign: "" },
