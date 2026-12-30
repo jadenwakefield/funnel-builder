@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { listMyFunnels, myRoot } from "@/lib/funnels";
 import { isAdmin } from "@/lib/mail/admin";
 import { myUnread } from "@/lib/mail/inboxStore";
+import { mySender } from "@/lib/mail/store";
 import { funnelUrl, withoutHttp } from "@/lib/site";
 import { DuplicateButton } from "./DuplicateButton";
 import { NewFunnelButton } from "./NewFunnelButton";
@@ -30,6 +32,12 @@ async function Unread() {
       <span className="sr-only"> new</span>
     </span>
   );
+}
+
+// Setting up comes first, and can't be skipped (src/app/setup/page.tsx).
+async function SetupFirst() {
+  if (!(await mySender()).sender) redirect("/setup");
+  return null;
 }
 
 export default function Home() {
@@ -77,6 +85,9 @@ export default function Home() {
         </form>
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <Suspense>
+          <SetupFirst />
+        </Suspense>
         <div className="flex justify-end">
           <NewFunnelButton />
         </div>
