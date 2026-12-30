@@ -80,7 +80,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
           <dl className="grid grid-cols-2 gap-px bg-zinc-100 sm:grid-cols-4">
             <Tile label="Visitors" value={numbers.visitors.toLocaleString("en-AU")} note={`${numbers.views.toLocaleString("en-AU")} page views`} />
             <Tile label="Average visit" value={formatDuration(numbers.avgSeconds)} note={`${numbers.visits.toLocaleString("en-AU")} visits`} />
-            <Tile label="Sign-ups" value={numbers.signups.toLocaleString("en-AU")} note="joined on this funnel" />
+            <Tile label="Sign-ups" value={numbers.signups.toLocaleString("en-AU")} note={numbers.musicians ? `${numbers.musicians.toLocaleString("en-AU")} ${numbers.musicians === 1 ? "makes" : "make"} music too` : "joined on this funnel"} />
             <Tile label="Conversion" value={formatPercent(numbers.conversion)} note="visitors who signed up" />
           </dl>
 

@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { saveSpotFor } from "@/lib/events/run";
+import { countryFrom } from "@/lib/geo";
 import { cors } from "@/lib/origin";
 import { mailBase, runQueue } from "@/lib/mail/run";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   const headers = { ...cors(request), "cache-control": "no-store" };
   const say = (body: unknown, status = 200) => Response.json(body, { status, headers });
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body?.do === "country") return say(countryFrom(request.headers)); // for the mobile box
   const admin = createAdminClient();
   if (!body || !admin) return say({ error: "Try again soon." }, body ? 503 : 400);
   const key = isId(body.key) ? body.key : null;

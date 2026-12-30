@@ -35,6 +35,17 @@ export type PublicParty = {
   artist: string;
 };
 
+// The country this visitor's connection is in, as a first guess for their mobile. "" when unknown.
+export async function askCountry(): Promise<string> {
+  try {
+    const res = await fetch(apiUrl("/api/fan"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "country" }), signal: AbortSignal.timeout(4000) });
+    const v: unknown = res.ok ? await res.json() : "";
+    return typeof v === "string" ? v : "";
+  } catch {
+    return "";
+  }
+}
+
 const NO_NET = "No connection. Check your internet and try again.";
 
 async function ask<T>(body: object): Promise<T> {

@@ -39,21 +39,27 @@ export type FunnelAnalytics = { funnel: FunnelSummary; numbers: FunnelNumbers };
 
 const PAGE = 1000; // Supabase returns at most 1000 rows a request
 
-// Before database update 0021 there's no funnel_joins yet: count each fan on the
-// funnel they joined from last, as it did then.
+// Before database update 0023 nobody is marked as making music. Before 0021
+// there's no funnel_joins: count each fan on the funnel they joined from last.
 async function loadSignups(supabase: Awaited<ReturnType<typeof createClient>>, since: string | null): Promise<SignupRow[]> {
   const rows: SignupRow[] = [];
+  let music = true;
   let old = false;
   for (let from = 0; ; from += PAGE) {
-    const base = old ? supabase.from("fan_contacts").select("funnel_id, step_id").order("id") : supabase.from("funnel_joins").select("funnel_id, step_id").order("funnel_id").order("fan_id");
+    const base = old ? supabase.from("fan_contacts").select("funnel_id, step_id").order("id") : supabase.from("funnel_joins").select(music ? "funnel_id, step_id, makes_music" : "funnel_id, step_id").order("funnel_id").order("fan_id");
     const { data, error } = await (since ? base.gte(old ? "created_at" : "joined_at", since) : base).range(from, from + PAGE - 1);
+    if (error?.code === "42703" && music) {
+      music = false;
+      from = -PAGE;
+      continue;
+    }
     if (error?.code === "PGRST205" && !old) {
       old = true;
       from = -PAGE; // start over
       continue;
     }
     if (error) throw new Error(`sign-ups: ${error.code}`); // never a wrong number shown as a real one
-    rows.push(...data);
+    rows.push(...(data as unknown as SignupRow[]));
     if (data.length < PAGE) return rows;
   }
 }

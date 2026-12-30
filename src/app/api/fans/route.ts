@@ -15,8 +15,8 @@ export async function GET() {
   if (!fans) return new Response("Couldn't load your fans. Try again in a minute.", { status: 503 });
   return csvResponse(
     [
-      ["Email", "First name", "Mobile", "City", "Funnel", "Joined", "Subscribed", "Consent they agreed to"],
-      ...fans.map((f) => [f.email, f.name, f.phone, f.city, f.funnel, f.joinedAt, f.unsubscribedAt ? "No (unsubscribed)" : "Yes", f.consent]),
+      ["Email", "First name", "Mobile", "Country", "City", "Funnel", "Makes music", "Joined", "Subscribed", "Consent they agreed to"],
+      ...fans.map((f) => [f.email, f.name, f.phone, f.country, f.city, f.funnel, f.makesMusic ? "Yes" : "", f.joinedAt, f.unsubscribedAt ? "No (unsubscribed)" : "Yes", f.consent]),
     ],
     "fans",
   );
