@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fanPath, HOST_ENV, visitOf } from "@/lib/hosts";
 import { AT_ROOT } from "@/fan/at";
 import { APP_URL } from "@/lib/site";
-import { MENU_COOKIE, openMenu } from "@/lib/artist-os/menu";
+import { homeOf, MENU_COOKIE, openMenu } from "@/lib/artist-os/menu";
 import { passSecret } from "@/lib/artist-os/pass";
 import { wordFor } from "@/lib/artist-os/places";
 
@@ -22,6 +22,9 @@ import { wordFor } from "@/lib/artist-os/places";
 // /api/email: Resend reports, the sending timer and one-press unsubscribe (each checks its own key).
 const PUBLIC_PATHS = ["/login", "/auth", "/f", "/a", "/u", "/s", "/e", "/api/join", "/api/fan", "/api/room", "/api/track", "/media", "/unlock", "/api/stripe/connect-webhook", "/api/telegram", "/api/email", "/api/artist-os"];
 
+// thefrontrow.fans with nothing after it: artists looking for the way in.
+const FRONT = homeOf(process.env.ARTIST_OS_URL?.trim().replace(/\/$/, "")) ?? APP_URL;
+
 export async function proxy(request: NextRequest) {
   // Only this file may say a page was opened at an artist's address.
   request.headers.delete(AT_ROOT);
@@ -29,7 +32,7 @@ export async function proxy(request: NextRequest) {
   if (visit.kind !== "builder") {
     const to = fanPath(visit, request.nextUrl.pathname);
     if (to === "pass") return NextResponse.next({ request });
-    if (!to) return APP_URL && request.nextUrl.pathname === "/" ? NextResponse.redirect(APP_URL) : new NextResponse("Not found", { status: 404 });
+    if (!to) return FRONT && request.nextUrl.pathname === "/" ? NextResponse.redirect(FRONT) : new NextResponse("Not found", { status: 404 });
     const url = request.nextUrl.clone();
     url.pathname = to;
     request.headers.set(AT_ROOT, "1");

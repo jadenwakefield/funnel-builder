@@ -47,7 +47,7 @@ Signing out of either app goes past the other, so one press does both. Each uses
 
 If only the builder's sign-in runs out, `src/proxy.ts` sends them past Artist OS's `/funnels` for a fresh pass.
 
-`ARTIST_OS_URL` (optional, not secret): with it set, the builder's sign-in page sends artists to Artist OS first. The emailed link is still there underneath.
+`ARTIST_OS_URL` (optional, not secret): with it set, the builder's sign-in page sends artists to Artist OS first. The emailed link is still there underneath. `thefrontrow.fans` with nothing after it goes there too.
 
 The two servers' clocks may differ by up to 5 seconds.
 
