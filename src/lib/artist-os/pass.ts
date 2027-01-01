@@ -9,6 +9,8 @@ export const PASS_AUDIENCE = "funnel-builder";
 // Reading counts has its own audience, so a sign-in pass can't read fans and
 // this one can't sign anyone in.
 export const FANS_AUDIENCE = "funnel-builder-fans";
+// Reading the names has its own too, so a pass for counting can't read them.
+export const LIST_AUDIENCE = "funnel-builder-list";
 // One Sign out: each app signs them out and sends them past the other. These can
 // only sign out, and only the artist they name.
 export const OUT_AUDIENCE = "funnel-builder-out"; // from Artist OS to here
@@ -56,6 +58,11 @@ async function verify(token: string, secret: Uint8Array, audience: string) {
 // A pass for reading an artist's fan counts: their Artist OS id, or null.
 export async function readFansPass(token: string, secret: Uint8Array): Promise<string | null> {
   return verify(token, secret, FANS_AUDIENCE).then((p) => p?.sub ?? null, () => null);
+}
+
+// A pass for showing an artist their own sign-ups: their Artist OS id, or null.
+export async function readListPass(token: string, secret: Uint8Array): Promise<string | null> {
+  return verify(token, secret, LIST_AUDIENCE).then((p) => p?.sub ?? null, () => null);
 }
 
 // A pass for signing out: who, and the Artist OS address to go back to.

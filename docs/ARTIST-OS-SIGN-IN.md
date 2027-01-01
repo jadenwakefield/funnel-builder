@@ -196,6 +196,20 @@ Authorization: Bearer <pass>
 
 Uploaded lists, and fans from Kit with no join date, are in `reachable` but not in `joined`: they aren't new. Kit fans with a join date count on that day.
 
+## Sign-ups
+
+Artist OS shows an artist their own sign-ups on its Fans page. It reads them from here each time and keeps none of them.
+
+```
+POST /api/artist-os/sign-ups
+Authorization: Bearer <pass>
+{ "q": "mia", "page": 0 }
+```
+
+**Its own pass**, with `aud` `"funnel-builder-list"`, so a pass for counting can't read names. Whose list comes from `sub`, never from the request. Artist OS only asks for the artist who is signed in: a coach gets nothing.
+
+It answers with 50 at a time, newest first: `{ "linked": true, "total": 120, "fans": [{ "id", "name", "email", "city", "from", "at", "brought" }] }`. The people are the same ones the count counts. `email` is only filled in when there's no name to show. `brought` means the artist added them from a list, so `at` isn't the day they joined. The other answers are the same as for counts.
+
 ## Where things are in the builder
 
 - `src/app/auth/artist-os/page.tsx`: reads the pass, asks before switching, shows messages.
