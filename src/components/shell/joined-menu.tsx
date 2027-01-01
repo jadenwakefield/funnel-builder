@@ -5,7 +5,7 @@
 // Artist OS with each sign-in (src/lib/artist-os/menu.ts), so there's no second copy
 // to keep in step. Links over there are plain links; the builder's own are next/link.
 
-import { Briefcase, CalendarDays, ChartColumn, ChevronRight, Disc3, Ellipsis, ExternalLink, Funnel, Gift, Heart, House, Lightbulb, LogOut, Map as MapIcon, PanelLeft, Repeat, Search, Settings, Sparkles, Target, Users, UsersRound, Lock, MicVocal, type LucideIcon } from "lucide-react";
+import { BookUser, Briefcase, CalendarDays, ChartColumn, ChevronRight, Disc3, Ellipsis, ExternalLink, Funnel, Gift, Heart, House, Lightbulb, LogOut, Map as MapIcon, PanelLeft, Repeat, Search, Settings, Sparkles, Target, Users, UsersRound, Lock, MicVocal, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,7 +21,7 @@ export type Joined = { menu: Menu; today: string };
 
 const ICONS: Record<string, LucideIcon> = {
   home: House, releases: Disc3, numbers: ChartColumn, identity: Sparkles, fans: Heart, offers: Gift, goals: Target, routines: Repeat, lessons: Lightbulb,
-  settings: Settings, week: CalendarDays, program: MapIcon, artists: Users, why: Lock, opportunities: Briefcase, community: UsersRound, funnels: Funnel, stage: MicVocal,
+  settings: Settings, week: CalendarDays, program: MapIcon, artists: Users, why: Lock, opportunities: Briefcase, community: UsersRound, funnels: Funnel, stage: MicVocal, databases: BookUser,
 };
 const Icon = ({ name, className }: { name: string; className?: string }) => {
   const I = ICONS[name] ?? Disc3;
