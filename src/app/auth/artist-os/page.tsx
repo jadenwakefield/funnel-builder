@@ -10,6 +10,10 @@ import type { EnterResult, StopReason } from "@/lib/artist-os/enter";
 // server. Take it out of the address, post it, then open Your funnels.
 let started = false; // once per page load (React runs effects twice while testing)
 
+// Where it can open, by name. Anything else opens Your funnels.
+const PLACES: Record<string, string> = { upload: "/fans/upload" };
+let place = "/";
+
 const AGAIN = "Go back to Artist OS and click Funnels again.";
 const MESSAGES: Record<StopReason, string> = {
   off: "Signing in from Artist OS isn't switched on yet.",
@@ -42,7 +46,7 @@ export default function FromArtistOs() {
   const [view, setView] = useState<View>({ name: "working" });
 
   function show(pass: string, result: EnterResult) {
-    if (result.status === "ok") window.location.replace("/"); // always here, never an address from the pass
+    if (result.status === "ok") window.location.replace(place); // always one of ours, never an address from the link
     else if (result.status === "switch") setView({ name: "switch", pass, current: result.current, next: result.next });
     else setView({ name: "stop", reason: result.reason });
   }
@@ -50,7 +54,10 @@ export default function FromArtistOs() {
   useEffect(() => {
     if (started) return;
     started = true;
-    const pass = new URLSearchParams(window.location.hash.slice(1)).get("pass") ?? "";
+    const sent = new URLSearchParams(window.location.hash.slice(1));
+    const pass = sent.get("pass") ?? "";
+    const to = sent.get("to") ?? "";
+    if (Object.hasOwn(PLACES, to)) place = PLACES[to];
     history.replaceState(null, "", window.location.pathname);
     void send(pass, false).then((result) => show(pass, result)); // with no pass, the server answers "didn't work"
   }, []);
