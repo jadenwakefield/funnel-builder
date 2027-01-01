@@ -26,6 +26,8 @@
 
 ### Step A. It feels like one app
 
+*Built 1 Jan on `artist-os-fans`, not live. Still Jaden's: which sign-in address artists use (the code works with either). Side Stage was added to the menu too (`SIDE-STAGE.md`).*
+
 - Funnels opens in the same tab, with the same menu on the left.
 - Funnels becomes a row that folds open, like Brand does:
 
@@ -42,7 +44,7 @@
 
 ### Step B. Fans fill the room by themselves
 
-`sosa-portal/docs/FUNNEL-FANS-PLAN.md`, as written: sign-ups fill the Dashboard's room and release results, and Fans gets a Sign-ups tab. The builder stays the only home for names and emails, so there's one list.
+`sosa-portal/docs/FUNNEL-FANS-PLAN.md`, *built, not live.* Sign-ups fill the Dashboard's room and release results, and Fans gets a Sign-ups tab. The builder stays the only home for names and emails, so there's one list.
 
 ### Step C. Nothing is there twice
 

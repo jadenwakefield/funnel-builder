@@ -29,7 +29,7 @@ const Icon = ({ name, className }: { name: string; className?: string }) => {
 };
 
 // The same rows, to the pixel, as sosa-portal src/components/shell/app-shell.tsx.
-const ROW = "flex h-10 shrink-0 items-center gap-3 rounded-md px-2.5 text-[0.9375rem] transition-colors short:h-8";
+const ROW = "flex h-10 shrink-0 items-center gap-3 rounded-md px-2.5 text-[0.9375rem] transition-colors short:h-7";
 const SUB_ROW = "ml-[1.875rem] flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors short:h-7";
 const ROW_ON = "bg-accent font-medium text-foreground";
 const ROW_OFF = "text-muted-foreground hover:bg-accent/60 hover:text-foreground";
@@ -118,7 +118,7 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
 
   return (
     <aside aria-label="Menu" data-side-menu className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r md:flex">
-      <div className="flex items-center justify-between py-3 pr-3 pl-5">
+      <div className="flex items-center justify-between py-3 pr-3 pl-5 short:py-1.5">
         <HomeLink menu={menu} />
         <div className="flex items-center">
           <Button variant="ghost" size="icon" onClick={onSearch} aria-label="Search or jump to (Ctrl+K)" title="Search (Ctrl+K)">
@@ -127,11 +127,11 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
           {button("Hide menu")}
         </div>
       </div>
-      <nav ref={list} aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2 fade-more [scrollbar-width:thin]">
+      <nav ref={list} aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2 fade-more [scrollbar-width:thin] short:gap-0">
         {menu.rows.map((r) => {
           if (!r.f && !r.r)
             return (
-              <div key={r.l} className="flex flex-col gap-0.5">
+              <div key={r.l} className="flex flex-col gap-0.5 short:gap-0">
                 <Away row={r} home={menu.home} className={cn(ROW, ROW_OFF)} on={ROW_ON}>
                   <Icon name={r.i} className="size-[18px]" /> {r.l}
                 </Away>
@@ -147,13 +147,13 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
           const isOpen = row === r.l;
           const id = `menu-${r.i}`;
           return (
-            <div key={r.l} className="flex flex-col gap-0.5">
+            <div key={r.l} className="flex flex-col gap-0.5 short:gap-0">
               <button type="button" onClick={() => setRow(isOpen ? null : r.l)} aria-expanded={isOpen} aria-controls={id} className={cn(ROW, "text-left", r.f && inFunnels && !isOpen ? ROW_ON : ROW_OFF)}>
                 <Icon name={r.i} className="size-[18px]" />
                 {r.l}
                 <ChevronRight className={cn("ml-auto size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} aria-hidden />
               </button>
-              <div id={id} hidden={!isOpen} className="flex flex-col gap-0.5">
+              <div id={id} hidden={!isOpen} className="flex flex-col gap-0.5 short:gap-0">
                 {r.f
                   ? FUNNEL_ROWS.map((i) => {
                       const on = isHere(pathname, i.href);
@@ -174,14 +174,14 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
           );
         })}
       </nav>
-      <div className="flex flex-col gap-0.5 border-t px-3 py-2">
+      <div className="flex flex-col gap-0.5 border-t px-3 py-2 short:gap-0 short:py-1">
         {admin}
         {menu.foot.map((r) => (
           <Away key={r.l} row={r} home={menu.home} className={cn(ROW, ROW_OFF)}>
             <Icon name={r.i} className="size-[18px]" /> {r.l}
           </Away>
         ))}
-        <div role="group" aria-label="Your account" className="flex h-10 items-center gap-3 pl-2">
+        <div role="group" aria-label="Your account" className="flex h-10 items-center gap-3 pl-2 short:h-8">
           <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold">
             {menu.name.charAt(0).toUpperCase() || "?"}
           </span>

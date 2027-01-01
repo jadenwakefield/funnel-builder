@@ -97,7 +97,7 @@ function Outside({ handle, name, artist, way, join, onIn }: Props & { onIn: () =
     return (
       <Card title="Check your email">
         <p className="text-(--r-muted)">{used && !typing ? "We've sent a new link to the email that came to. Press the button in it and you're in." : `If ${email.trim()} is on ${artist}'s list, a link is on its way. Press the button in it and you're in.`}</p>
-        <p className="mt-3 text-sm text-(--r-muted)">Nothing after a few minutes? Look in your spam.</p>
+        <p className="mt-3 text-sm text-balance text-(--r-muted)">Nothing after a few minutes? Look in your spam.</p>
         <button type="button" className={quiet} onClick={() => (setSent(false), setUsed(false), setTyping(true))}>
           Try another email
         </button>
@@ -178,7 +178,7 @@ function NameAndTown({ handle, artist, start, isNew, onDone }: Props & { start: 
   if (step === "name")
     return (
       <Card title="What should people call you?">
-        <p className="text-(--r-muted)">{artist} and other fans see this. Nobody but {artist} ever sees your email.</p>
+        <p className="text-balance text-(--r-muted)">{artist} and other fans see this. Nobody but {artist} ever sees your email.</p>
         <form
           className="mt-6"
           onSubmit={(e) => {
