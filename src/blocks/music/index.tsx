@@ -30,7 +30,7 @@ export const music: BlockDef = {
     const embed = parseEmbed(raw);
     if (!embed) {
       return (
-        <Placeholder>
+        <Placeholder player>
           {raw ? "That link isn't one we can play. Try a Spotify, SoundCloud, YouTube, Apple Music or Bandcamp link." : "Paste a song link in the settings."}
         </Placeholder>
       );

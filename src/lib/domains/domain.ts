@@ -1,6 +1,6 @@
 // An artist's own web address (docs/ADDRESSES.md): what they may type, and the
 // checks before their links use it. No Next imports, so the tests run this.
-import { builderHosts, domainTarget, isHosting } from "../hosts.ts";
+import { builderHosts, domainTarget, isHosting, linksHosts } from "../hosts.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -13,7 +13,8 @@ export function mainDomain(host: string): string {
   return parts.slice(two ? -3 : -2).join(".");
 }
 
-// "https://Fans.Example.com/" -> fans.example.com, or why it can't be used.
+// "https://Fans.Example.com/" -> fans.example.com, or why it can't be used. Just
+// their domain ("example.com") becomes fans.example.com, so their website stays as it is.
 export function readHost(typed: string, env: Env): { host: string } | { problem: string } {
   let host = typed.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
   try {
@@ -21,13 +22,11 @@ export function readHost(typed: string, env: Env): { host: string } | { problem:
   } catch {
     host = "";
   }
-  if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(host) || host.length > 200 || isHosting(host)) return { problem: "That doesn't look like a web address. Try something like fans.yourname.com." };
-  const links = env.NEXT_PUBLIC_LINKS_URL ? new URL(env.NEXT_PUBLIC_LINKS_URL).hostname : "";
-  const ours = [...builderHosts(env), links, domainTarget(env)].filter(Boolean);
+  if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(host) || host.length > 200 || isHosting(host)) return { problem: "That doesn't look like a web address. Try something like yourname.com." };
+  const ours = [...builderHosts(env), ...linksHosts(env), domainTarget(env)].filter(Boolean);
   if (ours.some((h) => host === h || host.endsWith(`.${h}`))) return { problem: "That address belongs to somebody else. Use one of your own." };
   const main = mainDomain(host);
-  if (host === main || host === `www.${main}`) return { problem: `Put a word in front, like fans.${main}. That way your main website stays as it is.` };
-  return { host };
+  return { host: host === main || host === `www.${main}` ? `fans.${main}` : host };
 }
 
 // The one DNS record they add.
@@ -61,6 +60,8 @@ export type Hosting = {
   add: (host: string) => Promise<{ ok: boolean; extra: DnsRecord | null }>;
   ready: (host: string) => Promise<boolean>;
   remove: (host: string) => Promise<boolean>;
+  // Puts back any of these that have dropped off, where that can happen.
+  keep?: (hosts: string[]) => Promise<void>;
 };
 
 export type Checked = { ok: true } | { ok: false; error: string; extra?: DnsRecord };

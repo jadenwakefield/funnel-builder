@@ -22,7 +22,7 @@ export const faq: BlockDef = {
       itemSummary: (p) => str(p.q) || "New question",
       fields: [
         { key: "q", label: "Question", kind: "text", placeholder: "When does my shirt arrive?" },
-        { key: "a", label: "Answer", kind: "textarea", rows: 3, help: "**bold**, *italic*, [link text](https://...)" },
+        { key: "a", label: "Answer", kind: "textarea", rows: 3, styled: true },
       ],
     },
   ],

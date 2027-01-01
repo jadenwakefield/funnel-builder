@@ -1,13 +1,277 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* Two worlds share this file:
+     fans' pages    their own look, from the funnel's theme (--fb-…). Never touched by the tokens below.
+     artists' pages the Artist OS design system, "Stage light" (sosa-portal docs/DESIGN.md).
+   A page is an artist's page when it has data-app on it somewhere (src/components/shell).
+   A fan's page drawn inside an artist's page (the editor) has data-fan-page, which hands
+   it back the defaults it has on its own. */
+
+@custom-variant dark (&:where(:root:has([data-app]):not([data-theme="light"]) *));
+@custom-variant short (@media (max-height: 800px));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--app-sans, var(--font-geist-sans)), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Not --font-display: that's the fans' Hero title. */
+  --font-title: var(--ds-display), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-select: var(--select);
+
+  /* Tailwind's own corners, unless it's an artist's page. */
+  --radius-sm: var(--app-radius-sm, 0.25rem);
+  --radius-md: var(--app-radius-md, 0.375rem);
+  --radius-lg: var(--app-radius-lg, 0.5rem);
+  --radius-xl: var(--app-radius-xl, 0.75rem);
 }
 
-body {
-  background: #f4f4f5;
-  color: #18181b;
+@layer base {
+  body {
+    background: #f4f4f5;
+    color: #18181b;
+  }
+}
+
+/* ---------- artists' pages: Artist OS tokens (keep in step with sosa-portal) ---------- */
+@layer base {
+  :root:has([data-app]) {
+    --background: #0b0b0c;
+    --foreground: #f7f5f0;
+    --card: #141415;
+    --card-foreground: #f7f5f0;
+    --popover: #18181a;
+    --popover-foreground: #f7f5f0;
+    --primary: #e2b84b;
+    --primary-foreground: #1a1408;
+    --secondary: #1e1e20;
+    --secondary-foreground: #f7f5f0;
+    --muted: #1a1a1c;
+    --muted-foreground: #a3a09a;
+    --accent: #232326;
+    --accent-foreground: #f7f5f0;
+    --destructive: #f87171;
+    --border: rgb(255 255 255 / 0.09);
+    --input: rgb(255 255 255 / 0.14);
+    --ring: #e2b84b;
+    --gold: #e2b84b; /* the one next action, and progress. Nothing else. */
+    --gold-ink: #e2b84b;
+    --gold-soft: rgb(226 184 75 / 0.14);
+    --ok: #4ade80;
+    --warn: #f5a524;
+    --chart-1: #e8e4dc;
+    --chart-2: #8fb3e3;
+    --lift: rgb(0 0 0 / 0.6); /* the shadow under a page */
+    --board: #1b1b1e;
+    --board-dot: rgb(255 255 255 / 0.09);
+    --scroll: rgb(255 255 255 / 0.16);
+    --scroll-on: rgb(255 255 255 / 0.32);
+    --select: #5c9dff; /* the editor only: what's chosen. Reads on light and dark pages alike. */
+    --radius: 1rem;
+    --app-radius-sm: 0.625rem;
+    --app-radius-md: 0.75rem;
+    --app-radius-lg: 1rem;
+    --app-radius-xl: 1.25rem;
+    --app-sans: var(--ds-sans);
+    color-scheme: dark;
+  }
+  /* Light is a choice in Settings (src/components/shell/theme.tsx). */
+  :root:has([data-app])[data-theme="light"] {
+    --background: #faf8f4;
+    --foreground: #15130f;
+    --card: #ffffff;
+    --card-foreground: #15130f;
+    --popover: #ffffff;
+    --popover-foreground: #15130f;
+    --secondary: #efebe3;
+    --secondary-foreground: #15130f;
+    --muted: #f1eee7;
+    --muted-foreground: #5f5a51;
+    --accent: #ebe6dc;
+    --accent-foreground: #15130f;
+    --destructive: #b42318;
+    --border: rgb(0 0 0 / 0.1);
+    --input: rgb(0 0 0 / 0.16);
+    --ring: #8a6410;
+    --gold-ink: #845f0c;
+    --gold-soft: rgb(226 184 75 / 0.2);
+    --ok: #166534;
+    --warn: #9a5b06;
+    --chart-1: #2a2722;
+    --chart-2: #2f5f9e;
+    --lift: rgb(40 30 10 / 0.18);
+    --board: #e9e5dc;
+    --board-dot: rgb(0 0 0 / 0.1);
+    --scroll: rgb(0 0 0 / 0.2);
+    --scroll-on: rgb(0 0 0 / 0.38);
+    --select: #2f7bf0;
+    color-scheme: light;
+  }
+  :root:has([data-app]) *,
+  :root:has([data-app]) *::before,
+  :root:has([data-app]) *::after {
+    border-color: var(--border);
+  }
+  :root:has([data-app]) body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--ds-sans), system-ui, sans-serif;
+    font-feature-settings: "cv11", "tnum";
+  }
+  :root:has([data-app]) :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .font-title {
+    font-stretch: 88%;
+  }
+  :root:has([data-app]) input:autofill {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    transition: background-color 100000s 0s;
+  }
+
+  /* Thin, quiet scrollbars, and one kind of arrow on everything that folds. */
+  :root:has([data-app])::-webkit-scrollbar,
+  :root:has([data-app]) *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  :root:has([data-app])::-webkit-scrollbar-thumb,
+  :root:has([data-app]) *::-webkit-scrollbar-thumb {
+    background: var(--scroll) content-box;
+    border: 3px solid transparent;
+    border-radius: 99px;
+  }
+  :root:has([data-app])::-webkit-scrollbar-thumb:hover,
+  :root:has([data-app]) *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scroll-on);
+  }
+  :root:has([data-app]) details:not(.fold, [data-fan-page] *) > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    list-style: none;
+  }
+  :root:has([data-app]) details:not(.fold, [data-fan-page] *) > summary::-webkit-details-marker {
+    display: none;
+  }
+  :root:has([data-app]) details:not(.fold, [data-fan-page] *) > summary::after {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    flex-shrink: 0;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-0.1rem) rotate(45deg);
+    transition: transform 200ms;
+  }
+  :root:has([data-app]) details[open]:not(.fold, [data-fan-page] *) > summary::after {
+    transform: translateY(0.1rem) rotate(225deg);
+  }
+
+  /* On a dark page the browser's own parts (the scrollbar) go dark too. */
+  :root:has([data-fan-page="dark"]) {
+    color-scheme: dark;
+  }
+
+  /* A fan's page inside the editor or a preview looks as it does on its own. */
+  :root:has([data-app]) [data-fan-page] {
+    --app-radius-sm: 0.25rem;
+    --app-radius-md: 0.375rem;
+    --app-radius-lg: 0.5rem;
+    --app-radius-xl: 0.75rem;
+    --app-sans: var(--font-geist-sans);
+    font-feature-settings: normal;
+    color-scheme: light;
+  }
+  :root:has([data-app]) [data-fan-page] *,
+  :root:has([data-app]) [data-fan-page] *::before,
+  :root:has([data-app]) [data-fan-page] *::after {
+    border-color: currentColor;
+  }
+}
+
+/* Tight titles swallow their spaces ("Yourfunnels"), so give them back. */
+.font-title { word-spacing: 0.1em; }
+
+/* The editor's board: a quiet dotted table the pages lie on. */
+.board {
+  background-color: var(--board);
+  background-image: radial-gradient(circle at 1px 1px, var(--board-dot) 1px, transparent 0);
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.board[data-space], .board[data-space] * { cursor: grab !important; }
+.board[data-panning], .board[data-panning] * { cursor: grabbing !important; }
+.board [data-block-id] { cursor: pointer; pointer-events: auto; }
+.board [data-editing] {
+  cursor: text;
+  outline: none !important;
+  user-select: text;
+  -webkit-user-select: text;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--select) 28%, transparent);
+  border-radius: 4px;
+}
+
+/* Folded sections open smoothly. */
+.fold {
+  interpolate-size: allow-keywords;
+}
+.fold::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), content-visibility 220ms allow-discrete;
+}
+.fold[open]::details-content {
+  height: auto;
+}
+
+/* An artist's page settles in when it opens. The menu never moves. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+/* The artist's page rises into view when it goes live. */
+@keyframes live-in {
+  from { opacity: 0; transform: translateY(70%) rotate(3deg); }
+}
+.live-in { animation: live-in 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards; }
+.page-in { animation: page-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* Loading shapes wait a beat, so a quick page never flashes them. */
+@keyframes late-in {
+  from { opacity: 0; }
+}
+.late-in { animation: late-in 200ms ease-out 180ms backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .late-in, .live-in { animation: none; }
+  .fold::details-content { transition: none; }
 }
 
 /* A block that has just unlocked fades and lifts in. */

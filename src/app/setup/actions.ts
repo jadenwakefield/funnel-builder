@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { saveSender, type FormState } from "@/app/emails/actions";
-import { saveHandle } from "@/app/settings/linkActions";
+import { saveSender, type FormState } from "@/app/(app)/emails/actions";
+import { saveHandle } from "@/app/(app)/settings/linkActions";
 
 // Saves a new artist's setup with the same two saves Settings uses, so the same
 // rules apply. The link goes first: it's the one that can be taken.

@@ -1,0 +1,32 @@
+// The artist's menu, in one place: the left menu, the phone tabs and the search
+// all read this. One plain word a row, and the smaller pages fold under Extras,
+// the way Artist OS does it (sosa-portal docs/DESIGN.md).
+
+import { ChartColumn, ClipboardList, Gift, Headphones, Heart, LockOpen, Mail, MessageCircle, PanelsTopLeft, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: LucideIcon; about: string };
+
+// What they open most days.
+export const MAIN: NavItem[] = [
+  { href: "/", label: "Funnels", icon: PanelsTopLeft, about: "Your pages" },
+  { href: "/inbox", label: "Inbox", icon: MessageCircle, about: "What fans write back" },
+  { href: "/fans", label: "Fans", icon: Heart, about: "Everyone who joined" },
+  { href: "/emails", label: "Emails", icon: Mail, about: "Write to your fans" },
+  { href: "/offers", label: "Offers", icon: Gift, about: "What you give away or sell" },
+  { href: "/analytics", label: "Stats", icon: ChartColumn, about: "Visits and sign-ups" },
+];
+
+// What goes on a page: made here once, then used in any funnel.
+export const EXTRAS: NavItem[] = [
+  { href: "/surveys", label: "Surveys", icon: ClipboardList, about: "Ask your fans" },
+  { href: "/parties", label: "Listening parties", icon: Headphones, about: "Play it live together" },
+  { href: "/unlocks", label: "Unlock pages", icon: LockOpen, about: "Listen first, then join" },
+];
+
+export const SETTINGS: NavItem = { href: "/settings", label: "Settings", icon: Settings, about: "Links, emails and payments" };
+export const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck, about: "Every artist's emails" };
+
+export function isHere(pathname: string, href: string) {
+  if (href === "/") return pathname === "/" || pathname.startsWith("/new") || pathname.startsWith("/edit");
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

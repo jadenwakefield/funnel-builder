@@ -22,7 +22,7 @@ const LINK: Partial<Record<StarterKind, string>> = {
   merch: "https://shop.example.com/tee",
 };
 const make = (kind: StarterKind, d: StarterDetails) => fillStarter(buildStarter(kind, newBlock), d);
-const full = (kind: StarterKind) => make(kind, { artist: "Sam Lee", title: "Long Way Home", link: LINK[kind], date: "2027-03-01T00:00:00.000Z", price: "From $500" });
+const full = (kind: StarterKind) => make(kind, { artist: "Sam Lee", title: "Long Way Home", link: LINK[kind], date: "2027-03-01T00:00:00.000Z", price: "From $500", gift: "https://example.com/song.zip" });
 
 test("with the details filled in, only what the artist must add is left to fix", () => {
   const left = Object.fromEntries(STARTERS.map((s) => [s.kind, checkFunnel(full(s.kind), now).filter((i) => i.level === "fix").map((i) => i.message)]));
@@ -67,7 +67,7 @@ test("every page is reached, and every starter but blank collects fans and says 
 
 test("no gaps are left in the words, filled or not", () => {
   for (const s of STARTERS) {
-    for (const f of [full(s.kind), make(s.kind, {})]) assert.doesNotMatch(JSON.stringify(f), /\{(artist|title|link|date|photo|from)\}/, s.kind);
+    for (const f of [full(s.kind), make(s.kind, {})]) assert.doesNotMatch(JSON.stringify(f), /\{(artist|title|link|date|photo|gift|from)\}/, s.kind);
   }
 });
 

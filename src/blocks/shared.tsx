@@ -3,10 +3,11 @@
 
 "use client";
 
+import { Play } from "lucide-react";
 import type { ReactNode } from "react";
 import type React from "react";
 import { useRuntime } from "@/runtime/context";
-import { parseEmbed } from "@/lib/embeds";
+import { parseEmbed, youtubeCover } from "@/lib/embeds";
 import { appUrl } from "@/lib/site";
 import type { Block, Props } from "@/lib/types";
 
@@ -15,8 +16,8 @@ import type { Block, Props } from "@/lib/types";
 export function videoThumbnail(blocks: Block[]): string {
   for (const b of blocks) {
     if (b.type === "video") {
-      const m = /youtube-nocookie\.com\/embed\/([\w-]+)/.exec(parseEmbed(str(b.props.url))?.src ?? "");
-      if (m) return `https://i.ytimg.com/vi/${m[1]}/maxresdefault.jpg`;
+      const cover = youtubeCover(parseEmbed(str(b.props.url))?.src ?? "");
+      if (cover) return cover;
     }
     for (const list of b.children ?? []) {
       const t = videoThumbnail(list);
@@ -57,9 +58,30 @@ export const themedInput =
 
 // Shown in the editor when a block has nothing to show yet (e.g. no song link).
 // Visitors never see it: on a live page an unfinished block shows nothing.
-export function Placeholder({ children }: { children: ReactNode }) {
+export function Placeholder({ children, player, rows }: { children: ReactNode; player?: boolean; rows?: boolean }) {
   const rt = useRuntime();
   if (rt.mode === "live") return null;
+  if (rt.still && rows)
+    return (
+      <div className="space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex h-14 items-center gap-3 rounded-[var(--fb-radius)] bg-[var(--fb-surface)] px-4">
+            <span className="size-7 rounded-full bg-[var(--fb-accent)] opacity-80" />
+            <span className="h-2.5 rounded-full bg-[color-mix(in_srgb,var(--fb-text)_30%,transparent)]" style={{ width: `${46 - i * 9}%` }} />
+          </div>
+        ))}
+      </div>
+    );
+  if (rt.still)
+    return (
+      <div className="grid aspect-video place-items-center rounded-[var(--fb-radius)] bg-[radial-gradient(90%_120%_at_70%_0%,color-mix(in_srgb,var(--fb-accent)_38%,var(--fb-surface)),var(--fb-surface)_70%)]">
+        {player && (
+          <span className="grid size-16 place-items-center rounded-full bg-[var(--fb-accent)] text-[var(--fb-accent-text)]">
+            <Play className="size-6 translate-x-0.5 fill-current" aria-hidden />
+          </span>
+        )}
+      </div>
+    );
   return (
     <div className="rounded-[var(--fb-radius)] border-2 border-dashed border-[color-mix(in_srgb,var(--fb-text)_25%,transparent)] px-4 py-6 text-center text-sm text-[var(--fb-muted)]">
       {children}

@@ -45,6 +45,7 @@ export type Runtime = {
   // Live mode only: true on the artist's draft preview, false on the public page.
   isPreview: boolean;
   previewUnlocked: boolean;
+  still?: boolean; // a small picture of the page (home, templates): players are drawn, not loaded
   funnel: Funnel;
   link: string; // the funnel's address to share
   version?: VersionKey; // public page: which half of an A/B test this fan sees
@@ -99,11 +100,13 @@ export function EditorRuntime({
   funnel,
   step,
   previewUnlocked,
+  still,
   children,
 }: {
   funnel: Funnel;
   step: Step;
   previewUnlocked: boolean;
+  still?: boolean;
   children: ReactNode;
 }) {
   const value = useMemo<Runtime>(
@@ -111,6 +114,7 @@ export function EditorRuntime({
       mode: "editor",
       isPreview: true,
       previewUnlocked,
+      still,
       funnel,
       link: "",
       step,
@@ -131,7 +135,7 @@ export function EditorRuntime({
       goToStep: noop,
       nextStep: noop,
     }),
-    [funnel, step, previewUnlocked],
+    [funnel, step, previewUnlocked, still],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

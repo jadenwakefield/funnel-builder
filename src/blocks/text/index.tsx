@@ -8,14 +8,14 @@ export const text: BlockDef = {
   label: "Text",
   icon: Icon,
   group: "Content",
-  defaults: () => ({ text: "Write something here. Use **bold**, *italic* and [links](https://example.com).", size: "normal" }),
+  defaults: () => ({ text: "Write something here.", size: "normal" }),
   fields: [
     {
       key: "text",
       label: "Text",
       kind: "textarea",
       rows: 6,
-      help: "Leave a blank line for a new paragraph. **bold**, *italic*, [link text](https://...)",
+      styled: true,
     },
     {
       key: "size",

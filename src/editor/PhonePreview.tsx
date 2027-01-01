@@ -11,7 +11,7 @@ export function PhonePreview({ funnel, stepId, className = "" }: { funnel: Funne
   return (
     <div className={`mx-auto w-full max-w-[390px] overflow-y-auto rounded-[2rem] border-[6px] border-zinc-900 bg-zinc-900 shadow-xl [scrollbar-width:none] ${className}`}>
       <div inert className="pointer-events-none">
-        <EditorRuntime funnel={funnel} step={step} previewUnlocked={false}>
+        <EditorRuntime funnel={funnel} step={step} previewUnlocked={false} still>
           <PageRoot theme={funnel.theme} className="min-h-[44rem]">
             <BlockList blocks={step.blocks} listRef={{ parentId: null, col: 0 }} />
           </PageRoot>

@@ -1,30 +1,32 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { buttonVariants } from "@/components/ui/button";
 
 // Form pieces shared by the Offers and Unlock pages screens.
 
-export const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/20";
-export const primary = "rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60";
-export const quiet = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-60";
-export const danger = "rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-60";
+export const field =
+  "w-full rounded-md border border-input bg-input/30 px-3 py-2 text-base font-normal text-foreground outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+export const primary = buttonVariants({ className: "font-semibold" });
+export const quiet = buttonVariants({ variant: "outline" });
+export const danger = buttonVariants({ variant: "ghost", className: "text-destructive hover:bg-destructive/10 hover:text-destructive" });
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <span className="mb-1.5 block text-[0.8125rem] font-medium">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-zinc-500">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-xs text-pretty text-muted-foreground">{hint}</span>}
     </label>
   );
 }
 
 export function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4">
+    <section className="space-y-5 rounded-2xl bg-card p-5 ring-1 ring-foreground/[0.08] md:p-6">
       <div>
-        <h2 className="font-semibold">{title}</h2>
-        {hint && <p className="mt-1 text-sm text-zinc-600">{hint}</p>}
+        <h2 className="text-[0.9375rem] font-semibold tracking-tight">{title}</h2>
+        {hint && <p className="mt-1 text-[0.8125rem] leading-5 text-muted-foreground">{hint}</p>}
       </div>
       {children}
     </section>
@@ -62,7 +64,7 @@ export function FileField({ name, label, hint, accept, defaultValue, onUploaded 
         <input name={name} value={url} onChange={(e) => setUrl(e.target.value)} className={field} placeholder="https://…" autoComplete="off" />
       </Field>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <label className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-zinc-900/30`}>
+        <label className={`${quiet} cursor-pointer focus-within:ring-[3px] focus-within:ring-ring/50`}>
           {busy ? "Uploading…" : "Upload a file"}
           <input type="file" accept={accept} className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
         </label>
@@ -73,7 +75,7 @@ export function FileField({ name, label, hint, accept, defaultValue, onUploaded 
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-sm text-destructive">
           {error}
         </p>
       )}

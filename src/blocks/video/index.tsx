@@ -24,7 +24,7 @@ export const video: BlockDef = {
     const raw = str(block.props.url);
     const embed = parseEmbed(raw);
     if (!embed || !VIDEO_PROVIDERS.has(embed.provider)) {
-      return <Placeholder>{raw ? "That link isn't a YouTube, Vimeo or MP4 link." : "Paste a video link in the settings."}</Placeholder>;
+      return <Placeholder player>{raw ? "That link isn't a YouTube, Vimeo or MP4 link." : "Paste a video link in the settings."}</Placeholder>;
     }
     return <EmbedPlayer blockId={block.id} embed={embed} title={str(block.props.title, "Video")} />;
   },

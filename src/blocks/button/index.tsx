@@ -4,6 +4,7 @@ import type { Props } from "@/lib/types";
 import type { Field } from "../types";
 import type { BlockDef } from "../types";
 import { bool, buttonShape, str, themedButton } from "../shared";
+import { copyText } from "@/lib/copy";
 import { allBlocks, findBlock } from "@/lib/tree";
 
 export const ACTIONS = [
@@ -78,12 +79,7 @@ async function share(rt: Runtime) {
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") return; // they closed the menu
   }
-  try {
-    await navigator.clipboard.writeText(url);
-    say("Link copied. Paste it to a friend.");
-  } catch {
-    say(url);
-  }
+  say((await copyText(url)) ? "Link copied. Paste it to a friend." : url);
 }
 
 export function runAction(rt: Runtime, blockId: string, p: Props) {

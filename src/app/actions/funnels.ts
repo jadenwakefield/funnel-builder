@@ -4,8 +4,8 @@
 // artist id is never taken from the browser: the database fills it from the
 // session (auth.uid()).
 
-import { artistIn, loadDraft, myAddress } from "@/lib/funnels";
-import { RESERVED_ADDRESSES } from "@/lib/site";
+import { loadDraft, nameTheirLink } from "@/lib/funnels";
+import { pageRoot, RESERVED_ADDRESSES } from "@/lib/site";
 import { blankEmail, cleanEmails } from "@/lib/mail/sequence";
 import { createClient } from "@/lib/supabase/server";
 import { newStepId } from "@/lib/tree";
@@ -65,7 +65,7 @@ export async function createFunnel(draft: Funnel): Promise<Result<{ id: string }
   if (!user) return { ok: false, error: "You're signed out. Sign in again." };
 
   // Their link name comes from the artist on their first funnel (it can be changed in Settings).
-  await myAddress(artistIn([draft]));
+  await nameTheirLink(draft);
   // They have one funnel at each web address, so add a short ending if it's used.
   for (let attempt = 0; attempt < 4; attempt++) {
     const slug = attempt === 0 ? checked.doc.slug : `${checked.doc.slug.slice(0, 52)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -137,12 +137,12 @@ export async function listVersions(funnelId: string): Promise<Result<{ versions:
   };
 }
 
-export async function publishFunnel(funnelId: string, draft: Funnel): Promise<Result<{ slug: string; publishedAt: string }>> {
+export async function publishFunnel(funnelId: string, draft: Funnel): Promise<Result<{ slug: string; root: string; publishedAt: string }>> {
   // Save first, so what goes live is exactly what's on screen.
   const saved = await saveDraft(funnelId, draft);
   if (!saved.ok) return saved;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("publish_funnel", { p_funnel_id: funnelId });
   if (error) return { ok: false, error: error.code === "P0002" ? "This funnel wasn't found." : "Couldn't publish. Try again." };
-  return { ok: true, slug: draft.slug, publishedAt: String(data) };
+  return { ok: true, slug: draft.slug, root: pageRoot(await nameTheirLink(draft)), publishedAt: String(data) };
 }

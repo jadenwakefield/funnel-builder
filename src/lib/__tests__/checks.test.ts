@@ -88,11 +88,20 @@ test("forms nobody can open, and gifts without a real link", () => {
   assert.equal(fixes(funnel(page("one", [joinForm({ after: "step", afterStep: "" })]))).length, 1);
 });
 
-test("a promise with nothing to give gets a tip", () => {
-  const promised = (p: Props) => tips(funnel(page("one", [joinForm(p)]))).some((t) => /promised something/.test(t));
+test("a promise with nothing to give has to be fixed", () => {
+  const promised = (p: Props) => fixes(funnel(page("one", [joinForm(p)]))).some((t) => /promised something/.test(t.message));
   assert.equal(promised({ buttonLabel: "Send it to me" }), true);
   assert.equal(promised({ buttonLabel: "Free Download", gift: "https://x.test/song.zip" }), false);
   assert.equal(promised({ buttonLabel: "Join the list" }), false);
+});
+
+test("no welcome email goes out until they say who it's from", () => {
+  const told = (needsSender: { loginEmail: string; inboxDomain: null } | null, p: Props = {}) =>
+    checkFunnel(funnel(page("one", [joinForm(p)])), undefined, { surveys: [], parties: [], needsSender }).filter((i) => i.does === "sender").length;
+  const missing = { loginEmail: "sam@x.test", inboxDomain: null };
+  assert.equal(told(missing), 1);
+  assert.equal(told(null), 0);
+  assert.equal(told(missing, { welcome: false }), 0);
 });
 
 test("Meta Pixel: the number or Meta's whole code, and a wrong one is caught", () => {

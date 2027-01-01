@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { REGISTRY } from "@/blocks/registry";
 import type { Block, BlockStyle, Theme } from "@/lib/types";
+import { isDark } from "@/editor/colour";
 import type { ListRef } from "@/lib/tree";
 import { formatSeconds, lockStatus, pageFor, useRuntime } from "./context";
 import { themeVars } from "./theme";
@@ -15,6 +16,7 @@ import { themeVars } from "./theme";
 export function PageRoot({ theme, children, className = "" }: { theme: Theme; children: ReactNode; className?: string }) {
   return (
     <div
+      data-fan-page={isDark(theme.background) ? "dark" : "light"}
       style={themeVars(theme)}
       className={`@container bg-[var(--fb-bg)] text-[var(--fb-text)] font-[family-name:var(--fb-body-font)] ${className}`}
     >
@@ -84,7 +86,7 @@ function BlockView({ block, listRef, index }: { block: Block; listRef: ListRef; 
   }, [editor, hasLock, lock.unlocked, rememberUnlock, block.id]);
   if (!def) return null;
 
-  if (hiddenUntilUnlocked && !editor) return null;
+  if (hiddenUntilUnlocked && (!editor || rt.still)) return null;
 
   const renderList = (col: number) => (
     <BlockList blocks={block.children?.[col] ?? []} listRef={{ parentId: block.id, col }} />

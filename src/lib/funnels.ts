@@ -5,6 +5,7 @@ import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel, Theme } from "@/lib/types";
 import { DEFAULT_THEME } from "@/editor/theme";
 import { pageRoot, type Address, type Where } from "@/lib/site";
+import { slugify } from "@/lib/slug";
 
 // Reads for the signed-in artist (RLS: own rows only) and for visitors
 // (published snapshot only, through get_published_funnel).
@@ -22,6 +23,36 @@ export async function listMyFunnels(): Promise<FunnelSummary[]> {
     .neq("status", "archived")
     .order("updated_at", { ascending: false });
   return (data ?? []).map((f) => ({ id: f.id, name: f.name, slug: f.slug, status: f.status, updatedAt: f.updated_at, publishedAt: f.published_at }));
+}
+
+// Every funnel with its pages, for the pictures of them on the home page.
+export type FunnelPages = FunnelSummary & { funnel: Funnel };
+
+export async function listMyPages(): Promise<FunnelPages[]> {
+  await io();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("funnels")
+    .select("id, name, slug, status, theme, updated_at, published_at, funnel_steps(id, name, slug, position, draft)")
+    .neq("status", "archived")
+    .order("updated_at", { ascending: false })
+    .order("position", { referencedTable: "funnel_steps" });
+  if (error) throw new Error(`funnels: ${error.code}`);
+  return (data ?? []).map((f) => ({
+    id: f.id,
+    name: f.name,
+    slug: f.slug,
+    status: f.status,
+    updatedAt: f.updated_at,
+    publishedAt: f.published_at,
+    funnel: {
+      id: f.id,
+      name: f.name,
+      slug: f.slug,
+      theme: { ...DEFAULT_THEME, ...(f.theme as Partial<Theme>) },
+      steps: f.funnel_steps.map((s) => ({ id: s.id, name: s.name, slug: s.slug, type: "page", blocks: s.draft as Block[] })),
+    },
+  }));
 }
 
 // live: what fans see now, to tell the artist what isn't published yet.
@@ -55,15 +86,23 @@ export const artistIn = (funnels: Funnel[]) =>
     .map((b) => (b.type === "hero" ? String(b.props.artist ?? "").trim() : ""))
     .find((n) => n && n !== "Your artist name") ?? "";
 
+// Their photo, from the first Hero that has one.
+const photoIn = (funnels: Funnel[]) =>
+  funnels
+    .flatMap((f) => f.steps.flatMap((s) => allBlocks(s.blocks)))
+    .map((b) => (b.type === "hero" ? String(b.props.image ?? "").trim() : ""))
+    .find(Boolean) ?? "";
+
 // The artist name and look from the funnel they worked on last, so a new one
 // starts out matching.
-export async function lastUsed(): Promise<{ artist: string; look: Partial<Theme> | null }> {
+export async function lastUsed(): Promise<{ artist: string; photo: string; look: Partial<Theme> | null }> {
   // The name may be missing from the last one (a links page has none), so look a few back.
   const drafts = (await Promise.all((await listMyFunnels()).slice(0, 4).map((f) => loadDraft(f.id)))).flatMap((d) => (d ? [d.funnel] : []));
-  if (drafts.length === 0) return { artist: "", look: null };
+  if (drafts.length === 0) return { artist: "", photo: "", look: null };
   const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = drafts[0].theme;
   return {
     artist: artistIn(drafts),
+    photo: photoIn(drafts),
     look: { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont },
   };
 }
@@ -81,6 +120,24 @@ export async function myAddress(name?: string): Promise<Address> {
   if (error?.code === NOT_YET) return BEFORE;
   if (error) throw new Error(`address: ${error.code}`);
   return data as Address;
+}
+
+// Someone who made a funnel before typing their name got a stand-in link name
+// ("artist-3e34fe"). Once their name is known, they get it. Links with the old
+// one keep working, and a name they picked themself is never touched.
+export async function nameTheirLink(funnel: Funnel): Promise<Address> {
+  const name = artistIn([funnel]);
+  const now = await myAddress(name);
+  const wanted = slugify(name).slice(0, 30).replace(/-+$/, "");
+  // slugify says "page" when a name has no letters we can use in an address.
+  if (!name || wanted === "page" || now.site || !/^artist-[0-9a-f]{6}$/.test(now.handle ?? "") || wanted.length < 2) return now;
+  const db = await createClient();
+  for (const handle of [wanted, `${wanted}-music`, `${wanted}-2`, `${wanted}-3`]) {
+    const { data, error } = await db.rpc("set_handle", { p_handle: handle });
+    if (data === "saved") return { ...now, handle };
+    if (error || data !== "taken") break; // the stand-in still works
+  }
+  return now;
 }
 
 export const myRoot = async () => pageRoot(await myAddress());

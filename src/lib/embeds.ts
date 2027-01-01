@@ -36,6 +36,13 @@ function asUrl(raw: string): URL | null {
   }
 }
 
+// YouTube's own cover for a player we made. Not every video has the full-size
+// one: see onCoverError in src/blocks/shared.
+export function youtubeCover(src: string): string {
+  const m = /youtube-nocookie\.com\/embed\/([\w-]+)/.exec(src);
+  return m ? `https://i.ytimg.com/vi/${m[1]}/maxresdefault.jpg` : "";
+}
+
 function youtubeId(u: URL): string | null {
   const host = u.hostname.replace(/^www\.|^m\./, "");
   if (host === "youtu.be") return u.pathname.slice(1) || null;

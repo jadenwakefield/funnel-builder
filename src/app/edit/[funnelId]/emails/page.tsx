@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { LoadingState } from "@/components/shell/states";
 import { builderBase } from "@/app/connections/origin";
 import { loadDraft } from "@/lib/funnels";
 import { canSend } from "@/lib/mail/run";
@@ -12,14 +13,14 @@ import { asked } from "@/lib/surveys/who";
 import { allBlocks } from "@/lib/tree";
 import { SequenceBuilder } from "./SequenceBuilder";
 
-export const metadata: Metadata = { title: "Emails · Funnel Builder", robots: { index: false } };
+export const metadata: Metadata = { title: "Emails", robots: { index: false } };
 
 // The emails fans get after they join this funnel, one after the other.
 
 export default function SequencePage({ params }: PageProps<"/edit/[funnelId]/emails">) {
   return (
-    <main className="min-h-dvh bg-zinc-100 font-sans text-zinc-900">
-      <Suspense fallback={<p className="p-4 text-sm text-zinc-500">Loading your emails…</p>}>
+    <main data-app className="min-h-dvh bg-background font-sans text-foreground">
+      <Suspense fallback={<LoadingState label="Loading your emails" className="mx-auto max-w-6xl p-8" />}>
         <Body params={params} />
       </Suspense>
     </main>

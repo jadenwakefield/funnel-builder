@@ -127,6 +127,11 @@ test("only links to funnel pages say which fan came back", () => {
   assert.equal(mark("https://app.test/a/mia/pass"), "https://app.test/a/mia/pass?m=1");
   assert.equal(mark("https://fans.mia.test/pass", "fans.mia.test"), "https://fans.mia.test/pass?m=1");
   for (const other of ["https://fans.mia.test/pass", "https://links.test/mia", "https://links.test/mia/privacy"]) assert.equal(mark(other), other);
+  // A link to the shared address from before it changed.
+  const moved = { ...urls, oldLinks: ["old.test"] };
+  assert.deepEqual(pageIn("https://old.test/mia/pass", "https://app.test", null, moved), { at: { handle: "mia" }, slug: "pass", step: null });
+  assert.equal(markPageLinks("https://old.test/mia/pass", "https://app.test", "m=1", null, moved), "https://old.test/mia/pass?m=1");
+  assert.equal(pageIn("https://old.test/mia/pass", "https://app.test", null, urls), null);
   const find = (url: string, host?: string) => pageIn(url, "https://app.test", host, urls);
   assert.deepEqual(find("https://artist.test/Pass/backstage?x=1"), { at: {}, slug: "pass", step: "backstage" });
   assert.deepEqual(find("https://links.test/Mia/pass"), { at: { handle: "mia" }, slug: "pass", step: null });
