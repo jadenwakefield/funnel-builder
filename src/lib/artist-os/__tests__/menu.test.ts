@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { decodeJwt, SignJWT } from "jose";
 import { openMenu, readMenu, sealMenu } from "../menu.ts";
 import { makeTheirOutPass, passSecret, readOutPass, readPass } from "../pass.ts";
-import { PLACES, placeFor, wordFor } from "../places.ts";
+import { pageHere, PLACES, placeFor, wordFor } from "../places.ts";
 import { EXTRAS, FUNNEL_ROWS, MAIN } from "../../../components/shell/nav.ts";
 
 const secret = passSecret("m".repeat(40))!;
@@ -53,9 +53,16 @@ test("the cookie can't be changed, or made with another secret or from a pass", 
   assert.ok(cookie.length < 3800);
 });
 
-test("every row under Funnels is a page here, and every page is in it once", () => {
-  assert.deepEqual(FUNNEL_ROWS.map((i) => i.href).sort(), [...MAIN, ...EXTRAS].map((i) => i.href).sort());
+test("every row under Funnels is a page here, and every page is in it once (Side Stage has its own row)", () => {
+  assert.deepEqual([...FUNNEL_ROWS.map((i) => i.href), "/side-stage"].sort(), [...MAIN, ...EXTRAS].map((i) => i.href).sort());
   for (const r of FUNNEL_ROWS) assert.ok(Object.values(PLACES).includes(r.href), r.href);
+});
+
+test("only Artist OS's rows for pages here open here", () => {
+  assert.equal(pageHere("/funnels?to=side-stage"), "/side-stage");
+  for (const odd of [undefined, "/fans", "/funnels", "/funnels?to=constructor", "/funnels?to=side-stage&x=1", "https://x.test/funnels?to=fans"]) assert.equal(pageHere(odd), null, odd);
+  const m = readMenu({ ...good, rows: [good.rows[1], { l: "Side Stage", i: "stage", h: "/funnels?to=side-stage" }] })!;
+  assert.equal(m.rows.length, 2);
 });
 
 test("only a word from the list opens a page, and there's always a way back", () => {

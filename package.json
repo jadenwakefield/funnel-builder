@@ -12,6 +12,7 @@
     "test:alerts": "node --env-file=.env.local scripts/test-alerts.mjs",
     "test:inbox": "node --env-file=.env.local scripts/test-inbox.mjs",
     "test:surveys": "node --env-file=.env.local scripts/test-surveys.mjs",
+    "test:room": "node --env-file=.env.local scripts/test-room.mjs",
     "test:addresses": "node --env-file=.env.local scripts/test-addresses.mjs",
     "test:kit": "node --env-file=.env.local scripts/test-kit.mjs",
     "test:music": "node --env-file=.env.local scripts/test-music.mjs",

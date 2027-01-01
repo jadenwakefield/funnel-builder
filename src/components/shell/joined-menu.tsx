@@ -5,7 +5,7 @@
 // Artist OS with each sign-in (src/lib/artist-os/menu.ts), so there's no second copy
 // to keep in step. Links over there are plain links; the builder's own are next/link.
 
-import { Briefcase, CalendarDays, ChartColumn, ChevronRight, Disc3, Ellipsis, ExternalLink, Funnel, Gift, Heart, House, Lightbulb, LogOut, Map as MapIcon, PanelLeft, Repeat, Search, Settings, Sparkles, Target, Users, UsersRound, Lock, type LucideIcon } from "lucide-react";
+import { Briefcase, CalendarDays, ChartColumn, ChevronRight, Disc3, Ellipsis, ExternalLink, Funnel, Gift, Heart, House, Lightbulb, LogOut, Map as MapIcon, PanelLeft, Repeat, Search, Settings, Sparkles, Target, Users, UsersRound, Lock, MicVocal, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
 import { HIDE_COOKIE, type Menu, type SentRow } from "@/lib/artist-os/menu";
+import { pageHere } from "@/lib/artist-os/places";
 import { cn } from "@/lib/utils";
 import { ADMIN, FUNNEL_ROWS, isHere } from "./nav";
 
@@ -20,7 +21,7 @@ export type Joined = { menu: Menu; today: string };
 
 const ICONS: Record<string, LucideIcon> = {
   home: House, releases: Disc3, numbers: ChartColumn, identity: Sparkles, fans: Heart, offers: Gift, goals: Target, routines: Repeat, lessons: Lightbulb,
-  settings: Settings, week: CalendarDays, program: MapIcon, artists: Users, why: Lock, opportunities: Briefcase, community: UsersRound, funnels: Funnel,
+  settings: Settings, week: CalendarDays, program: MapIcon, artists: Users, why: Lock, opportunities: Briefcase, community: UsersRound, funnels: Funnel, stage: MicVocal,
 };
 const Icon = ({ name, className }: { name: string; className?: string }) => {
   const I = ICONS[name] ?? Disc3;
@@ -59,8 +60,17 @@ export const HomeLink = ({ menu, className }: { menu: Menu; className?: string }
   </a>
 );
 
-// A row that leads back to Artist OS, or out to a page of its own.
-function Away({ row, home, className, children }: { row: SentRow; home: string; className?: string; children?: ReactNode }) {
+// A row that leads back to Artist OS, out to a page of its own, or to a page here
+// that isn't under Funnels (on: how that one looks while they're on it).
+function Away({ row, home, className, on, onPress, children }: { row: SentRow; home: string; className?: string; on?: string; onPress?: () => void; children?: ReactNode }) {
+  const here = pageHere(row.h);
+  const current = isHere(usePathname(), here ?? "-");
+  if (here)
+    return (
+      <Link href={here} onClick={onPress} aria-current={current ? "page" : undefined} className={cn(className, current && on)}>
+        {children}
+      </Link>
+    );
   if (row.x)
     return (
       <a href={row.h} target="_blank" rel="noopener noreferrer" className={className}>
@@ -79,7 +89,9 @@ function Away({ row, home, className, children }: { row: SentRow; home: string; 
 export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { admin: ReactNode; unread: ReactNode; onSearch: () => void }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(!menu.hidden);
-  const [row, setRow] = useState<string | null>("Funnels"); // one folded row open at a time
+  const [picked, setRow] = useState<string | null>(); // one folded row open at a time
+  const inFunnels = !menu.rows.some((r) => isHere(pathname, pageHere(r.h) ?? "-"));
+  const row = picked === undefined ? (inFunnels ? "Funnels" : null) : picked;
   const toggled = useRef(false);
   const list = useRef<HTMLElement>(null);
   const toggle = () => {
@@ -120,7 +132,7 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
           if (!r.f && !r.r)
             return (
               <div key={r.l} className="flex flex-col gap-0.5">
-                <Away row={r} home={menu.home} className={cn(ROW, ROW_OFF)}>
+                <Away row={r} home={menu.home} className={cn(ROW, ROW_OFF)} on={ROW_ON}>
                   <Icon name={r.i} className="size-[18px]" /> {r.l}
                 </Away>
                 {r.h === "/release" &&
@@ -136,7 +148,7 @@ export function JoinedSide({ menu, today, admin, unread, onSearch }: Joined & { 
           const id = `menu-${r.i}`;
           return (
             <div key={r.l} className="flex flex-col gap-0.5">
-              <button type="button" onClick={() => setRow(isOpen ? null : r.l)} aria-expanded={isOpen} aria-controls={id} className={cn(ROW, "text-left", r.f && !isOpen ? ROW_ON : ROW_OFF)}>
+              <button type="button" onClick={() => setRow(isOpen ? null : r.l)} aria-expanded={isOpen} aria-controls={id} className={cn(ROW, "text-left", r.f && inFunnels && !isOpen ? ROW_ON : ROW_OFF)}>
                 <Icon name={r.i} className="size-[18px]" />
                 {r.l}
                 <ChevronRight className={cn("ml-auto size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} aria-hidden />
@@ -244,7 +256,7 @@ export function JoinedMore({ menu, close }: { menu: Menu; close: () => void }) {
       <ul className="mt-3 grid gap-0.5 border-t pt-3">
         {rest.map((r) => (
           <li key={r.l}>
-            <Away row={r} home={menu.home} className={line}>
+            <Away row={r} home={menu.home} className={line} on="bg-accent font-medium" onPress={close}>
               <Icon name={r.i} className="size-4 text-muted-foreground" /> {r.l}
             </Away>
           </li>
@@ -257,7 +269,7 @@ export function JoinedMore({ menu, close }: { menu: Menu; close: () => void }) {
 // ---------- search ---------------------------------------------------------------
 
 export function JoinedJump({ menu, today, go }: Joined & { go: (href: string) => void }) {
-  const away = (r: SentRow) => (r.x ? window.open(r.h, "_blank", "noopener,noreferrer") : window.location.assign(`${menu.home}${r.h}`));
+  const away = (r: SentRow) => (pageHere(r.h) ? go(pageHere(r.h)!) : r.x ? window.open(r.h, "_blank", "noopener,noreferrer") : window.location.assign(`${menu.home}${r.h}`));
   return (
     <>
       <CommandGroup heading="Funnels">

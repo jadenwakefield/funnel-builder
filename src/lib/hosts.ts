@@ -58,9 +58,9 @@ export function visitOf(hostHeader: string | null, env: Env): Visit {
 }
 
 // The page inside the builder that draws a fan's address, or null when there's
-// nothing there. Files and the three calls a live page makes go straight through.
+// nothing there. Files and the calls a live page makes go straight through.
 export function fanPath(visit: Exclude<Visit, { kind: "builder" }>, path: string): string | "pass" | null {
-  if (/^\/(_next|media)\//.test(path) || /^\/api\/(join|track|fan)$/.test(path)) return "pass";
+  if (/^\/(_next|media)\//.test(path) || /^\/api\/(join|track|fan|room|room\/song\/[0-9a-f-]{36})$/.test(path)) return "pass";
   if (path.startsWith("/api/")) return null;
   const clean = path === "/" ? "" : path;
   if (visit.kind === "own") return `/d/${visit.host}${clean}`;

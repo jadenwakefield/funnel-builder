@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 // What an artist's pages keep about a fan, linked at the bottom of each one. It
 // has to stay true: when the builder starts keeping or sending something new
-// (migrations 0003, 0006, 0012, 0016, 0018), say so here.
+// (migrations 0003, 0006, 0012, 0016, 0018, 0025), say so here.
 
 type Card = { name: string | null; inbox: string | null };
 
@@ -52,6 +52,7 @@ export async function PrivacyPage({ at }: { at: Where }) {
             <li>When you joined, and the words you said yes to.</li>
             <li>Which pages you open, for how long, what you press or play, and what sort of link brought you. Your browser gets a random number for this. It doesn&apos;t say who you are.</li>
             <li>If you buy something: what it was and what you paid. Stripe takes the payment. Your card number is never kept here.</li>
+            <li>If you come into {name ? `${name}'s` : "the artist's"} fan room: the name you pick, your town if you put it on the map, what you write, vote for or love, and when you were last there.</li>
             <li>A scrambled code made from your internet address, to stop spam. The address itself isn&apos;t kept.</li>
           </ul>
         </Part>
@@ -64,11 +65,13 @@ export async function PrivacyPage({ at }: { at: Where }) {
           <p>
             {name ?? "The artist"}, and the services that run these pages: {HELPERS}. Some of them store it outside Australia.
           </p>
+          <p className="mt-2">In a fan room, the other fans see the name you picked, your town if you added it, and what you write. They never see your email.</p>
           <p className="mt-2">Players from Spotify, YouTube and others follow their own privacy rules. Some pages also tell Meta (Facebook and Instagram) they were opened, to see if an ad worked.</p>
         </Part>
 
         <Part title="How to stop">
-          <p>Every email has an unsubscribe link at the bottom. It works straight away.</p>
+          <p>Every email has an unsubscribe link at the bottom. It works straight away, and closes the fan room to you too.</p>
+          <p className="mt-2">In a fan room you can take down anything you wrote, or leave and have all of it deleted.</p>
         </Part>
 
         <Part title="See it, fix it or delete it">

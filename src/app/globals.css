@@ -392,3 +392,18 @@
     --fade-end: 0px;
   }
 }
+
+/* ---------- Side Stage (src/room) ---------- */
+/* Somebody in this town is here right now. */
+@keyframes room-pulse {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(4.5); opacity: 0; }
+}
+.room-pulse { animation: room-pulse 2.4s ease-out infinite; }
+@keyframes room-live {
+  50% { opacity: 0.35; }
+}
+.room-live { animation: room-live 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .room-pulse, .room-live { animation: none; }
+}
