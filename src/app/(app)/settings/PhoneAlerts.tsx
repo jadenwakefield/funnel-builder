@@ -41,7 +41,7 @@ export function ConnectPhone() {
   if (link && qr) {
     return (
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR code that opens Telegram" className="hidden size-40 shrink-0 rounded-md border bg-card sm:block" shapeRendering="crispEdges">
+        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR code that opens Telegram" className="hidden size-40 shrink-0 rounded-md border bg-white sm:block" shapeRendering="crispEdges">
           <path d={qr.path} fill="#000" />
         </svg>
         <div>

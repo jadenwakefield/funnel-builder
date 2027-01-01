@@ -215,8 +215,8 @@ function Test({ test, editUrl }: { test: TestResult; editUrl: string }) {
 
 export function Bar({ share, className = "" }: { share: number; className?: string }) {
   return (
-    <span aria-hidden className={`block h-2.5 rounded-r bg-[#e4eefb] ${className}`}>
-      <span className="block h-full rounded-r bg-[#257de0]" style={{ width: `${share * 100}%`, minWidth: share > 0 ? 2 : 0 }} />
+    <span aria-hidden className={`block h-2.5 rounded-r bg-foreground/[0.08] ${className}`}>
+      <span className="block h-full rounded-r bg-chart-2" style={{ width: `${share * 100}%`, minWidth: share > 0 ? 2 : 0 }} />
     </span>
   );
 }

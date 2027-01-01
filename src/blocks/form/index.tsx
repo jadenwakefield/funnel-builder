@@ -10,8 +10,11 @@ import { suggestEmail } from "@/lib/email";
 import { WELCOME, WELCOME_PLAIN } from "@/lib/mail/welcome";
 import { cleanPhone, CONSENT, consentLine, EMAIL } from "@/lib/consent";
 import { apiUrl } from "@/lib/site";
+import { cameFrom } from "@/runtime/useTrackView";
+import { PhoneField } from "./PhoneField";
 import { track as tellMeta } from "@/unlock/ui/Pixel";
 
+const MUSIC = "I make music too";
 const THANKS = "You're in. Thanks for joining.";
 // Forms made before single opt-in say "check your inbox to confirm".
 const thanks = (v: unknown) => (!str(v).trim() || /inbox|confirm/i.test(str(v)) ? THANKS : str(v));
@@ -83,7 +86,17 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
       setError("");
       return setHint({ from: typed, to: fix });
     }
-    const phone = cleanPhone(str(data.get("phone") as string));
+    const rang = str(data.get("phone") as string).trim();
+    const country = p.askPhone && p.phoneCountry ? str(data.get("country") as string) : "";
+    let phone: string | null;
+    if (p.phoneCountry && rang) {
+      const rules = await import("@/lib/phone").catch(() => null);
+      if (!rules) return setError("No connection. Check your internet and try again.");
+      const mobile = rules.readMobile(rang, country);
+      if (!mobile && !country && !/^(\+|00)/.test(rang)) return setError("Pick your country so your mobile number works, or leave the mobile empty.");
+      if (!mobile) return setError("That mobile number doesn't look right for the country above it. Check both, or leave the mobile empty.");
+      phone = mobile.phone;
+    } else phone = cleanPhone(rang);
     if (phone === null) return setError("Check your mobile number, or leave it empty.");
     setError("");
     setHint(null);
@@ -106,8 +119,10 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
             email: typed,
             name,
             phone,
+            ...(country ? { country } : {}),
             city: str(data.get("city") as string),
             replaces: rt.state.fan?.token,
+            ...(data.has("music") ? { music: true, from: cameFrom(rt.funnel.id) } : {}),
           }),
         });
         const json = (await res.json().catch(() => null)) as { token?: string; gift?: string | null; mailed?: boolean; error?: string } | null;
@@ -207,7 +222,8 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
           ? If not, press the button again.
         </p>
       )}
-      {bool(p.askPhone) && (
+      {bool(p.askPhone) && bool(p.phoneCountry) && <PhoneField field={field} defaultValue={rt.state.fan?.phone} guess={rt.mode === "live"} />}
+      {bool(p.askPhone) && !bool(p.phoneCountry) && (
         <Field icon={Phone}>
           <input name="phone" type="tel" autoComplete="tel" inputMode="tel" defaultValue={rt.state.fan?.phone} placeholder="Mobile (optional)" aria-label="Mobile (optional)" className={field} />
         </Field>
@@ -216,6 +232,12 @@ export function FormBody({ block, onDone, inCard }: { block: Block; onDone?: () 
         <Field icon={MapPin}>
           <input name="city" autoComplete="address-level2" placeholder="City" aria-label="City" className={field} />
         </Field>
+      )}
+      {bool(p.askMusic) && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px]">
+          <input name="music" type="checkbox" className="size-5 shrink-0 accent-[var(--fb-accent)]" />
+          <span>{str(p.musicLabel).trim() || MUSIC}</span>
+        </label>
       )}
       {/* Honeypot: hidden from people, filled by bots. */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
@@ -305,7 +327,10 @@ export const form: BlockDef = {
     intro: "",
     askName: true,
     askPhone: false,
+    phoneCountry: true,
     askCity: false,
+    askMusic: false,
+    musicLabel: MUSIC,
     buttonLabel: "Send it to me",
     consentText: CONSENT,
     display: "inline",
@@ -324,7 +349,10 @@ export const form: BlockDef = {
     { key: "newOnly", label: "Hide it from fans on your list", kind: "toggle", help: "Fans who joined before, or come from one of your emails, don't see it." },
     { key: "askName", label: "Ask for first name", kind: "toggle" },
     { key: "askPhone", label: "Ask for mobile (optional for fans)", kind: "toggle", help: "Adds \"If you add your mobile, you agree to get texts too.\" to the consent line, unless yours already mentions texts." },
+    { key: "phoneCountry", label: "Ask for country, above the mobile", kind: "toggle", showIf: (p) => p.askPhone === true, help: "Saves the full number, like +61400123456, so you can text fans anywhere." },
     { key: "askCity", label: "Ask for city", kind: "toggle" },
+    { key: "askMusic", label: "Ask if they make music", kind: "toggle", help: "Adds a tick box, never ticked for them. Fans who tick it are marked on your Fans list and counted in Stats." },
+    { key: "musicLabel", label: "Words beside the tick box", kind: "text", placeholder: MUSIC, showIf: (p) => p.askMusic === true },
     { key: "buttonLabel", label: "Button label", kind: "text" },
     {
       key: "consentText",

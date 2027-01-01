@@ -17,7 +17,7 @@ export function Pages({ funnel, width = 132, most = 3, className = "" }: { funne
         <div className="late-in absolute inset-x-0 top-7 flex justify-center gap-4 px-5">
           {steps.map((s, i) => (
             <div key={s.id} className="shrink-0 transition-transform duration-500 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none" style={{ transitionDelay: `${i * 35}ms` }}>
-              <Thumb funnel={funnel} stepId={s.id} width={width} height={width * 2.1} className="rounded-t-xl shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_18px_40px_rgb(0_0_0/0.5)]" />
+              <Thumb funnel={funnel} stepId={s.id} width={width} height={width * 2.1} className="rounded-t-xl shadow-[0_0_0_1px_var(--border),0_18px_40px_var(--lift)]" />
             </div>
           ))}
         </div>

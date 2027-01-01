@@ -15,14 +15,16 @@ export type ListedFan = Omit<FanRow, "consent">;
 export function FanList({ fans }: { fans: ListedFan[] }) {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
+  const [music, setMusic] = useState(false);
   const [rows, setRows] = useState(PAGE);
   const words = useDeferredValue(query).trim().toLowerCase();
   const cities = useMemo(() => topCities(fans), [fans]);
   const found = useMemo(
-    () => fans.filter((f) => (!city || (cityKey(f.city) === city && !f.unsubscribedAt)) && [f.email, f.name, f.phone, f.city, f.funnel].some((v) => (v ?? "").toLowerCase().includes(words))),
-    [fans, city, words],
+    () => fans.filter((f) => (!music || (f.makesMusic && !f.unsubscribedAt)) && (!city || (cityKey(f.city) === city && !f.unsubscribedAt)) && [f.email, f.name, f.phone, f.country, f.city, f.funnel].some((v) => (v ?? "").toLowerCase().includes(words))),
+    [fans, city, music, words],
   );
   const active = fans.filter((f) => !f.unsubscribedAt).length;
+  const musicians = fans.filter((f) => f.makesMusic && !f.unsubscribedAt).length;
 
   return (
     <>
@@ -48,10 +50,20 @@ export function FanList({ fans }: { fans: ListedFan[] }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" role="status">
-          {words || city
+          {words || city || music
             ? `${found.length.toLocaleString("en-AU")} found`
             : `${active.toLocaleString("en-AU")} subscribed${fans.length > active ? `, ${(fans.length - active).toLocaleString("en-AU")} unsubscribed` : ""}`}
         </p>
+        {musicians > 0 && (
+          <button
+            type="button"
+            aria-pressed={music}
+            onClick={() => setMusic(!music)}
+            className={`rounded-full px-3 py-1.5 text-sm sm:ml-auto ring-1 transition-colors ${music ? "bg-foreground text-background ring-foreground" : "bg-card ring-foreground/[0.08] hover:bg-accent"}`}
+          >
+            Makes music <span className="font-semibold tabular-nums">{musicians.toLocaleString("en-AU")}</span>
+          </button>
+        )}
         <label className="relative w-full sm:w-72">
           <span className="sr-only">Search your fans</span>
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -69,7 +81,7 @@ export function FanList({ fans }: { fans: ListedFan[] }) {
         <table className="w-full text-left text-sm">
           <thead className="border-b text-xs font-medium text-muted-foreground">
             <tr>
-              {["Email", "First name", "Mobile", "City", "Funnel", "Joined"].map((h) => (
+              {["Email", "First name", "Mobile", "Country", "City", "Funnel", "Joined"].map((h) => (
                 <th key={h} className="px-3 py-3 font-medium whitespace-nowrap first:pl-6 last:pr-6">
                   {h}
                 </th>
@@ -81,11 +93,13 @@ export function FanList({ fans }: { fans: ListedFan[] }) {
               <tr key={f.id} className={f.unsubscribedAt ? "text-muted-foreground" : ""}>
                 <td className="py-3 pr-3 pl-6 font-medium">
                   {f.email}
+                  {f.makesMusic && <span className="ml-2 rounded-full bg-chart-2/15 px-2 py-0.5 text-xs font-normal whitespace-nowrap text-foreground">Makes music</span>}
                   {f.unsubscribedAt && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs font-normal text-muted-foreground">Unsubscribed</span>}
                   {!f.reachable && !f.unsubscribedAt && <span className="ml-2 rounded-full bg-warn/12 px-2 py-0.5 text-xs font-normal text-foreground">Address doesn&apos;t work</span>}
                 </td>
                 <td className="px-3 py-3">{f.name}</td>
-                <td className="px-3 py-3">{f.phone}</td>
+                <td className="px-3 py-3 whitespace-nowrap">{f.phone}</td>
+                <td className="px-3 py-3">{f.country}</td>
                 <td className="px-3 py-3">{f.city}</td>
                 <td className="px-3 py-3">{f.funnel}</td>
                 <td className="py-3 pr-6 pl-3 whitespace-nowrap text-muted-foreground tabular-nums">{dateFmt.format(new Date(f.joinedAt))}</td>

@@ -3,7 +3,7 @@
 // The frame around every artist's page: the same left menu as Artist OS from
 // 768px, tabs along the bottom on a phone, and Ctrl+K to jump anywhere.
 
-import { Ellipsis, LogOut, Plus, Search } from "lucide-react";
+import { ChevronRight, Ellipsis, Layers, LogOut, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, use, useEffect, useState, type ReactNode } from "react";
@@ -64,9 +64,11 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
               <Search className="text-muted-foreground" />
             </Button>
           </div>
-          <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 pt-2 pb-2">
+          <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2 pb-2">
             <Rows items={MAIN} data={data} />
-            <Rows items={EXTRAS} />
+            <Suspense fallback={<Fold here={false} open={false} />}>
+              <ExtrasRow />
+            </Suspense>
           </nav>
           <div className="flex flex-col gap-0.5 border-t px-3 py-2">
             <Rows items={[SETTINGS]} />
@@ -121,7 +123,7 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
             <DrawerDescription className="sr-only">Everything else</DrawerDescription>
           </DrawerHeader>
           <ul className="mx-auto grid w-full max-w-lg gap-1 px-4 pb-4">
-            {[MAIN[4], ...EXTRAS, SETTINGS].map((i) => (
+            {[...MAIN.slice(4), ...EXTRAS, SETTINGS].map((i) => (
               <li key={i.href}>
                 <Link href={i.href} onClick={() => setMore(false)} className="flex h-11 items-center gap-3 rounded-md px-3 hover:bg-accent">
                   <i.icon className="size-4 text-muted-foreground" aria-hidden /> {i.label}
@@ -185,6 +187,32 @@ function RowLink({ item, on, children }: { item: NavItem; on: boolean; children?
       {item.label}
       {children}
     </Link>
+  );
+}
+
+// The smaller pages, folded under one row. Open while they're on one of them.
+function ExtrasRow() {
+  const pathname = usePathname();
+  const here = EXTRAS.some((i) => isHere(pathname, i.href));
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const open = picked ?? here;
+  return (
+    <>
+      <Fold here={here} open={open} onToggle={() => setPicked(!open)} />
+      <div id="menu-extras" hidden={!open} className="ml-4 border-l pl-2">
+        <Rows items={EXTRAS} />
+      </div>
+    </>
+  );
+}
+
+function Fold({ here, open, onToggle }: { here: boolean; open: boolean; onToggle?: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} aria-controls="menu-extras" className={cn(ROW, "text-left", here && !open ? ROW_ON : ROW_OFF)}>
+      <Layers className="size-[18px]" aria-hidden />
+      Extras
+      <ChevronRight className={cn("ml-auto size-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
+    </button>
   );
 }
 

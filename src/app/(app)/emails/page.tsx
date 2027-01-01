@@ -97,7 +97,7 @@ async function Body() {
         description={
           <>
             Every fan gets a welcome email straight away, with their download if there is one. Each funnel can send more over the days after.
-            {sender && ` ${n(welcome?.sent ?? 0)} welcome emails sent so far${welcome && welcome.bounced > 0 ? `, and ${n(welcome.bounced)} went to addresses that don't exist` : ""}.`}
+            {sender && ` ${n(welcome?.sent ?? 0)} welcome ${welcome?.sent === 1 ? "email" : "emails"} sent so far${welcome && welcome.bounced > 0 ? `, and ${n(welcome.bounced)} went to addresses that don't exist` : ""}.`}
           </>
         }
       >

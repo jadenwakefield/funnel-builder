@@ -177,7 +177,7 @@ function Live({ slug, funnel }: { slug: string; funnel: Funnel }) {
       </div>
       <div className="relative h-[27rem] overflow-hidden bg-background max-sm:hidden" style={{ backgroundImage: `radial-gradient(90% 60% at 50% 100%, color-mix(in srgb, ${funnel.theme.accent} 34%, transparent), transparent)` }}>
         <div className="live-in absolute top-12 left-1/2 -ml-[6.75rem]">
-          <Thumb funnel={funnel} width={216} height={420} className="rounded-t-[1.75rem] shadow-[0_0_0_5px_#26262a,0_30px_80px_rgb(0_0_0/0.7)]" />
+          <Thumb funnel={funnel} width={216} height={420} className="rounded-t-[1.75rem] shadow-[0_0_0_5px_#26262a,0_30px_80px_var(--lift)]" />
         </div>
       </div>
     </div>

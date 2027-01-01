@@ -243,6 +243,26 @@ try {
   const back = await admin.from("fan_contacts").select("unsubscribed_at").eq("artist_id", a.id).single();
   check("joining again after unsubscribing is a fresh yes", back.data?.unsubscribed_at === null);
 
+  // Sign-ups per funnel (0021): joining a second funnel takes nothing off the first.
+  const slugC = `rls-c-${run}`;
+  const stepC = randomUUID();
+  const fC = (await a.client.from("funnels").insert({ name: "C", slug: slugC }).select("id").single()).data.id;
+  await a.client.rpc("save_funnel_draft", { p_funnel_id: fC, p_doc: doc(slugC, [stepC]) });
+  await a.client.rpc("publish_funnel", { p_funnel_id: fC });
+  const second = await join(admin, `fan-${run}@example.com`, { p_funnel_id: fC, p_step_id: stepC });
+  await join(admin, `fan-${run}@example.com`, { p_funnel_id: fC, p_step_id: stepC });
+  await join(admin, `other-${run}@example.com`, { p_funnel_id: fC, p_step_id: stepC });
+  const joins = await a.client.from("funnel_joins").select("funnel_id, step_id");
+  const joinsOf = (f) => joins.data?.filter((r) => r.funnel_id === f).length;
+  check("each funnel keeps its own sign-ups, once per fan", !second.error && joinsOf(fA) === 1 && joinsOf(fC) === 2, JSON.stringify(joins.data ?? second.error));
+  check("the sign-up is on the page they joined from", joins.data?.some((r) => r.funnel_id === fC && r.step_id === stepC));
+  check("other artists and visitors can't see them", (await b.client.from("funnel_joins").select("fan_id")).data?.length === 0 && !!(await anon.from("funnel_joins").select("fan_id")).error);
+  const named = await a.client.from("fan_contacts").select("email, funnels(name, slug)").eq("email", `fan-${run}@example.com`).single();
+  check("the Fans page can still name the funnel they joined from last", named.data?.funnels?.slug === slugC, named.error?.message);
+  check("artists can't change them", !!(await a.client.from("funnel_joins").delete().eq("funnel_id", fC)).error);
+  await a.client.from("fan_contacts").delete().eq("email", `other-${run}@example.com`);
+  check("removing a fan removes their count", (await a.client.from("funnel_joins").select("fan_id").eq("funnel_id", fC)).data?.length === 1);
+
   // Offers and unlock pages (migration 0007).
   const offerRow = { kind: "digital", name: "Pack", price_cents: 900, download_url: "https://example.com/secret-pack.zip" };
   const offA = await a.client.from("unlock_offers").insert(offerRow).select("id, artist_id").single();

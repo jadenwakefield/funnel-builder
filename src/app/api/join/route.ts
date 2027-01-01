@@ -1,8 +1,11 @@
 import { after } from "next/server";
 import { withVersion } from "@/lib/abtest";
+import { sourceName, tidy } from "@/lib/analytics/source";
 import { runAlerts } from "@/lib/alerts/run";
 import { saveSpotFor } from "@/lib/events/run";
+import { runProspects } from "@/lib/notion/run";
 import { cors, ipHash } from "@/lib/origin";
+import { isCountry, readMobile } from "@/lib/phone";
 import { consentLine, cleanPhone, EMAIL } from "@/lib/consent";
 import { canSend, mailBase, mailLog, runQueue } from "@/lib/mail/run";
 import { welcomeFor } from "@/lib/mail/welcome";
@@ -54,9 +57,6 @@ export async function POST(request: Request) {
   const formId = text(body.formId, 40);
   const email = text(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return fail("Enter a real email address.");
-  const phone = cleanPhone(text(body.phone, 30));
-  if (phone === null) return fail("Check your mobile number, or leave it empty.");
-
   const admin = createAdminClient();
   if (!admin) return fail("Sign-up isn't working right now. Try again soon.", 503);
 
@@ -70,6 +70,13 @@ export async function POST(request: Request) {
   const form = step ? findForm(step.blocks, formId) : null;
   if (!f || !step || !form) return fail("This page has changed. Refresh and try again.", 404);
 
+  // With the country line, a mobile is checked against that country's own rules, as the page did.
+  const rang = form.props.askPhone ? text(body.phone, 30) : "";
+  const picked = form.props.askPhone && form.props.phoneCountry ? text(body.country, 2).toUpperCase() : "";
+  const mobile = form.props.phoneCountry ? readMobile(rang, picked) : null;
+  const phone = form.props.phoneCountry ? (mobile === "" ? "" : (mobile?.phone ?? null)) : cleanPhone(rang);
+  if (phone === null) return fail("Check your mobile number and its country, or leave it empty.");
+
   const replaces = text(body.replaces, 36);
 
   const { data, error } = await admin.rpc("fan_join", {
@@ -78,7 +85,7 @@ export async function POST(request: Request) {
     p_form_id: form.id,
     p_email: email,
     p_name: form.props.askName ? text(body.name, 80) : "",
-    p_phone: form.props.askPhone ? phone : "",
+    p_phone: phone,
     p_city: form.props.askCity ? text(body.city, 80) : "",
     p_consent: consentLine(form.props),
     p_ip_hash: ipHash(request),
@@ -90,6 +97,20 @@ export async function POST(request: Request) {
     return fail("Couldn't save that. Try again.", 500);
   }
   const out = data as { token: string; gift: string | null };
+  // What they picked, with or without a mobile. If they picked nothing, their number's own country.
+  const country = isCountry(picked) ? picked : mobile ? mobile.country : "";
+  if (country) {
+    const set = await admin.from("fan_contacts").update({ country }).eq("unsubscribe_token", out.token);
+    if (set.error) console.log(JSON.stringify({ scope: "join", event: "country_not_saved", code: set.error.code }));
+  }
+  // "I make music too" (docs/MAKES-MUSIC.md). Before the alert, so it can say so.
+  if (form.props.askMusic && body.music === true) {
+    const [source, campaign] = text(body.from, 120).split(" / ");
+    const from = [tidy(source, 40), tidy(campaign, 60)].filter(Boolean);
+    const marked = await admin.rpc("fan_makes_music", { p_token: out.token, p_funnel_id: f.id, p_from: from.map((s, i) => (i ? s : sourceName(s))).join(" / ") });
+    if (marked.error) console.log(JSON.stringify({ scope: "join", event: "music_not_saved", code: marked.error.code }));
+    else after(() => runProspects());
+  }
   after(() => runAlerts(mailBase(request))); // tells the artist's phone (docs/ALERTS.md)
   const gift = out.gift && /^https?:\/\//.test(out.gift) ? out.gift : null;
 

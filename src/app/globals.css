@@ -8,7 +8,7 @@
    A fan's page drawn inside an artist's page (the editor) has data-fan-page, which hands
    it back the defaults it has on its own. */
 
-@custom-variant dark (&:where(:root:has([data-app]) *));
+@custom-variant dark (&:where(:root:has([data-app]):not([data-theme="light"]) *));
 @custom-variant short (@media (max-height: 800px));
 
 @theme inline {
@@ -86,6 +86,11 @@
     --warn: #f5a524;
     --chart-1: #e8e4dc;
     --chart-2: #8fb3e3;
+    --lift: rgb(0 0 0 / 0.6); /* the shadow under a page */
+    --board: #1b1b1e;
+    --board-dot: rgb(255 255 255 / 0.09);
+    --scroll: rgb(255 255 255 / 0.16);
+    --scroll-on: rgb(255 255 255 / 0.32);
     --select: #5c9dff; /* the editor only: what's chosen. Reads on light and dark pages alike. */
     --radius: 1rem;
     --app-radius-sm: 0.625rem;
@@ -94,6 +99,38 @@
     --app-radius-xl: 1.25rem;
     --app-sans: var(--ds-sans);
     color-scheme: dark;
+  }
+  /* Light is a choice in Settings (src/components/shell/theme.tsx). */
+  :root:has([data-app])[data-theme="light"] {
+    --background: #faf8f4;
+    --foreground: #15130f;
+    --card: #ffffff;
+    --card-foreground: #15130f;
+    --popover: #ffffff;
+    --popover-foreground: #15130f;
+    --secondary: #efebe3;
+    --secondary-foreground: #15130f;
+    --muted: #f1eee7;
+    --muted-foreground: #5f5a51;
+    --accent: #ebe6dc;
+    --accent-foreground: #15130f;
+    --destructive: #b42318;
+    --border: rgb(0 0 0 / 0.1);
+    --input: rgb(0 0 0 / 0.16);
+    --ring: #8a6410;
+    --gold-ink: #845f0c;
+    --gold-soft: rgb(226 184 75 / 0.2);
+    --ok: #166534;
+    --warn: #9a5b06;
+    --chart-1: #2a2722;
+    --chart-2: #2f5f9e;
+    --lift: rgb(40 30 10 / 0.18);
+    --board: #e9e5dc;
+    --board-dot: rgb(0 0 0 / 0.1);
+    --scroll: rgb(0 0 0 / 0.2);
+    --scroll-on: rgb(0 0 0 / 0.38);
+    --select: #2f7bf0;
+    color-scheme: light;
   }
   :root:has([data-app]) *,
   :root:has([data-app]) *::before,
@@ -127,13 +164,13 @@
   }
   :root:has([data-app])::-webkit-scrollbar-thumb,
   :root:has([data-app]) *::-webkit-scrollbar-thumb {
-    background: rgb(255 255 255 / 0.16) content-box;
+    background: var(--scroll) content-box;
     border: 3px solid transparent;
     border-radius: 99px;
   }
   :root:has([data-app])::-webkit-scrollbar-thumb:hover,
   :root:has([data-app]) *::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(255 255 255 / 0.32);
+    background-color: var(--scroll-on);
   }
   :root:has([data-app]) details:not(.fold, [data-fan-page] *) > summary {
     display: flex;
@@ -185,8 +222,8 @@
 
 /* The editor's board: a quiet dotted table the pages lie on. */
 .board {
-  background-color: #1b1b1e;
-  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.09) 1px, transparent 0);
+  background-color: var(--board);
+  background-image: radial-gradient(circle at 1px 1px, var(--board-dot) 1px, transparent 0);
   touch-action: none;
   overscroll-behavior: none;
 }

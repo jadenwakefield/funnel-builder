@@ -7,7 +7,7 @@ import { StarterCard, type Last } from "./StarterCard";
 // Grouped by what the artist wants to happen, not by what's in them.
 const GROUPS: { id: string; title: string; kinds: StarterKind[] }[] = [
   { id: "music", title: "Get your music heard", kinds: ["video", "song", "feedback", "soon", "party"] },
-  { id: "fans", title: "Find your fans and keep them", kinds: ["links", "list", "backstage", "tour"] },
+  { id: "fans", title: "Find your fans and keep them", kinds: ["circle", "links", "list", "backstage", "tour"] },
   { id: "sell", title: "Sell to them", kinds: ["merch", "customsong", "privateshow"] },
 ];
 

@@ -3,12 +3,14 @@ import { runAlerts } from "@/lib/alerts/run";
 import { telegramConfig } from "@/lib/alerts/telegram";
 import { recheckDomains } from "@/lib/domains/run";
 import { queueReminders } from "@/lib/events/run";
+import { runKit } from "@/lib/kit/run";
 import { mailBase, runQueue } from "@/lib/mail/run";
+import { runProspects } from "@/lib/notion/run";
 import { mailConfig } from "@/lib/mail/transport";
 
 // Netlify's timer (netlify/functions/email-queue.mjs) calls this every 5 minutes
 // to send whatever is still waiting: fan emails, and new-fan alerts to artists'
-// phones that didn't go the first time (docs/ALERTS.md). EMAIL_RUN_SECRET keeps everyone else out.
+// phones that didn't go the first time (docs/ALERTS.md). It keeps Kit and Notion in step too. EMAIL_RUN_SECRET keeps everyone else out.
 // On this computer, where email only goes to the test inbox, no secret is needed.
 
 const hash = (s: string) => createHash("sha256").update(s).digest();
@@ -23,6 +25,7 @@ export async function POST(request: Request) {
   const base = mailBase(request);
   await queueReminders(base); // listening parties: the day before, and an hour before
   // Are artists' own web addresses still pointing here (docs/ADDRESSES.md)?
-  const [mail, alerts] = await Promise.all([runQueue(base), runAlerts(base), recheckDomains()]);
+  // And their Kit and Fans lists the same (docs/KIT.md)?
+  const [mail, alerts] = await Promise.all([runQueue(base), runAlerts(base), recheckDomains(), runKit(), runProspects()]);
   return Response.json({ ...mail, alerts });
 }

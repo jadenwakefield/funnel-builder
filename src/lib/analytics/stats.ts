@@ -103,12 +103,12 @@ export function formatPercent(rate: number | null): string {
 
 // Rows from funnel_stats(): step_id null is the funnel's own total.
 export type StatRow = { funnel_id: string; step_id: string | null; views: number | string; visitors: number | string; visits: number | string; seconds: number | string };
-export type SignupRow = { funnel_id: string | null; step_id: string | null };
+export type SignupRow = { funnel_id: string | null; step_id: string | null; makes_music?: boolean };
 export type StepInfo = { id: string; name: string };
 
 export type Numbers = { visitors: number; views: number; signups: number; avgSeconds: number | null; conversion: number | null };
 export type PageNumbers = Numbers & { stepId: string; name: string };
-export type FunnelNumbers = Numbers & { visits: number; pages: PageNumbers[] };
+export type FunnelNumbers = Numbers & { visits: number; musicians: number; pages: PageNumbers[] };
 
 const n = (v: number | string | undefined) => Number(v ?? 0) || 0;
 
@@ -148,6 +148,7 @@ export function funnelNumbers(funnelId: string, steps: StepInfo[], rows: StatRow
     views: n(total?.views),
     visits,
     signups: fans.length,
+    musicians: fans.filter((f) => f.makes_music).length,
     avgSeconds: averageSeconds(n(total?.seconds), visits),
     conversion: conversionRate(fans.length, visitors),
     pages,

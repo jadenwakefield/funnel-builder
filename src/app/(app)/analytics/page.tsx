@@ -77,10 +77,10 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
           </div>
 
           <dl className="grid grid-cols-2 gap-y-5 px-6 pt-5 pb-6 sm:grid-cols-4">
-            <Tile label="New fans" value={numbers.signups.toLocaleString("en-AU")} note="gave you their email" />
-            <Tile label="Visitors" value={numbers.visitors.toLocaleString("en-AU")} note={`${numbers.views.toLocaleString("en-AU")} page views`} />
+            <Tile label="New fans" value={numbers.signups.toLocaleString("en-AU")} note={numbers.musicians ? `${numbers.musicians.toLocaleString("en-AU")} ${numbers.musicians === 1 ? "makes" : "make"} music too` : "joined on this funnel"} />
+            <Tile label="Visitors" value={numbers.visitors.toLocaleString("en-AU")} note={count(numbers.views, "page view")} />
             <Tile label="Joined" value={formatPercent(numbers.conversion)} note="of everyone who visited" />
-            <Tile label="Average visit" value={formatDuration(numbers.avgSeconds)} note={`${numbers.visits.toLocaleString("en-AU")} visits`} />
+            <Tile label="Average visit" value={formatDuration(numbers.avgSeconds)} note={count(numbers.visits, "visit")} />
           </dl>
 
           {detailed ? (
@@ -98,7 +98,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
         <details className="text-[0.8125rem] leading-relaxed text-muted-foreground">
           <summary className="cursor-pointer font-medium">How these are counted</summary>
           <p className="mt-2 max-w-3xl">
-            Visitors are people, counted once per phone or computer. Time is how long the page was on screen. Your own previews in the editor
+            Every funnel is counted on its own, so a fan who joins two of them counts on both. Visitors are people, counted once per phone or computer. Time is how long the page was on screen. Your own previews in the editor
             aren&apos;t counted, and nor are links opened with <span className="whitespace-nowrap">?fresh</span>. Visits are counted from the day this was switched on, so fans who joined
             before then have no visit to match. Where fans come from and what they press started being counted later, so those numbers can be smaller at first.
           </p>
@@ -107,6 +107,8 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/analytics">["
     </>
   );
 }
+
+const count = (n: number, one: string) => `${n.toLocaleString("en-AU")} ${one}${n === 1 ? "" : "s"}`;
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (

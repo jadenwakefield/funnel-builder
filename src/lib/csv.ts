@@ -1,9 +1,10 @@
 // A spreadsheet (CSV) to download.
 
-// Stop spreadsheet apps running a cell as a formula (=, +, -, @).
+// Stop spreadsheet apps running a cell as a formula (=, +, -, @). A plain
+// +61400123456 can't do anything, and texting apps need it as it is.
 const cell = (v: string | null | undefined) => {
   const t = v ?? "";
-  const safe = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+  const safe = /^[=+\-@\t\r]/.test(t) && !/^\+\d+$/.test(t) ? `'${t}` : t;
   return `"${safe.replace(/"/g, '""')}"`;
 };
 

@@ -253,7 +253,7 @@ export function Board({
 
 const Page = memo(function Page({ funnel, step, previewUnlocked, minHeight }: { funnel: Funnel; step: Step; previewUnlocked: boolean; minHeight: number }) {
   return (
-    <div className="overflow-hidden rounded-[20px] shadow-[0_24px_60px_-12px_rgb(0_0_0/0.6)]">
+    <div className="overflow-hidden rounded-[20px] shadow-[0_24px_60px_-12px_var(--lift)]">
       <EditorRuntime funnel={funnel} step={step} previewUnlocked={previewUnlocked}>
         <div className="grid" style={{ minHeight }}>
           <PageRoot theme={funnel.theme}>
@@ -296,7 +296,7 @@ function Emails({ view, width, funnelId, emails }: { view: BoardView; width: num
         <Mail className="size-4 shrink-0 @max-[4rem]:hidden" aria-hidden />
         <span className="@max-[9rem]:sr-only">Follow-up emails</span>
       </Upright>
-      <Link data-on-top href={`/edit/${funnelId}/emails`} className="group block overflow-hidden rounded-[20px] bg-card shadow-[0_24px_60px_-12px_rgb(0_0_0/0.6)] transition-colors hover:bg-accent">
+      <Link data-on-top href={`/edit/${funnelId}/emails`} className="group block overflow-hidden rounded-[20px] bg-card shadow-[0_24px_60px_-12px_var(--lift)] transition-colors hover:bg-accent">
         {emails?.length ? (
           <ol className="divide-y">
             {emails.slice(0, 6).map((e, i) => (

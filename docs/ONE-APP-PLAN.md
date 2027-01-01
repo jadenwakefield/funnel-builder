@@ -1,6 +1,6 @@
 # One app: the plan
 
-*1 Jan 2027. A plan only. Nothing here is built, and Jaden hasn't approved it yet.*
+*1 Jan 2027. Jaden said yes to Part 1 the same day: built on `studio`, waiting for his yes to go live. Part 2 is a plan only.
 
 **The goal:** an artist signs in once and everything they need is there, funnels included. They never notice that two apps were put together.
 

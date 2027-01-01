@@ -48,6 +48,12 @@ function touchVisit(funnelId: string): VisitMark {
   return mark;
 }
 
+// Where this visit started, for a fan who says they make music. "" when it isn't counted.
+export function cameFrom(funnelId: string): string {
+  const from = read<VisitMark>(visitKey(funnelId))?.from;
+  return from ? [from.source, from.campaign].filter(Boolean).join(" / ") : "";
+}
+
 // Plain text, so there's no CORS check before it and sendBeacon accepts it.
 function send(data: object, beacon: boolean) {
   const url = apiUrl("/api/track");

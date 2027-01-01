@@ -1,12 +1,14 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Page, PageHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadAnalytics, type FunnelAnalytics } from "@/lib/analytics/store";
 import { lastUsed, listMyPages, myRoot } from "@/lib/funnels";
+import { mySender } from "@/lib/mail/store";
 import { funnelUrl } from "@/lib/site";
 import { FunnelCard } from "./FunnelCard";
 import { FirstFunnel } from "./FirstFunnel";
@@ -35,8 +37,13 @@ export default function Home() {
 }
 
 async function Funnels() {
-  const [funnels, root] = await Promise.all([listMyPages(), myRoot()]);
-  if (funnels.length === 0) return <FirstFunnel last={await lastUsed()} />;
+  const [funnels, root, { sender }] = await Promise.all([listMyPages(), myRoot(), mySender()]);
+  // Setting up comes first, and can't be skipped (src/app/setup/page.tsx).
+  if (!sender) redirect("/setup");
+  if (funnels.length === 0) {
+    const last = await lastUsed();
+    return <FirstFunnel last={{ ...last, artist: last.artist || sender.from_name }} />;
+  }
   // The cards don't wait for the numbers.
   const stats = loadAnalytics("30d").catch(() => null);
   return (
