@@ -5,6 +5,9 @@ import { errors, jwtVerify } from "jose";
 
 export const PASS_ISSUER = "artist-os";
 export const PASS_AUDIENCE = "funnel-builder";
+// Reading counts has its own audience, so a sign-in pass can't read fans and
+// this one can't sign anyone in.
+export const FANS_AUDIENCE = "funnel-builder-fans";
 export const PASS_SECONDS = 60;
 const CLOCK_SLACK = 5; // seconds the two servers' clocks may differ
 export const MIN_SECRET_LENGTH = 32;
@@ -28,20 +31,34 @@ export function passSecret(value: string | undefined): Uint8Array | null {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Checks the signature, who made it, who it's for, its age and every field.
+// What every pass must get right: the signature, who made it, who it's for and
+// its age. Throws if jose refuses it; null if it's signed but not as agreed.
+async function verify(token: string, secret: Uint8Array, audience: string) {
+  const { payload } = await jwtVerify(token, secret, {
+    algorithms: ["HS256"],
+    issuer: PASS_ISSUER,
+    audience,
+    maxTokenAge: PASS_SECONDS,
+    clockTolerance: CLOCK_SLACK,
+    requiredClaims: ["sub", "jti", "iat", "exp"],
+  });
+  const { sub = "", jti = "", iat = 0, exp = 0 } = payload;
+  if (exp - iat > PASS_SECONDS || !UUID.test(sub) || !UUID.test(jti)) return null;
+  return { sub, jti, exp, claims: payload };
+}
+
+// A pass for reading an artist's fan counts: their Artist OS id, or null.
+export async function readFansPass(token: string, secret: Uint8Array): Promise<string | null> {
+  return verify(token, secret, FANS_AUDIENCE).then((p) => p?.sub ?? null, () => null);
+}
+
+// A pass for signing in, with every field checked.
 export async function readPass(token: string, secret: Uint8Array): Promise<{ pass: Pass } | { problem: "expired" | "bad" }> {
   try {
-    const { payload } = await jwtVerify(token, secret, {
-      algorithms: ["HS256"],
-      issuer: PASS_ISSUER,
-      audience: PASS_AUDIENCE,
-      maxTokenAge: PASS_SECONDS,
-      clockTolerance: CLOCK_SLACK,
-      requiredClaims: ["sub", "jti", "iat", "exp"],
-    });
-    const { sub = "", jti = "", iat = 0, exp = 0, email, email_verified, name } = payload;
-    if (exp - iat > PASS_SECONDS) return { problem: "bad" };
-    if (!UUID.test(sub) || !UUID.test(jti)) return { problem: "bad" };
+    const good = await verify(token, secret, PASS_AUDIENCE);
+    if (!good) return { problem: "bad" };
+    const { sub, jti, exp } = good;
+    const { email, email_verified, name } = good.claims;
     if (typeof email !== "string" || email.length > 254 || !EMAIL.test(email)) return { problem: "bad" };
     return {
       pass: {

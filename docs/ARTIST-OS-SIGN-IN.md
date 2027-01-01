@@ -160,11 +160,32 @@ The builder also has a stand-in for Artist OS: `npm run fake:artist-os`, then ht
 
 **Changing emails:** Artist OS has no way for artists to change their email today. If that's added, the new email should only count once it's confirmed (Supabase's default).
 
+## Fan counts
+
+Artist OS asks the builder how many fans an artist has, for the room on its Dashboard and for release results. Counts only: no name or email leaves the builder this way, and nothing is changed.
+
+```
+POST /api/artist-os/fans
+Authorization: Bearer <pass>
+{ "tz": "Australia/Sydney" }
+```
+
+**Its own pass.** Made the same way as the sign-in pass, but `aud` is `"funnel-builder-fans"` and it holds no email or name. Each kind is refused where the other belongs. This one can be used again inside its 60 seconds, because it only reads. Whose fans comes from `sub` in the pass, never from the request.
+
+| Answer | Meaning |
+|---|---|
+| `{ "linked": false }` | They've never opened Funnels from Artist OS. Not the same as no fans |
+| `{ "linked": true, "reachable": 42, "joined": { "2027-01-01": 3 } }` | `reachable`: can be emailed now (not unsubscribed, and the address works). `joined`: of those, how many joined on each of the artist's own days, for the last 400 days |
+| 400, 401, 404, 503 | A time zone that isn't one, a pass that's refused, the feature is off, or the list couldn't be read. Artist OS keeps its last count. A failed read is never sent as 0 |
+
+Uploaded lists, and fans from Kit with no join date, are in `reachable` but not in `joined`: they aren't new. Kit fans with a join date count on that day.
+
 ## Where things are in the builder
 
 - `src/app/auth/artist-os/page.tsx`: reads the pass, asks before switching, shows messages.
 - `src/app/auth/artist-os/enter/route.ts`: the only address the pass is posted to.
 - `src/lib/artist-os/pass.ts`: checks the pass. `enter.ts`: finds the account and signs in.
+- `src/app/api/artist-os/fans/route.ts` and `src/lib/artist-os/fans.ts`: fan counts.
 - `src/lib/artist-os/access.ts`: **where the paid subscription check goes later.** It says yes to everyone for now.
 - `supabase/migrations/0008_artist_os_sign_in.sql`: `artist_os_links`, `artist_os_used_passes` and `claim_artist_os_pass()`. RLS is on and browsers have no access. Used ids are cleared an hour after they expire, whenever a new pass arrives.
 - `npm run test:artist-os`: the tests, against the local database only.
