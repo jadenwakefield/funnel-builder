@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fanPath, HOST_ENV, visitOf } from "@/lib/hosts";
 import { AT_ROOT } from "@/fan/at";
 import { APP_URL } from "@/lib/site";
+import { MENU_COOKIE, openMenu } from "@/lib/artist-os/menu";
+import { passSecret } from "@/lib/artist-os/pass";
+import { wordFor } from "@/lib/artist-os/places";
 
 // Runs before every page (Next 16 calls middleware "proxy"). On the address
 // artists' links share, and on artists' own web addresses, it opens fan pages
@@ -55,6 +58,10 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
   if (!user && !isPublic) {
+    // They came in from Artist OS and this sign-in ran out first: go back past it
+    // for a fresh pass. Signed out over there too, and it asks them to sign in.
+    const from = request.method === "GET" ? await openMenu(request.cookies.get(MENU_COOKIE)?.value, passSecret(process.env.ARTIST_OS_SIGN_IN_SECRET)) : null;
+    if (from) return NextResponse.redirect(`${from.menu.home}/funnels?to=${wordFor(path)}`);
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

@@ -1,5 +1,6 @@
 import { enterFromArtistOs, type EnterResult } from "@/lib/artist-os/enter";
-import { passSecret } from "@/lib/artist-os/pass";
+import { keepMenu } from "@/lib/artist-os/joined";
+import { passSecret, readPass } from "@/lib/artist-os/pass";
 import { APP_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 // POST with the pass in the body, so the pass never appears in an address or
 // a request log.
 
-const answer = (result: EnterResult, status = 200) => Response.json(result, { status, headers: { "Cache-Control": "no-store" } });
+const answer = (result: EnterResult & { light?: boolean }, status = 200) => Response.json(result, { status, headers: { "Cache-Control": "no-store" } });
 
 // Only our own page may post here.
 function fromOurPage(request: Request): boolean {
@@ -32,16 +33,18 @@ export async function POST(request: Request) {
   if (!token || token.length > 4096) return answer({ status: "stop", reason: "bad" }, 400);
 
   try {
-    return answer(
-      await enterFromArtistOs({
-        token,
-        secret,
-        admin: createAdminClient(),
-        session: await createClient(),
-        switchOk: body?.switch === true,
-        log: (step, code) => console.error(`artist-os sign-in: ${step}${code ? ` (${code})` : ""}`),
-      }),
-    );
+    const read = await readPass(token, secret); // before it's used up; enterFromArtistOs checks it again
+    const result = await enterFromArtistOs({
+      token,
+      secret,
+      admin: createAdminClient(),
+      session: await createClient(),
+      switchOk: body?.switch === true,
+      log: (step, code) => console.error(`artist-os sign-in: ${step}${code ? ` (${code})` : ""}`),
+    });
+    if (result.status !== "ok" || !("pass" in read) || !read.pass.menu) return answer(result);
+    await keepMenu(read.pass.menu, read.pass.artistOsUserId);
+    return answer({ ...result, light: read.pass.menu.light });
   } catch {
     // Not the error itself: it could hold details of the request.
     console.error("artist-os sign-in: unexpected error");

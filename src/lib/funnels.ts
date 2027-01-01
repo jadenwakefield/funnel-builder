@@ -1,6 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
+import { joined } from "@/lib/artist-os/joined";
 import { allBlocks } from "@/lib/tree";
 import type { Block, Funnel, Theme } from "@/lib/types";
 import { DEFAULT_THEME } from "@/editor/theme";
@@ -94,14 +95,15 @@ const photoIn = (funnels: Funnel[]) =>
     .find(Boolean) ?? "";
 
 // The artist name and look from the funnel they worked on last, so a new one
-// starts out matching.
+// starts out matching. Nothing made yet: the name they use in Artist OS.
 export async function lastUsed(): Promise<{ artist: string; photo: string; look: Partial<Theme> | null }> {
   // The name may be missing from the last one (a links page has none), so look a few back.
   const drafts = (await Promise.all((await listMyFunnels()).slice(0, 4).map((f) => loadDraft(f.id)))).flatMap((d) => (d ? [d.funnel] : []));
-  if (drafts.length === 0) return { artist: "", photo: "", look: null };
+  const known = async () => (await joined())?.menu.name ?? "";
+  if (drafts.length === 0) return { artist: await known(), photo: "", look: null };
   const { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont } = drafts[0].theme;
   return {
-    artist: artistIn(drafts),
+    artist: artistIn(drafts) || (await known()),
     photo: photoIn(drafts),
     look: { background, surface, text, muted, accent, accentText, radius, headingFont, bodyFont },
   };

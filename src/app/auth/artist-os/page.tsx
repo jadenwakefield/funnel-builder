@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import { Door } from "@/components/shell/door";
 import { Button } from "@/components/ui/button";
+import { THEME_KEY } from "@/components/shell/theme-script";
 import type { EnterResult, StopReason } from "@/lib/artist-os/enter";
+import { placeFor } from "@/lib/artist-os/places";
 
 // Artist OS sends the artist here with a signed pass after the # in the
 // address (docs/ARTIST-OS-SIGN-IN.md). Browsers never send that part to a
 // server. Take it out of the address, post it, then open Your funnels.
 let started = false; // once per page load (React runs effects twice while testing)
 
-// Where it can open, by name. Anything else opens Your funnels.
-const PLACES: Record<string, string> = { upload: "/fans/upload" };
-let place = "/";
+let place = "/"; // always one of ours (places.ts), never an address from the link
 
 const AGAIN = "Go back to Artist OS and click Funnels again.";
 const MESSAGES: Record<StopReason, string> = {
@@ -29,14 +29,17 @@ const MESSAGES: Record<StopReason, string> = {
 
 type View = { name: "working" } | { name: "stop"; reason: StopReason } | { name: "switch"; pass: string; current: string; next: string };
 
-async function send(pass: string, switchOk: boolean): Promise<EnterResult> {
+// light: their light or dark choice, which is made in Artist OS.
+type Answer = EnterResult & { light?: boolean };
+
+async function send(pass: string, switchOk: boolean): Promise<Answer> {
   try {
     const r = await fetch("/auth/artist-os/enter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pass, switch: switchOk }),
     });
-    return (await r.json()) as EnterResult;
+    return (await r.json()) as Answer;
   } catch {
     return { status: "stop", reason: "error" };
   }
@@ -45,9 +48,15 @@ async function send(pass: string, switchOk: boolean): Promise<EnterResult> {
 export default function FromArtistOs() {
   const [view, setView] = useState<View>({ name: "working" });
 
-  function show(pass: string, result: EnterResult) {
-    if (result.status === "ok") window.location.replace(place); // always one of ours, never an address from the link
-    else if (result.status === "switch") setView({ name: "switch", pass, current: result.current, next: result.next });
+  function show(pass: string, result: Answer) {
+    if (result.status === "ok") {
+      try {
+        if (typeof result.light === "boolean") localStorage.setItem(THEME_KEY, result.light ? "light" : "dark");
+      } catch {
+        // Storage is blocked: it opens dark.
+      }
+      window.location.replace(place);
+    } else if (result.status === "switch") setView({ name: "switch", pass, current: result.current, next: result.next });
     else setView({ name: "stop", reason: result.reason });
   }
 
@@ -56,8 +65,7 @@ export default function FromArtistOs() {
     started = true;
     const sent = new URLSearchParams(window.location.hash.slice(1));
     const pass = sent.get("pass") ?? "";
-    const to = sent.get("to") ?? "";
-    if (Object.hasOwn(PLACES, to)) place = PLACES[to];
+    place = placeFor(sent.get("to") ?? "");
     history.replaceState(null, "", window.location.pathname);
     void send(pass, false).then((result) => show(pass, result)); // with no pass, the server answers "didn't work"
   }, []);
@@ -65,7 +73,10 @@ export default function FromArtistOs() {
   if (view.name === "working") {
     return (
       <main data-app className="grid min-h-dvh place-items-center bg-background px-4 font-sans text-sm text-muted-foreground">
-        <p role="status">Signing you in…</p>
+        {/* Usually gone before this shows, so moving between the two doesn't flash. */}
+        <p role="status" className="opening">
+          Opening…
+        </p>
       </main>
     );
   }

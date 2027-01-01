@@ -1,5 +1,6 @@
 import { Page, PageHeader, Status } from "@/components/shell/page";
 import { ThemeSwitch } from "@/components/shell/theme";
+import { joined } from "@/lib/artist-os/joined";
 import { LoadingState } from "@/components/shell/states";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -119,11 +120,14 @@ async function Body({ searchParams }: { searchParams: Search }) {
           </Suspense>
         </Section>
 
-        <Section title="Look" about="How the builder looks on this device.">
-          <Card>
-            <ThemeSwitch />
-          </Card>
-        </Section>
+        {/* From Artist OS, light or dark is chosen in Settings there, once for both. */}
+        {!(await joined()) && (
+          <Section title="Look" about="How the builder looks on this device.">
+            <Card>
+              <ThemeSwitch />
+            </Card>
+          </Section>
+        )}
 
         <Section title="Coming soon" about="More of your own accounts to connect.">
           <Card>

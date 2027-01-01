@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { AppShell, type ShellData } from "@/components/shell/app-shell";
+import type { Joined } from "@/components/shell/joined-menu";
 import { Toaster } from "@/components/ui/sonner";
+import { joined } from "@/lib/artist-os/joined";
 import { listMyFunnels } from "@/lib/funnels";
 import { isAdmin } from "@/lib/mail/admin";
 import { myUnread } from "@/lib/mail/inboxStore";
@@ -18,10 +20,16 @@ async function shellData(): Promise<ShellData> {
   return { name: sender?.sender?.from_name ?? sender?.loginEmail ?? "", unread, admin, funnels: funnels.map(({ id, name }) => ({ id, name })) };
 }
 
+// Artist OS's menu, when they came in from there. Only reads a cookie.
+async function fromArtistOs(): Promise<Joined | null> {
+  const found = await joined();
+  return found && { menu: found.menu, today: new Intl.DateTimeFormat("en-CA", { timeZone: found.menu.tz }).format(new Date()) };
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <AppShell data={shellData()}>{children}</AppShell>
+      <AppShell data={shellData()} from={fromArtistOs()}>{children}</AppShell>
       <Toaster position="bottom-center" />
     </>
   );

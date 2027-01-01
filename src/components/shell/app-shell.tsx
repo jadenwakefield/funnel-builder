@@ -1,7 +1,8 @@
 "use client";
 
 // The frame around every artist's page: the same left menu as Artist OS from
-// 768px, tabs along the bottom on a phone, and Ctrl+K to jump anywhere.
+// 768px, tabs along the bottom on a phone, and Ctrl+K to jump anywhere. Whoever
+// came in from Artist OS gets that menu itself (joined-menu.tsx).
 
 import { ChevronRight, Ellipsis, Layers, LogOut, Plus, Search } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
+import { AdminLink, HomeLink, JoinedJump, JoinedMore, JoinedSide, JoinedTabs, type Joined } from "./joined-menu";
 import { ADMIN, EXTRAS, isHere, MAIN, SETTINGS, type NavItem } from "./nav";
 
 export type ShellData = { name: string; unread: number; admin: boolean; funnels: { id: string; name: string }[] };
@@ -33,7 +35,9 @@ export function Mark({ className }: { className?: string }) {
   );
 }
 
-export function AppShell({ data, children }: { data: Promise<ShellData>; children: ReactNode }) {
+type From = Promise<Joined | null>; // Artist OS's menu, or null
+
+export function AppShell({ data, from, children }: { data: Promise<ShellData>; from: From; children: ReactNode }) {
   const [search, setSearch] = useState(false);
   const [more, setMore] = useState(false);
 
@@ -49,72 +53,35 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
   }, []);
 
   return (
-    <div data-app className="min-h-dvh font-sans">
+    <div data-app className="group/shell min-h-dvh font-sans">
       <a href="#content" className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
       <div className="flex min-h-dvh">
-        <aside aria-label="Menu" className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r md:flex">
-          <div className="flex items-center justify-between py-3 pr-3 pl-5">
-            <Link href="/" className="flex items-center gap-2.5 rounded-md">
-              <Mark />
-              <span className="font-title text-lg font-semibold tracking-tight">Funnels</span>
-            </Link>
-            <Button variant="ghost" size="icon" onClick={() => setSearch(true)} aria-label="Search or jump to (Ctrl+K)" title="Search (Ctrl+K)">
-              <Search className="text-muted-foreground" />
-            </Button>
-          </div>
-          <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2 pb-2">
-            <Rows items={MAIN} data={data} />
-            <Suspense fallback={<Fold here={false} open={false} />}>
-              <ExtrasRow />
-            </Suspense>
-          </nav>
-          <div className="flex flex-col gap-0.5 border-t px-3 py-2">
-            <Rows items={[SETTINGS]} />
-            <Suspense>
-              <AdminRow data={data} />
-            </Suspense>
-            <div role="group" aria-label="Your account" className="flex h-10 items-center gap-3 pl-2">
-              <Suspense fallback={<span className="flex-1" />}>
-                <Who data={data} />
-              </Suspense>
-              <form action={signOut}>
-                <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
-                  <LogOut aria-hidden /> Sign out
-                </Button>
-              </form>
-            </div>
-          </div>
-        </aside>
+        {/* Which menu is known in a moment: an empty one until then, never the wrong one. */}
+        <Suspense fallback={<div className="hidden w-64 shrink-0 border-r md:block" />}>
+          <Side from={from} data={data} onSearch={() => setSearch(true)} />
+        </Suspense>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b bg-background/85 px-4 py-2.5 backdrop-blur md:hidden">
-            <Link href="/" className="flex items-center gap-2.5 rounded-md">
-              <Mark />
-              <span className="font-title font-semibold tracking-tight">Funnels</span>
-            </Link>
+            <Suspense>
+              <TopMark from={from} />
+            </Suspense>
             <Button variant="ghost" size="icon" className="ml-auto" onClick={() => setSearch(true)} aria-label="Search">
               <Search className="text-muted-foreground" />
             </Button>
           </header>
-          <main id="content" tabIndex={-1} className="relative isolate w-full flex-1 overflow-x-clip px-4 pt-6 pb-28 outline-none md:px-8 md:pt-10 md:pb-20">
+          <main id="content" tabIndex={-1} className="relative isolate w-full flex-1 overflow-x-clip px-4 pt-6 pb-28 outline-none md:px-8 md:pt-10 md:pb-20 md:group-has-[[data-menu-hidden]]/shell:pt-14">
             <div className="mx-auto max-w-[76rem]">{children}</div>
           </main>
         </div>
       </div>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <ul className="grid grid-cols-5">
-          <Suspense fallback={MAIN.slice(0, 4).map((i) => <Tab key={i.href} item={i} on={false} />)}>
-            <Tabs />
-          </Suspense>
-          <li>
-            <button type="button" onClick={() => setMore(true)} className="flex w-full flex-col items-center gap-1 px-1 pt-2 pb-2.5 text-[11px] text-muted-foreground">
-              <Ellipsis className="size-5" aria-hidden /> More
-            </button>
-          </li>
-        </ul>
+        <Suspense fallback={<div className="h-14" />}>
+          <PhoneTabs from={from} onMore={() => setMore(true)} />
+        </Suspense>
       </nav>
       <Drawer open={more} onOpenChange={setMore}>
         <DrawerContent>
@@ -122,15 +89,9 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
             <DrawerTitle>More</DrawerTitle>
             <DrawerDescription className="sr-only">Everything else</DrawerDescription>
           </DrawerHeader>
-          <ul className="mx-auto grid w-full max-w-lg gap-1 px-4 pb-4">
-            {[...MAIN.slice(4), ...EXTRAS, SETTINGS].map((i) => (
-              <li key={i.href}>
-                <Link href={i.href} onClick={() => setMore(false)} className="flex h-11 items-center gap-3 rounded-md px-3 hover:bg-accent">
-                  <i.icon className="size-4 text-muted-foreground" aria-hidden /> {i.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <Suspense>
+            <MoreList from={from} close={() => setMore(false)} />
+          </Suspense>
           <form action={signOut} className="mx-auto w-full max-w-lg border-t px-4 py-3">
             <button type="submit" className="flex h-11 w-full items-center gap-3 rounded-md px-3 text-muted-foreground hover:bg-accent">
               <LogOut className="size-4" aria-hidden /> Sign out
@@ -144,7 +105,7 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
         <CommandList className="pb-2">
           <CommandEmpty>Nothing by that name.</CommandEmpty>
           <Suspense>
-            <Jump data={data} close={() => setSearch(false)} />
+            <Jump data={data} from={from} close={() => setSearch(false)} />
           </Suspense>
         </CommandList>
       </CommandDialog>
@@ -153,6 +114,106 @@ export function AppShell({ data, children }: { data: Promise<ShellData>; childre
 }
 
 // ---------- parts ----------------------------------------------------------------
+
+function Side({ from, data, onSearch }: { from: From; data: Promise<ShellData>; onSearch: () => void }) {
+  const joined = use(from);
+  if (joined)
+    return (
+      <JoinedSide
+        {...joined}
+        onSearch={onSearch}
+        admin={
+          <Suspense>
+            <AdminRow data={data} joined />
+          </Suspense>
+        }
+        unread={
+          <Suspense>
+            <Unread data={data} />
+          </Suspense>
+        }
+      />
+    );
+  return (
+    <aside aria-label="Menu" className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r md:flex">
+      <div className="flex items-center justify-between py-3 pr-3 pl-5">
+        <Link href="/" className="flex items-center gap-2.5 rounded-md">
+          <Mark />
+          <span className="font-title text-lg font-semibold tracking-tight">Funnels</span>
+        </Link>
+        <Button variant="ghost" size="icon" onClick={onSearch} aria-label="Search or jump to (Ctrl+K)" title="Search (Ctrl+K)">
+          <Search className="text-muted-foreground" />
+        </Button>
+      </div>
+      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2 pb-2">
+        <Rows items={MAIN} data={data} />
+        <Suspense fallback={<Fold here={false} open={false} />}>
+          <ExtrasRow />
+        </Suspense>
+      </nav>
+      <div className="flex flex-col gap-0.5 border-t px-3 py-2">
+        <Rows items={[SETTINGS]} />
+        <Suspense>
+          <AdminRow data={data} />
+        </Suspense>
+        <div role="group" aria-label="Your account" className="flex h-10 items-center gap-3 pl-2">
+          <Suspense fallback={<span className="flex-1" />}>
+            <Who data={data} />
+          </Suspense>
+          <form action={signOut}>
+            <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
+              <LogOut aria-hidden /> Sign out
+            </Button>
+          </form>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function TopMark({ from }: { from: From }) {
+  const joined = use(from);
+  if (joined) return <HomeLink menu={joined.menu} />;
+  return (
+    <Link href="/" className="flex items-center gap-2.5 rounded-md">
+      <Mark />
+      <span className="font-title font-semibold tracking-tight">Funnels</span>
+    </Link>
+  );
+}
+
+function PhoneTabs({ from, onMore }: { from: From; onMore: () => void }) {
+  const joined = use(from);
+  if (joined) return <JoinedTabs menu={joined.menu} onMore={onMore} />;
+  return (
+    <ul className="grid grid-cols-5">
+      <Suspense fallback={MAIN.slice(0, 4).map((i) => <Tab key={i.href} item={i} on={false} />)}>
+        <Tabs />
+      </Suspense>
+      <li>
+        <button type="button" onClick={onMore} className="flex w-full flex-col items-center gap-1 px-1 pt-2 pb-2.5 text-[11px] text-muted-foreground">
+          <Ellipsis className="size-5" aria-hidden /> More
+        </button>
+      </li>
+    </ul>
+  );
+}
+
+function MoreList({ from, close }: { from: From; close: () => void }) {
+  const joined = use(from);
+  if (joined) return <JoinedMore menu={joined.menu} close={close} />;
+  return (
+    <ul className="mx-auto grid w-full max-w-lg gap-1 px-4 pb-4">
+      {[...MAIN.slice(4), ...EXTRAS, SETTINGS].map((i) => (
+        <li key={i.href}>
+          <Link href={i.href} onClick={close} className="flex h-11 items-center gap-3 rounded-md px-3 hover:bg-accent">
+            <i.icon className="size-4 text-muted-foreground" aria-hidden /> {i.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Rows({ items, data }: { items: NavItem[]; data?: Promise<ShellData> }) {
   return (
@@ -216,8 +277,9 @@ function Fold({ here, open, onToggle }: { here: boolean; open: boolean; onToggle
   );
 }
 
-function AdminRow({ data }: { data: Promise<ShellData> }) {
-  return use(data).admin ? <Row item={ADMIN} /> : null;
+function AdminRow({ data, joined }: { data: Promise<ShellData>; joined?: boolean }) {
+  if (!use(data).admin) return null;
+  return joined ? <AdminLink /> : <Row item={ADMIN} />;
 }
 
 function Unread({ data }: { data: Promise<ShellData> }) {
@@ -258,8 +320,9 @@ function Tab({ item, on }: { item: NavItem; on: boolean }) {
   );
 }
 
-function Jump({ data, close }: { data: Promise<ShellData>; close: () => void }) {
+function Jump({ data, from, close }: { data: Promise<ShellData>; from: From; close: () => void }) {
   const { funnels, admin } = use(data);
+  const joined = use(from);
   const router = useRouter();
   const go = (href: string) => {
     close();
@@ -281,8 +344,9 @@ function Jump({ data, close }: { data: Promise<ShellData>; close: () => void }) 
           ))}
         </CommandGroup>
       )}
-      <CommandGroup heading="Pages">
-        {[...MAIN, ...EXTRAS, SETTINGS, ...(admin ? [ADMIN] : [])].map((i) => (
+      {joined && <JoinedJump {...joined} go={go} />}
+      <CommandGroup heading={joined ? "Funnels settings" : "Pages"}>
+        {[...(joined ? [] : [...MAIN, ...EXTRAS]), SETTINGS, ...(admin ? [ADMIN] : [])].map((i) => (
           <CommandItem key={i.href} value={`${i.label} ${i.about}`} onSelect={() => go(i.href)}>
             <i.icon /> {i.label}
             <span className="ml-auto text-xs text-muted-foreground">{i.about}</span>

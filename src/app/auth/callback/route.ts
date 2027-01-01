@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { dropMenu } from "@/lib/artist-os/joined";
 import { createClient } from "@/lib/supabase/server";
 
 // The magic link lands here, in one of three ways:
@@ -18,11 +19,13 @@ export async function GET(request: Request) {
   if (tokenHash && type) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (!error && type !== "email_change") await dropMenu(); // not in from Artist OS this time
     return NextResponse.redirect(error ? `${origin}/login?error=link` : `${origin}/`);
   }
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) await dropMenu();
     return NextResponse.redirect(error ? `${origin}/login?error=link` : `${origin}/`);
   }
   // Browsers keep the # part across this redirect.
@@ -37,6 +40,10 @@ export async function POST(request: Request) {
   const refresh_token = typeof body?.refresh_token === "string" ? body.refresh_token : "";
   if (!access_token || !refresh_token) return new Response(null, { status: 400 });
   const supabase = await createClient();
-  const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+  const { data: was } = await supabase.auth.getUser();
+  const { data: now, error } = await supabase.auth.setSession({ access_token, refresh_token });
+  // Someone else, or signed out before: not in from Artist OS this time. (A
+  // changed email comes through here too, and that's still them.)
+  if (!error && now.user?.id !== was.user?.id) await dropMenu();
   return new Response(null, { status: error ? 401 : 204 });
 }

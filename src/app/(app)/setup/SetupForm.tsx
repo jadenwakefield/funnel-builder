@@ -14,13 +14,13 @@ type Start = { name: string; replyTo: string; handle: string };
 // askReply: false when replies land in the builder's Inbox.
 export function SetupForm({ start, before, askReply }: { start: Start; before: string | null; askReply: boolean }) {
   const [state, action, busy] = useActionState(finishSetup, {});
-  const [v, setV] = useState(start);
+  const [v, setV] = useState({ ...start, handle: start.handle || linkFrom(start.name) });
   // Their link follows their name until they type their own.
   const [ownLink, setOwnLink] = useState(!!start.handle);
   const set = (more: Partial<Start>) => setV((was) => ({ ...was, ...more }));
 
   return (
-    <form action={action} className="mt-8 space-y-5">
+    <form action={action} className="space-y-5">
       <Field label="Your artist name" help="Fans see this on your emails.">
         <Input name="from_name" required maxLength={60} value={v.name} autoComplete="off" className="mt-2 h-11" onChange={(e) => set({ name: e.target.value, ...(ownLink ? {} : { handle: linkFrom(e.target.value) }) })} />
       </Field>

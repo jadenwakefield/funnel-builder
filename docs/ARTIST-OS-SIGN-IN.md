@@ -32,6 +32,22 @@ A JWT signed with **HS256**, using the shared secret as plain text (UTF-8 bytes,
 | `email` | the artist's email in Artist OS |
 | `email_verified` | `true` only if Artist OS has confirmed the email. It must be a real boolean |
 | `name` | optional: the artist's name. Only used to label a new account |
+| `menu` | optional: Artist OS's own menu, so both apps have the same one. `readMenu` in `src/lib/artist-os/menu.ts` says what's allowed; `src/lib/funnels-menu.ts` in Artist OS makes it. Without it the builder shows its own menu |
+
+`&to=inbox` after the pass opens that page instead. Only the words in `src/lib/artist-os/places.ts` work, never an address.
+
+## One Sign out (1 Jan)
+
+Signing out of either app goes past the other, so one press does both. Each uses a 60-second pass with the same secret that can only sign out, and only the artist it names:
+
+| Pressed in | Goes to | `iss` / `aud` |
+|---|---|---|
+| Artist OS | `/auth/artist-os/out?pass=…` here, then Artist OS's `/login` | `artist-os` / `funnel-builder-out`, with `home` |
+| Funnels | `/auth/sign-out?pass=…` in Artist OS, then its `/login` | `funnel-builder` / `artist-os-out` |
+
+If only the builder's sign-in runs out, `src/proxy.ts` sends them past Artist OS's `/funnels` for a fresh pass.
+
+`ARTIST_OS_URL` (optional, not secret): with it set, the builder's sign-in page sends artists to Artist OS first. The emailed link is still there underneath.
 
 The two servers' clocks may differ by up to 5 seconds.
 

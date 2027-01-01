@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { dropMenu, joined } from "@/lib/artist-os/joined";
+import { makeTheirOutPass, passSecret } from "@/lib/artist-os/pass";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInState = { sent?: string; error?: string };
@@ -29,5 +31,10 @@ export async function sendMagicLink(_prev: SignInState, form: FormData): Promise
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  // One Sign out for both: whoever came in from Artist OS goes back past it.
+  const from = await joined();
+  const secret = passSecret(process.env.ARTIST_OS_SIGN_IN_SECRET);
+  await dropMenu();
+  if (from && secret) redirect(`${from.menu.home}/auth/sign-out?pass=${await makeTheirOutPass(from.artistOsUserId, secret)}`);
   redirect("/login");
 }
