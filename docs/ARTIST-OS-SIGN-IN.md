@@ -32,6 +32,22 @@ A JWT signed with **HS256**, using the shared secret as plain text (UTF-8 bytes,
 | `email` | the artist's email in Artist OS |
 | `email_verified` | `true` only if Artist OS has confirmed the email. It must be a real boolean |
 | `name` | optional: the artist's name. Only used to label a new account |
+| `menu` | optional: Artist OS's own menu, so both apps have the same one. `readMenu` in `src/lib/artist-os/menu.ts` says what's allowed; `src/lib/funnels-menu.ts` in Artist OS makes it. Without it the builder shows its own menu |
+
+`&to=inbox` after the pass opens that page instead. Only the words in `src/lib/artist-os/places.ts` work, never an address.
+
+## One Sign out (1 Jan)
+
+Signing out of either app goes past the other, so one press does both. Each uses a 60-second pass with the same secret that can only sign out, and only the artist it names:
+
+| Pressed in | Goes to | `iss` / `aud` |
+|---|---|---|
+| Artist OS | `/auth/artist-os/out?pass=…` here, then Artist OS's `/login` | `artist-os` / `funnel-builder-out`, with `home` |
+| Funnels | `/auth/sign-out?pass=…` in Artist OS, then its `/login` | `funnel-builder` / `artist-os-out` |
+
+If only the builder's sign-in runs out, `src/proxy.ts` sends them past Artist OS's `/funnels` for a fresh pass.
+
+`ARTIST_OS_URL` (optional, not secret): with it set, the builder's sign-in page sends artists to Artist OS first. The emailed link is still there underneath. `thefrontrow.fans` with nothing after it goes there too.
 
 The two servers' clocks may differ by up to 5 seconds.
 
@@ -160,11 +176,46 @@ The builder also has a stand-in for Artist OS: `npm run fake:artist-os`, then ht
 
 **Changing emails:** Artist OS has no way for artists to change their email today. If that's added, the new email should only count once it's confirmed (Supabase's default).
 
+## Fan counts
+
+Artist OS asks the builder how many fans an artist has, for the room on its Dashboard and for release results. Counts only: no name or email leaves the builder this way, and nothing is changed.
+
+```
+POST /api/artist-os/fans
+Authorization: Bearer <pass>
+{ "tz": "Australia/Sydney" }
+```
+
+**Its own pass.** Made the same way as the sign-in pass, but `aud` is `"funnel-builder-fans"` and it holds no email or name. Each kind is refused where the other belongs. This one can be used again inside its 60 seconds, because it only reads. Whose fans comes from `sub` in the pass, never from the request.
+
+| Answer | Meaning |
+|---|---|
+| `{ "linked": false }` | They've never opened Funnels from Artist OS. Not the same as no fans |
+| `{ "linked": true, "reachable": 42, "joined": { "2027-01-01": 3 } }` | `reachable`: can be emailed now (not unsubscribed, and the address works). `joined`: of those, how many joined on each of the artist's own days, for the last 400 days |
+| 400, 401, 404, 503 | A time zone that isn't one, a pass that's refused, the feature is off, or the list couldn't be read. Artist OS keeps its last count. A failed read is never sent as 0 |
+
+Uploaded lists, and fans from Kit with no join date, are in `reachable` but not in `joined`: they aren't new. Kit fans with a join date count on that day.
+
+## Sign-ups
+
+Artist OS shows an artist their own sign-ups on its Fans page. It reads them from here each time and keeps none of them.
+
+```
+POST /api/artist-os/sign-ups
+Authorization: Bearer <pass>
+{ "q": "mia", "page": 0 }
+```
+
+**Its own pass**, with `aud` `"funnel-builder-list"`, so a pass for counting can't read names. Whose list comes from `sub`, never from the request. Artist OS only asks for the artist who is signed in: a coach gets nothing.
+
+It answers with 50 at a time, newest first: `{ "linked": true, "total": 120, "fans": [{ "id", "name", "email", "city", "country", "from", "at", "brought" }] }`. The people are the same ones the count counts. `email` is only filled in when there's no name to show. `country` is a name, from what they picked, or else their mobile or town. `brought` means the artist added them from a list, so `at` isn't the day they joined. The other answers are the same as for counts.
+
 ## Where things are in the builder
 
 - `src/app/auth/artist-os/page.tsx`: reads the pass, asks before switching, shows messages.
 - `src/app/auth/artist-os/enter/route.ts`: the only address the pass is posted to.
 - `src/lib/artist-os/pass.ts`: checks the pass. `enter.ts`: finds the account and signs in.
+- `src/app/api/artist-os/fans/route.ts` and `src/lib/artist-os/fans.ts`: fan counts.
 - `src/lib/artist-os/access.ts`: **where the paid subscription check goes later.** It says yes to everyone for now.
 - `supabase/migrations/0008_artist_os_sign_in.sql`: `artist_os_links`, `artist_os_used_passes` and `claim_artist_os_pass()`. RLS is on and browsers have no access. Used ids are cleared an hour after they expire, whenever a new pass arrives.
 - `npm run test:artist-os`: the tests, against the local database only.

@@ -4,7 +4,7 @@ import type { Asked, Who } from "@/lib/surveys/who";
 
 // "Who gets it": everyone, or only the fans who gave certain answers to one of
 // the artist's survey questions.
-export function WhoPicker({ surveys, value, onChange, className }: { surveys: Asked[]; value: Who | null; onChange: (who: Who | null) => void; className: string }) {
+export function WhoPicker({ surveys, value, onChange, className, label = "Who gets it", none = "Everyone" }: { surveys: Asked[]; value: Who | null; onChange: (who: Who | null) => void; className: string; label?: string; none?: string }) {
   const usable = surveys.filter((s) => s.questions.length);
   const at = value ? `${value.survey}/${value.q}` : "";
   const q = usable.find((s) => s.id === value?.survey)?.questions.find((x) => x.id === value?.q);
@@ -17,9 +17,9 @@ export function WhoPicker({ surveys, value, onChange, className }: { surveys: As
   return (
     <div>
       <label className="block text-sm font-medium">
-        Who gets it
+        {label}
         <select value={at} onChange={(e) => pick(e.target.value)} className={className}>
-          <option value="">Everyone</option>
+          <option value="">{none}</option>
           {value && !q && <option value={at}>A question that&apos;s gone</option>}
           {usable.map((s) => (
             <optgroup key={s.id} label={`By their answer in "${s.title}"`}>

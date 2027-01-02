@@ -17,6 +17,7 @@
 // With nothing set (this computer) it's /f/{funnel} and /a/{link name}/{funnel}.
 
 import { HOST_ENV, oldLinksHosts } from "./hosts.ts";
+import { ROOM_SLUG } from "./room/room.ts";
 
 const trim = (v: string | undefined) => (v ?? "").replace(/\/+$/, "");
 
@@ -50,6 +51,7 @@ export const RESERVED_ADDRESSES = [
   "home", "index", "404", "assets",
   "terms", "terms-of-service", "privacy", "privacy-policy", "refunds", "refund-policy",
   "list", "unlock", "api", "media",
+  ROOM_SLUG, // every artist's room (docs/SIDE-STAGE.md)
 ];
 
 // Why a funnel address can't be used, or null if it's fine.
@@ -78,7 +80,8 @@ function places(base: string, host: string | null | undefined, { site, links, ol
 export function markPageLinks(text: string, base: string, mark: string, host?: string | null, urls = URLS): string {
   const link = new RegExp(`((?:${places(base, host, urls)})/([a-z0-9-]+)(?:/[a-z0-9-]+)?)(?![\\w/-]|\\.\\w)(\\?(?:[\\w=&%.+-]*[\\w=&%+-])?)?`, "gi");
   return text.replace(link, (all, page: string, slug: string, query = "") => {
-    if (RESERVED_ADDRESSES.includes(slug.toLowerCase())) return all;
+    // Their room too: the link in an email is how a fan gets in.
+    if (RESERVED_ADDRESSES.includes(slug.toLowerCase()) && slug.toLowerCase() !== ROOM_SLUG) return all;
     const rest = query.slice(1).split("&").filter((q: string) => q && !q.startsWith("m="));
     return `${page}?${[...rest, mark].join("&")}`;
   });

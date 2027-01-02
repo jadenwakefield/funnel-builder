@@ -164,6 +164,9 @@ try {
       check("which says the new one is the real one", canonical(was) === `${process.env.NEXT_PUBLIC_LINKS_URL}/leo-${run}/midnight`, canonical(was));
       check("and the builder can't be opened there", (await open(h, "/api/fans")).status === 404);
     }
+    // With ARTIST_OS_URL set, as the running copy has it: where artists sign in.
+    const front = process.env.ARTIST_OS_URL;
+    if (front) check("the shared address with nothing after it goes to the sign-in", goes(await open(links, "/")) === `${front}/`);
     check("its privacy page is linked", r.text.includes(`href="/leo-${run}/privacy"`));
     check("and so does its second page", (await open(links, `/leo-${run}/midnight/youre-in`)).text.includes("Leo Midnight two"));
     const old = goes(await open(links, `/mia-the-${run}-2/midnight/youre-in?from=friend`));

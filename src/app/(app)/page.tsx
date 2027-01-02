@@ -38,7 +38,7 @@ export default function Home() {
 
 async function Funnels() {
   const [funnels, root, { sender }] = await Promise.all([listMyPages(), myRoot(), mySender()]);
-  // Setting up comes first, and can't be skipped (src/app/setup/page.tsx).
+  // Setting up comes first, and can't be skipped (setup/page.tsx).
   if (!sender) redirect("/setup");
   if (funnels.length === 0) {
     const last = await lastUsed();

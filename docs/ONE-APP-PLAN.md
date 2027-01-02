@@ -26,6 +26,8 @@
 
 ### Step A. It feels like one app
 
+*Built 1 Jan on `artist-os-fans`, not live. Artists sign in at `app.thefrontrow.fans`, in Artist OS (Jaden, 2 Jan). Side Stage was added to the menu too (`SIDE-STAGE.md`).*
+
 - Funnels opens in the same tab, with the same menu on the left.
 - Funnels becomes a row that folds open, like Brand does:
 
@@ -38,11 +40,11 @@
 
 - One sign-in and one Sign out. One name and one light or dark choice.
 - Search finds pages in both.
-- **One sign-in address for artists.** Today it's `app.jadenwakefield.com` for Artist OS and `app.thefrontrow.fans` for the builder. Jaden picks; the other keeps working.
+- **One sign-in address for artists.** Today it's `app.jadenwakefield.com` for Artist OS and `app.thefrontrow.fans` for the builder. **Jaden picked `app.thefrontrow.fans` (2 Jan).** It moves to Artist OS, `app.jadenwakefield.com` is finished with, and the builder is planned at `funnels.thefrontrow.fans`. The clicks are in Artist OS's `docs/DEPLOY-LITE.md`, "The Front Row address".
 
 ### Step B. Fans fill the room by themselves
 
-`sosa-portal/docs/FUNNEL-FANS-PLAN.md`, as written: sign-ups fill the Dashboard's room and release results, and Fans gets a Sign-ups tab. The builder stays the only home for names and emails, so there's one list.
+`sosa-portal/docs/FUNNEL-FANS-PLAN.md`, *built, not live.* Sign-ups fill the Dashboard's room and release results, and Fans gets a Sign-ups tab. The builder stays the only home for names and emails, so there's one list.
 
 ### Step C. Nothing is there twice
 
@@ -74,6 +76,6 @@ The website feature (home page, menu, templates, buying a domain step by step) c
 ## Jaden's decisions
 
 1. Start Part 1?
-2. Before step A: which sign-in address do artists use?
+2. ~~Before step A: which sign-in address do artists use?~~ `app.thefrontrow.fans`.
 3. Before step D: is it worth doing yet?
 4. Any time: Artist OS pages take 2.4 to 3 seconds on the server, because it's in the US and the database is in Sydney. Netlify Pro (US$20 a month in place of US$9) allows a Sydney server. The builder is set up the same way.
