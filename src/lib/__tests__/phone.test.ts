@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import { toCsv } from "../csv.ts";
 import { countryFrom } from "../geo.ts";
@@ -77,5 +78,9 @@ test("the list starts with the fan's own country, never twice", () => {
   assert.deepEqual(ids("TH"), ["TH", "US", "AU", "GB", "CA"]);
   assert.deepEqual(ids("AU"), ["AU", "US", "GB", "CA"]);
   assert.deepEqual(ids(""), ["US", "AU", "GB", "CA"]);
-  assert.equal(flag("AU"), "🇦🇺");
+});
+
+test("every country in the list has a flag picture", () => {
+  const missing = countries().filter((c) => !existsSync(`public${flag(c.id)}`));
+  assert.deepEqual(missing.map((c) => c.id), []);
 });
