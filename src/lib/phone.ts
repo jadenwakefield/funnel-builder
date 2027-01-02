@@ -58,6 +58,14 @@ export function countries(): Country[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// "AU" → 🇦🇺. Drawn by the fan's own device, so there's nothing to download. Windows shows the two letters.
+export const flag = (id: string) => id.replace(/[A-Z]/g, (l) => String.fromCodePoint(0x1f1a5 + l.charCodeAt(0)));
+
+// Shown above the full list, so most fans never scroll: where they are now, then these.
+const FIRST = ["US", "AU", "GB", "CA"];
+export const common = (all: Country[], now: string): Country[] =>
+  [now, ...FIRST.filter((id) => id !== now)].flatMap((id) => all.find((c) => c.id === id) ?? []);
+
 // By name, by code ("61" or "+61"), or by its two letters. The best match first.
 export function search(all: Country[], typed: string): Country[] {
   const q = plain(typed.trim());

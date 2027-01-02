@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { toCsv } from "../csv.ts";
 import { countryFrom } from "../geo.ts";
-import { countries, countryOf, readMobile, search } from "../phone.ts";
+import { common, countries, countryOf, flag, readMobile, search } from "../phone.ts";
 
 const read = (typed: string, country: string) => {
   const m = readMobile(typed, country);
@@ -70,4 +70,12 @@ test("the first guess comes from the connection, and nonsense is ignored", () =>
 
 test("the download keeps + numbers clean, and still blocks formulas", () => {
   assert.equal(toCsv([["+61400123456", "+1+1", "=A1"]]), '\uFEFF"+61400123456","\'+1+1","\'=A1"');
+});
+
+test("the list starts with the fan's own country, never twice", () => {
+  const ids = (now: string) => common(countries(), now).map((c) => c.id);
+  assert.deepEqual(ids("TH"), ["TH", "US", "AU", "GB", "CA"]);
+  assert.deepEqual(ids("AU"), ["AU", "US", "GB", "CA"]);
+  assert.deepEqual(ids(""), ["US", "AU", "GB", "CA"]);
+  assert.equal(flag("AU"), "🇦🇺");
 });

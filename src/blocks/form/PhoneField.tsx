@@ -21,6 +21,7 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
+  const [top, setTop] = useState<Country[]>([]); // the few above the full list
   const from = useRef<"guess" | "number" | "fan">("guess"); // what set the country: the fan's own pick always wins
   const box = useRef<HTMLDivElement>(null);
   const number = useRef<HTMLInputElement>(null);
@@ -62,6 +63,7 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
   const show = () => {
     setQuery("");
     setAt(0);
+    setTop(lib?.common(all, country) ?? []);
     setOpen(true);
     // Room for the list above the keyboard.
     requestAnimationFrame(() => box.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -76,7 +78,8 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
     close();
   };
 
-  const found = lib && open ? lib.search(all, query) : [];
+  const pinned = query.trim() ? [] : top;
+  const found = lib && open ? [...pinned, ...lib.search(all, query)] : [];
   const now = all.find((c) => c.id === country);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -97,16 +100,23 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
     <div ref={box} className="scroll-mt-4">
       <input type="hidden" name="country" value={country} />
       <span className="relative block">
-        <Globe className={icon} strokeWidth={1.7} aria-hidden />
+        {now && lib ? (
+          <span className="pointer-events-none absolute top-1/2 left-4 w-5 -translate-y-1/2 text-center text-xl leading-none" aria-hidden>
+            {lib.flag(now.id)}
+          </span>
+        ) : (
+          <Globe className={icon} strokeWidth={1.7} aria-hidden />
+        )}
         <button
           ref={picker}
           type="button"
           onClick={() => (open ? close() : show())}
           aria-expanded={open}
-          aria-label={now ? `Country: ${now.name}. Change it` : "Pick your country"}
+          aria-label={now ? `Country: ${now.name}, ${now.code}. Change it` : "Pick your country"}
           className={`${field} flex items-center justify-between gap-2 text-left`}
         >
-          <span className={`min-w-0 truncate ${now ? "" : "text-[var(--fb-muted)]"}`}>{now?.name ?? "Country"}</span>
+          <span className={`min-w-0 flex-1 truncate ${now ? "" : "text-[var(--fb-muted)]"}`}>{now?.name ?? "Country"}</span>
+          {now && <span className="shrink-0 text-[var(--fb-muted)] tabular-nums">{now.code}</span>}
           <ChevronDown className={`size-5 shrink-0 text-[var(--fb-muted)] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
         </button>
       </span>
@@ -131,21 +141,25 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
                 setQuery(e.target.value);
                 setAt(0);
               }}
-              placeholder="Search countries"
+              placeholder="Search country or code"
               className="min-h-12 w-full bg-transparent pr-4 pl-12 text-base text-[var(--fb-text)] outline-none placeholder:text-[var(--fb-muted)]"
             />
           </span>
           <ul id={list} role="listbox" aria-label="Countries" className="max-h-52 overflow-y-auto overscroll-contain py-1">
             {found.map((c, i) => (
               <li
-                key={c.id}
+                key={i < pinned.length ? `top-${c.id}` : c.id}
                 id={`${list}-${i}`}
                 role="option"
                 aria-selected={c.id === country}
                 onClick={() => pick(c.id)}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 text-[15px] ${i === at && query ? "bg-[color-mix(in_srgb,var(--fb-accent)_18%,transparent)]" : ""} ${c.id === country ? "font-semibold" : ""}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 text-[15px] ${i === at && query ? "bg-[color-mix(in_srgb,var(--fb-accent)_18%,transparent)]" : ""} ${c.id === country ? "font-semibold" : ""} ${i === pinned.length - 1 ? "border-b border-[color-mix(in_srgb,var(--fb-text)_16%,transparent)]" : ""}`}
               >
+                <span className="w-6 shrink-0 text-center text-xl leading-none" aria-hidden>
+                  {lib?.flag(c.id)}
+                </span>
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="shrink-0 font-normal text-[var(--fb-muted)] tabular-nums">{c.code}</span>
               </li>
             ))}
           </ul>
