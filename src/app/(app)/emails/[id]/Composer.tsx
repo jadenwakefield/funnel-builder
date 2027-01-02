@@ -5,17 +5,17 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { renderMail, whatsWrong } from "@/lib/mail/render";
 import type { EmailWords, SenderRow } from "@/lib/mail/store";
 import { SurveyPicker } from "@/app/(app)/surveys/SurveyPicker";
-import { WhoPicker } from "@/app/(app)/surveys/WhoPicker";
 import type { SurveyLink } from "@/lib/surveys/store";
 import { whoProblem, type Asked } from "@/lib/surveys/who";
 import { countFans, deleteEmail, saveEmail, sendEmail, sendTest, type Result } from "../actions";
 import { Preview } from "./Preview";
+import { ToPicker } from "./ToPicker";
+import { sayTo, type Reader } from "@/lib/mail/to";
 
 // Write an email, see it as fans will, send yourself a test, then send it.
 // It saves by itself a moment after you stop typing.
 
 const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-base font-normal outline-none focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm";
-const n = (v: number) => `${v.toLocaleString("en-AU")} ${v === 1 ? "fan" : "fans"}`;
 
 type Props = {
   id: string;
@@ -23,14 +23,13 @@ type Props = {
   sender: SenderRow | null;
   loginEmail: string;
   on: boolean;
-  everyone: number;
-  cities: { key: string; name: string; fans: number }[];
+  readers: Reader[]; // everyone who can be emailed
   surveys: SurveyLink[];
   asked: Asked[];
 };
 
-export function Composer({ id, first, sender, loginEmail, on, everyone, cities, surveys, asked }: Props) {
-  const [w, setW] = useState<EmailWords>({ subject: first.subject, body: first.body, button_label: first.button_label, button_url: first.button_url, city: first.city, who: first.who });
+export function Composer({ id, first, sender, loginEmail, on, readers, surveys, asked }: Props) {
+  const [w, setW] = useState<EmailWords>({ subject: first.subject, body: first.body, button_label: first.button_label, button_url: first.button_url, city: first.city, who: first.who, countries: first.countries, fans: first.fans });
   const [saved, setSaved] = useState<"saved" | "saving" | string>("saved");
   const [note, setNote] = useState<Result | null>(null);
   const [asking, setAsking] = useState(false);
@@ -51,7 +50,7 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities, 
       if (mine === turn.current) setSaved(r.ok ? "saved" : r.error);
     }, 800);
   };
-  const set = (key: Exclude<keyof EmailWords, "who">, value: string) => change({ [key]: value });
+  const set = (key: "subject" | "body" | "button_label" | "button_url", value: string) => change({ [key]: value });
 
   // Leaving with words that haven't saved: the browser asks first.
   useEffect(() => {
@@ -61,24 +60,27 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities, 
     return () => window.removeEventListener("beforeunload", ask);
   }, [saved]);
 
-  const city = cities.find((c) => c.key === w.city);
   // By survey answers, only the server can count them.
-  const whoWrong = whoProblem(w.who, asked);
-  const by = w.who && !whoWrong ? JSON.stringify([w.city, w.who]) : "";
+  const whoWrong = w.fans.length ? null : whoProblem(w.who, asked);
+  const by = w.who && !w.fans.length && !whoWrong ? JSON.stringify([w.city, w.who, w.countries]) : "";
   const [told, setTold] = useState({ by: "", fans: 0 });
+  const latest = useRef(w);
+  useEffect(() => {
+    latest.current = w;
+  }, [w]);
   useEffect(() => {
     if (!by) return;
     let here = true;
-    const [c, x] = JSON.parse(by) as [string, EmailWords["who"]];
-    const t = setTimeout(() => countFans(c, x).then((fans) => here && setTold({ by, fans }), () => {}), 300);
+    const t = setTimeout(() => countFans(latest.current).then((fans) => here && setTold({ by, fans }), () => {}), 300);
     return () => {
       here = false;
       clearTimeout(t);
     };
   }, [by]);
   const counting = !!by && told.by !== by;
-  const count = w.who ? (whoWrong || counting ? 0 : told.fans) : w.city ? (city?.fans ?? 0) : everyone;
-  const who = w.city ? `${n(count)} in ${city?.name ?? w.city}` : n(count);
+  const here = w.fans.length ? readers.filter((r) => w.fans.includes(r.id)) : readers.filter((r) => (!w.countries.length || (r.code && w.countries.includes(r.code))) && (!w.city || r.city === w.city));
+  const count = by ? (counting ? 0 : told.fans) : whoWrong ? 0 : here.length;
+  const who = sayTo(w, readers, count);
   const words = { subject: w.subject, body: w.body, buttonLabel: w.button_label, buttonUrl: w.button_url };
   const mail = renderMail(words, { fromName: sender?.from_name ?? "You", replyTo: sender?.reply_to ?? loginEmail, address: sender?.address }, { name: "Sam", unsubscribeUrl: "#" });
   const cant = !on ? "Emails aren't switched on for this builder yet." : !sender ? "sender" : sender.paused_at ? "Your emails are paused." : whoWrong ? whoWrong : counting ? "Counting your fans…" : count === 0 ? "There's nobody to send this to yet." : null;
@@ -102,21 +104,9 @@ export function Composer({ id, first, sender, loginEmail, on, everyone, cities, 
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_400px]">
-      <div className="space-y-4 rounded-2xl bg-card ring-1 ring-foreground/[0.08] p-4">
-        <label className="block text-sm font-medium">
-          Where they are
-          <select value={w.city} onChange={(e) => set("city", e.target.value)} className={input}>
-            <option value="">Everyone ({n(everyone)})</option>
-            {w.city && !city && <option value={w.city}>{w.city} (0 fans)</option>}
-            {cities.map((c) => (
-              <option key={c.key} value={c.key}>
-                Fans in {c.name} ({c.fans.toLocaleString("en-AU")})
-              </option>
-            ))}
-          </select>
-        </label>
-        <WhoPicker surveys={asked} value={w.who} onChange={(x) => change({ who: x })} className={input} />
+    <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="tile space-y-5 p-5 md:p-7">
+        <ToPicker to={w} readers={readers} asked={asked} count={counting ? null : count} onChange={(to) => change({ city: to.city, who: to.who, countries: to.countries, fans: to.fans })} input={input} />
         <label className="block text-sm font-medium">
           Subject
           <input value={w.subject} onChange={(e) => set("subject", e.target.value)} maxLength={150} placeholder="My new song is out" className={input} />

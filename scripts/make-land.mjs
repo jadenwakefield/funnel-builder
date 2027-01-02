@@ -4,6 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { CITIES } from "../src/lib/room/cities.ts";
 import { across, dotAt, down, lonAt, latAt, spotAt } from "../src/lib/room/projection.ts";
+import { SEEDS } from "./country-seeds.mjs";
 
 const P = (s) => s.trim().split(/\s+/).map((p) => p.split(",").map(Number));
 const LAND = {
@@ -82,8 +83,8 @@ const inside = (ring, x, y) => {
   }
   return hit;
 };
-// Small islands the outlines miss still get a dot if there's a town on them.
-const towns = new Set(CITIES.map((t) => {
+// The dot nearest a place.
+const dotFor = (t) => {
   const { x, y } = spotAt(t.lat, t.lon);
   let best = "", far = Infinity;
   for (let r = Math.max(0, Math.floor(y / 0.87) - 1); r < Math.min(down, Math.floor(y / 0.87) + 2); r++)
@@ -92,7 +93,9 @@ const towns = new Set(CITIES.map((t) => {
       if (gap < far) [far, best] = [gap, `${c},${r}`];
     }
   return best;
-}));
+};
+// Small islands the outlines miss still get a dot if there's a town on them.
+const towns = new Set(CITIES.map(dotFor));
 const rows = [];
 for (let r = 0; r < down; r++) {
   let row = "";
@@ -105,6 +108,33 @@ for (let r = 0; r < down; r++) {
   rows.push(row);
 }
 if (process.argv.includes("--show")) console.log(rows.map((r) => r.replace(/0/g, " ").replace(/1/g, "#")).join("\n"));
+// The country of every dot: the nearest point in country-seeds.mjs, measured on
+// the globe. A country too small to win one that way has the dot its town is on.
+const seeds = Object.entries(SEEDS).flatMap(([code, list]) => P(list).map(([lon, lat]) => ({ code, v: onGlobe(lon, lat) })));
+function onGlobe(lon, lat) {
+  const a = (lon * Math.PI) / 180, b = (lat * Math.PI) / 180;
+  return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)];
+}
+const codes = new Map();
+rows.forEach((row, r) => [...row].forEach((on, c) => {
+  if (on !== "1") return;
+  const v = onGlobe(lonAt(c, r), latAt(r));
+  let best = "", close = -2;
+  for (const s of seeds) {
+    const dot = s.v[0] * v[0] + s.v[1] * v[1] + s.v[2] * v[2];
+    if (dot > close) [close, best] = [dot, s.code];
+  }
+  codes.set(`${c},${r}`, best);
+}));
+for (const t of CITIES) if (![...codes.values()].includes(t.country)) codes.set(dotFor(t), t.country);
+if (process.argv.includes("--show")) console.log(rows.map((row, r) => [...row].map((on, c) => (on === "1" ? codes.get(`${c},${r}`) : "  ")).join("")).join("\n"));
+// Each row's land, left to right: a country, then how many dots in a row are in it.
+const runs = rows.map((row, r) => [...row].flatMap((on, c) => (on === "1" ? [codes.get(`${c},${r}`)] : [])).reduce((out, code) => {
+  const last = out.at(-1);
+  if (last?.[0] === code) last[1]++;
+  else out.push([code, 1]);
+  return out;
+}, []).map(([code, n]) => code + (n > 1 ? n : "")).join(""));
 const packed = rows.map((r) => BigInt("0b1" + r).toString(36));
-writeFileSync(new URL("../src/lib/room/land.ts", import.meta.url), `// Made by scripts/make-land.mjs: one row of dots per line of the map. Don't edit it here.\nexport const LAND = ${JSON.stringify(packed)};\n`);
+writeFileSync(new URL("../src/lib/room/land.ts", import.meta.url), `// Made by scripts/make-land.mjs: one row of dots per line of the map. Don't edit it here.\nexport const LAND = ${JSON.stringify(packed)};\n// The country of each dot of land in that row, and how many in a row are in it.\nexport const COUNTRIES = ${JSON.stringify(runs)};\n`);
 console.log(rows.join("").replace(/0/g, "").length, "dots");

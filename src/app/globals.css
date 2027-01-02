@@ -407,3 +407,36 @@
 @media (prefers-reduced-motion: reduce) {
   .room-pulse, .room-live { animation: none; }
 }
+
+/* Tiles (src/components/shell/tile.tsx): a card lit from above, so its top edge
+   catches the light and the rest falls away. `tile-lift` is for a tile that is
+   a link: it rises a little and the edge brightens. */
+@layer components {
+  .tile {
+    border-radius: 1.5rem;
+    background:
+      radial-gradient(130% 90% at 50% -30%, color-mix(in oklab, var(--foreground) 7%, transparent), transparent 62%),
+      var(--card);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 11%, transparent),
+      0 30px 50px -36px rgb(0 0 0 / 0.55);
+  }
+  [data-theme="light"] .tile {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent),
+      0 24px 40px -32px rgb(70 55 25 / 0.3);
+  }
+  .tile-lift {
+    transition:
+      transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .tile-lift:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--foreground) 16%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 22%, transparent),
+      0 40px 60px -34px rgb(0 0 0 / 0.7);
+  }
+}

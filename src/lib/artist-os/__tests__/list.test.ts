@@ -40,8 +40,8 @@ before(async () => {
   const row = (artist: string, who: string, more: object) => ({ artist_id: artist, email: `${who}-${run}@fan.test`, name: who, city: null, source: "funnel", funnel_id: null, consent_text: "x", opted_in_at: ago(1), created_at: ago(1), unsubscribed_at: null, email_status: "ok", ...more });
   const put = await admin.from("fan_contacts").insert([
     row(ana.id, "Zoë", { email: `zoe-${run}@fan.test`, city: "Perth", funnel_id: f.data!.id, opted_in_at: ago(0) }),
-    row(ana.id, "noname", { name: null }),
-    row(ana.id, "listed", { source: "import", opted_in_at: at, created_at: at }),
+    row(ana.id, "noname", { name: null, country: "NZ" }),
+    row(ana.id, "listed", { city: "germany", source: "import", opted_in_at: at, created_at: at }),
     row(ana.id, "gone", { unsubscribed_at: ago(0) }),
     row(ana.id, "dead", { email_status: "bounced" }),
     row(ben.id, "bens", { city: "Perth" }),
@@ -55,19 +55,20 @@ after(async () => {
 test("newest first, only people who can be reached, and an email only where there's no name", async () => {
   const r = await list(ana);
   assert.equal(r.total, 3);
-  assert.deepEqual(r.fans.map((f) => [f.name, f.email, f.city, f.from, f.brought]), [
-    ["Zoë", null, "Perth", "Night Drive", false],
-    [null, `noname-${run}@fan.test`, null, null, false],
-    ["listed", null, null, "Added by you", true],
+  assert.deepEqual(r.fans.map((f) => [f.name, f.email, f.city, f.country, f.from, f.brought]), [
+    ["Zoë", null, "Perth", "Australia", "Night Drive", false],
+    [null, `noname-${run}@fan.test`, null, "New Zealand", null, false],
+    ["listed", null, null, "Germany", "Added by you", true],
   ]);
   assert.deepEqual((await list(ben)).fans.map((f) => f.name), ["bens"]);
   assert.deepEqual(await signUps(admin, randomUUID(), "", 0), { linked: false });
 });
 
-test("searching: a name, a town or an email, and nothing typed can widen it", async () => {
+test("searching: a name, a town, a country or an email, and nothing typed can widen it", async () => {
   const found = async (q: string) => (await list(ana, q)).fans.map((f) => f.name ?? "-");
   assert.deepEqual(await found("zoë"), ["Zoë"]);
   assert.deepEqual(await found("PERTH"), ["Zoë"]);
+  assert.deepEqual(await found("new zea"), ["-"]);
   assert.deepEqual(await found(`noname-${run}@`), ["-"]);
   assert.deepEqual(await found("nobody at all"), []);
   for (const q of ['x%",artist_id.neq."', "x),artist_id.not.is.null,(name.eq.x", '\\",name.ilike."%', "x*,city.eq.Perth"]) assert.deepEqual(await found(q), [], q);

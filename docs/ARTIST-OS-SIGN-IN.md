@@ -208,7 +208,7 @@ Authorization: Bearer <pass>
 
 **Its own pass**, with `aud` `"funnel-builder-list"`, so a pass for counting can't read names. Whose list comes from `sub`, never from the request. Artist OS only asks for the artist who is signed in: a coach gets nothing.
 
-It answers with 50 at a time, newest first: `{ "linked": true, "total": 120, "fans": [{ "id", "name", "email", "city", "from", "at", "brought" }] }`. The people are the same ones the count counts. `email` is only filled in when there's no name to show. `brought` means the artist added them from a list, so `at` isn't the day they joined. The other answers are the same as for counts.
+It answers with 50 at a time, newest first: `{ "linked": true, "total": 120, "fans": [{ "id", "name", "email", "city", "country", "from", "at", "brought" }] }`. The people are the same ones the count counts. `email` is only filled in when there's no name to show. `country` is a name, from what they picked, or else their mobile or town. `brought` means the artist added them from a list, so `at` isn't the day they joined. The other answers are the same as for counts.
 
 ## Where things are in the builder
 

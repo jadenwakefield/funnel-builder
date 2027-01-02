@@ -26,6 +26,16 @@ export async function myOffer(id: string): Promise<Offer | null> {
   return data as Offer | null;
 }
 
+// Which unlock pages each offer is on, by the song's name.
+export async function offersInUse(): Promise<Map<string, string[]>> {
+  await io();
+  const { data, error } = await (await createClient()).from("unlock_funnels").select("song_title, free_offer_id, gift_offer_id, upsell_offer_id, bump_offer_ids").order("created_at");
+  if (error) throw new Error(`offers in use: ${error.message}`);
+  const on = new Map<string, string[]>();
+  for (const p of data ?? []) for (const id of new Set([p.free_offer_id, p.gift_offer_id, p.upsell_offer_id, ...(p.bump_offer_ids ?? [])])) if (id) on.set(id, [...(on.get(id) ?? []), p.song_title]);
+  return on;
+}
+
 export type PageSummary = { id: string; slug: string; songTitle: string; live: boolean; fans: number };
 
 export async function listMyPages(): Promise<PageSummary[]> {

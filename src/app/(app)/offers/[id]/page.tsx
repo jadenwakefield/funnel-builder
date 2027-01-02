@@ -6,27 +6,31 @@ import { Suspense } from "react";
 import { myOffer } from "@/lib/unlocks/store";
 import { OfferForm } from "./OfferForm";
 
-export const metadata: Metadata = { title: "Offer" };
+export const metadata: Metadata = { title: "Download or offer" };
 
 type Props = PageProps<"/offers/[id]">;
 
-export default function OfferPage({ params }: Props) {
+export default function OfferPage({ params, searchParams }: Props) {
   return (
     <Page>
-      <PageHeader title="Offer" back={{ href: "/offers", label: "Offers" }} />
-      <div className="max-w-2xl space-y-6">
-        <Suspense fallback={<LoadingState label="Loading" />}>
-          <Load params={params} />
-        </Suspense>
-      </div>
+      <Suspense fallback={<LoadingState label="Loading" />}>
+        <Load params={params} searchParams={searchParams} />
+      </Suspense>
     </Page>
   );
 }
 
-async function Load({ params }: { params: Props["params"] }) {
-  const { id } = await params;
-  if (id === "new") return <OfferForm offer={null} />;
-  const offer = await myOffer(id);
-  if (!offer) notFound();
-  return <OfferForm key={offer.id} offer={offer} />;
+const back = { href: "/offers", label: "Downloads and offers" };
+
+async function Load({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  const [{ id }, { kind }] = await Promise.all([params, searchParams]);
+  const offer = id === "new" ? null : await myOffer(id);
+  if (!offer && id !== "new") notFound();
+  const start = kind === "physical" || kind === "service" ? kind : "digital";
+  return (
+    <>
+      <PageHeader title={offer?.name ?? "Add something for your fans"} back={back} />
+      <OfferForm key={offer?.id ?? "new"} offer={offer} start={start} />
+    </>
+  );
 }

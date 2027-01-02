@@ -1,6 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { countryOfFan } from "@/lib/where";
 
 // The signed-in artist's fans (RLS: their own only), newest first. All of them:
 // Supabase gives at most 1000 rows a request, so it asks until there are no more.
@@ -13,7 +14,8 @@ export type FanRow = {
   email: string;
   name: string | null;
   phone: string | null;
-  country: string | null; // by name
+  code: string | null; // their country as two letters, from whatever they told us (src/lib/where.ts)
+  country: string | null; // the same, by name
   city: string | null;
   funnel: string | null;
   joinedAt: string;
@@ -65,12 +67,15 @@ export async function listMyFans(): Promise<FanRow[]> {
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const code = countryOfFan(r);
+    return {
     id: r.id,
     email: r.email,
     name: r.name,
     phone: r.phone,
-    country: r.country ? (names.of(r.country) ?? r.country) : null,
+    code,
+    country: code ? (names.of(code) ?? code) : null,
     city: r.city,
     funnel: r.funnels?.name ?? r.unlock_funnels?.song_title ?? (r.source === "import" ? "Added by you" : r.source === "kit" ? "Kit" : null),
     joinedAt: r.opted_in_at,
@@ -78,5 +83,6 @@ export async function listMyFans(): Promise<FanRow[]> {
     reachable: r.email_status === "ok",
     makesMusic: !!r.makes_music_at,
     consent: r.consent_text,
-  }));
+    };
+  });
 }

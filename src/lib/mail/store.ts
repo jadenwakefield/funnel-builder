@@ -35,9 +35,9 @@ async function myAddress(): Promise<string | null> {
   return data && `${data.name}@${domain}`;
 }
 
-export type EmailWords = { subject: string; body: string; button_label: string; button_url: string; city: string; who: Who | null };
+export type EmailWords = { subject: string; body: string; button_label: string; button_url: string; city: string; who: Who | null; countries: string[]; fans: string[] };
 export type EmailRow = EmailWords & { id: string; status: "draft" | "sending" | "sent" | "stopped"; total: number; sent_at: string | null; updated_at: string };
-const EMAIL_COLUMNS = "id, subject, body, button_label, button_url, city, who, status, total, sent_at, updated_at";
+const EMAIL_COLUMNS = "id, subject, body, button_label, button_url, city, who, countries, fans, status, total, sent_at, updated_at";
 
 export async function myEmails(): Promise<EmailRow[]> {
   await io();
@@ -117,4 +117,12 @@ export async function mySequences(): Promise<Map<string, SequenceStatus>> {
   const { data, error } = await (await createClient()).from("email_sequences").select("funnel_id, status");
   if (error) throw new Error(`sequences: ${error.code}`);
   return new Map(data.map((r) => [r.funnel_id as string, r.status as SequenceStatus]));
+}
+
+// Every sequence at a glance, for the Sequences page: what fans get (or, before
+// it's on, what's been written so far) and how many have had each one.
+export type SequenceGlance = { status: SequenceStatus; emails: SequenceEmail[]; stats: SequenceStats | null };
+export async function mySequenceGlances(funnels: string[]): Promise<Map<string, SequenceGlance>> {
+  const all = await Promise.all(funnels.map(async (id) => [id, await mySequence(id)] as const));
+  return new Map(all.flatMap(([id, s]) => (s ? [[id, { status: s.status, emails: s.status === "off" || !s.live.length ? s.draft : s.live, stats: s.stats }] as const] : [])));
 }

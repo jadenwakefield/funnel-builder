@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Email" };
 export default function EmailPage({ params }: PageProps<"/emails/[id]">) {
   return (
     <Page>
-      <PageHeader title="Email your fans" back={{ href: "/emails", label: "Emails" }} />
+      <PageHeader title="Write to your fans" back={{ href: "/emails", label: "Emails" }} />
       <div className="space-y-6">
         <Suspense fallback={<LoadingState label="Loading your email" />}>
           <Body params={params} />
@@ -43,12 +43,22 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
   if (email.status === "draft") {
     const [all, surveys, base] = await Promise.all([listMyFans(), mySurveys(), builderBase()]);
     const fans = all.filter((f) => !f.unsubscribedAt && f.reachable);
-    return <Composer id={email.id} first={email} sender={sender} loginEmail={loginEmail} on={canSend()} everyone={fans.length} cities={topCities(fans)} surveys={linksTo(surveys, base)} asked={surveys.map(asked)} />;
+    return <Composer id={email.id} first={email} sender={sender} loginEmail={loginEmail} on={canSend()} readers={fans.map((f) => ({ id: f.id, name: f.name, email: f.email, code: f.code, country: f.country, city: cityKey(f.city) }))} surveys={linksTo(surveys, base)} asked={surveys.map(asked)} />;
   }
 
   const [stats, notes, surveys] = await Promise.all([myStats(), myNotes(email.id), email.who ? mySurveys() : []]);
   const s = stats.get(email.id);
   const city = email.city && topCities([{ city: email.city, unsubscribedAt: null }]).find((c) => c.key === cityKey(email.city))?.name;
+  const names = new Intl.DisplayNames(["en-AU"], { type: "region" });
+  const to = email.fans.length
+    ? `to ${email.fans.length === 1 ? "one fan" : `${n(email.fans.length)} fans you picked`}`
+    : city
+      ? `to fans in ${city}`
+      : email.countries.length
+        ? `to fans in ${email.countries.length > 3 ? `${email.countries.length} countries` : email.countries.map((c) => names.of(c) ?? c).join(", ")}`
+        : email.who
+          ? "to fans"
+          : "to everyone";
   const sending = email.status === "sending";
   const mail = renderMail(
     { subject: email.subject, body: email.body, buttonLabel: email.button_label, buttonUrl: email.button_url },
@@ -71,8 +81,8 @@ async function Body({ params }: { params: PageProps<"/emails/[id]">["params"] })
         <section className="rounded-2xl bg-card ring-1 ring-foreground/[0.08] p-4">
           <h2 className="text-lg font-semibold break-words">{email.subject}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {email.sent_at && when.format(new Date(email.sent_at))}, {city ? `fans in ${city}` : email.who ? "fans" : "to everyone"}
-            {email.who && ` who said ${sayWho(email.who, surveys.map(asked))}`}
+            {email.sent_at && when.format(new Date(email.sent_at))}, {to}
+            {email.who && !email.fans.length && ` who said ${sayWho(email.who, surveys.map(asked))}`}
           </p>
           <p role="status" className="mt-3 text-sm">
             {sending

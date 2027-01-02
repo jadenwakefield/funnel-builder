@@ -8,12 +8,11 @@ import { useCopy } from "@/components/useCopy";
 import { Button } from "@/components/ui/button";
 import type { Look } from "@/lib/room/room";
 import { dropSong } from "@/room/dropSong";
-import { Room } from "@/room/Room";
-import type { Lights } from "@/room/WorldMap";
+import { Room, type RoomProps } from "@/room/Room";
 import { emailFans } from "./actions";
 import { Composer } from "./Composer";
 
-export function ArtistRoom({ first, artist, list, link }: { first: Look; artist: string; list: Lights; link: string }) {
+export function ArtistRoom({ first, artist, list, link }: { first: Look; artist: string; list: RoomProps["list"]; link: string }) {
   const router = useRouter();
   const [copied, copy] = useCopy();
   const [posted, setPosted] = useState<{ song: string | null } | null>(null);

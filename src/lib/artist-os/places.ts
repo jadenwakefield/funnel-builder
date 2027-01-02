@@ -6,6 +6,7 @@ export const PLACES: Record<string, string> = {
   upload: "/fans/upload",
   inbox: "/inbox",
   emails: "/emails",
+  sequences: "/emails/sequences",
   stats: "/analytics",
   offers: "/offers",
   surveys: "/surveys",

@@ -2,7 +2,7 @@
 // all read this. One plain word a row, and the smaller pages fold under Extras,
 // the way Artist OS does it (sosa-portal docs/DESIGN.md).
 
-import { ChartColumn, ClipboardList, Gift, Headphones, Heart, LockOpen, Mail, MessageCircle, MicVocal, PanelsTopLeft, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChartColumn, ClipboardList, Gift, Headphones, Heart, LockOpen, Mail, MessageCircle, MicVocal, PanelsTopLeft, Settings, ShieldCheck, Workflow, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; about: string };
 
@@ -19,6 +19,7 @@ export const MAIN: NavItem[] = [
 
 // What goes on a page: made here once, then used in any funnel.
 export const EXTRAS: NavItem[] = [
+  { href: "/emails/sequences", label: "Email sequences", icon: Workflow, about: "What new fans get, day by day" },
   { href: "/surveys", label: "Surveys", icon: ClipboardList, about: "Ask your fans" },
   { href: "/parties", label: "Listening parties", icon: Headphones, about: "Play it live together" },
   { href: "/unlocks", label: "Unlock pages", icon: LockOpen, about: "Listen first, then join" },
@@ -33,6 +34,7 @@ export const FUNNEL_ROWS: NavItem[] = [
   at("/fans", "Email list"),
   at("/inbox", "Inbox"),
   at("/emails", "Emails"),
+  at("/emails/sequences", "Email sequences"),
   at("/analytics", "Stats"),
   at("/offers", "Downloads and offers"),
   at("/surveys", "Surveys"),
@@ -45,5 +47,6 @@ export const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: ShieldChec
 
 export function isHere(pathname: string, href: string) {
   if (href === "/") return pathname === "/" || pathname === "/setup" || pathname.startsWith("/new") || pathname.startsWith("/edit");
+  if (href === "/emails" && pathname.startsWith("/emails/sequences")) return false; // a row of its own
   return pathname === href || pathname.startsWith(`${href}/`);
 }

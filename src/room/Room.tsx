@@ -7,7 +7,7 @@ import { ago, count, MAX_WORDS, roomName, titleFrom, withLinks, type Look, type 
 import { call, PlaceContext, usePlace, type Answer, type Place } from "./api";
 import { SongCard, SongPlayer, usePlayer } from "./song";
 import { useRoom } from "./useRoom";
-import { TownList, WorldMap, type Lights } from "./WorldMap";
+import { LandList, WorldMap, type Lights } from "./WorldMap";
 
 // Side Stage, as everyone in it sees it (docs/SIDE-STAGE.md). A wide screen shows
 // the stage and the chat side by side; a phone has a tab for each, and the map.
@@ -24,7 +24,7 @@ export type RoomProps = {
   first: Look;
   artist: string;
   me: { name: string; town: string | null } | null; // null: the artist
-  list?: Lights; // where everyone on the list is: the artist's own map only
+  list?: { towns: Lights; lands: Lights; unknown: number }; // where everyone on the list is: the artist's own map only
   onOut: () => void;
   composer?: (refresh: () => Promise<void>) => ReactNode;
   side?: ReactNode; // on the right of the title
@@ -84,7 +84,7 @@ function Inside({ place, first, artist, me, list, onOut, composer, side, pickSon
     <div className="room @container text-(--r-text)">
       <header className="relative isolate overflow-hidden rounded-(--r-round) border border-(--r-line) bg-(--r-deep)">
         <div aria-hidden className="absolute inset-0 -z-20 bg-[radial-gradient(60%_80%_at_50%_0%,var(--r-glow),transparent)]" />
-        <WorldMap towns={look.towns} hereIn={look.hereIn} list={list} mine={mine} className="mx-auto max-w-[52rem] px-4 pt-6 pb-24 sm:px-8 sm:pb-14" />
+        <WorldMap towns={look.towns} lands={list?.lands} hereIn={look.hereIn} list={list?.towns} mine={mine} className="mx-auto max-w-[56rem] px-4 pt-6 pb-24 sm:px-8 sm:pb-14" />
         <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end gap-x-6 gap-y-3 bg-linear-to-t from-(--r-deep) from-40% to-transparent p-5 pt-16 sm:p-6 sm:pt-16">
           <div className="min-w-0">
             <h1 className="font-(family-name:--r-title) text-3xl leading-none font-bold tracking-tight text-balance sm:text-4xl">{name}</h1>
@@ -131,13 +131,14 @@ function Inside({ place, first, artist, me, list, onOut, composer, side, pickSon
           <Chat look={look} canWrite={canWrite} pickSong={pickSong} {...shared} />
         </section>
         <section id="room-map" aria-label="Map" className={`min-w-0 @4xl:col-span-2 ${tab === "map" ? "" : "@max-4xl:hidden"}`}>
-          {Object.keys(look.towns).length > 0 && (
+          {Object.keys(list?.lands ?? look.towns).length > 0 ? (
             <div className="rounded-(--r-round) border border-(--r-line) bg-(--r-card) p-5 sm:p-6">
-              <h2 className="font-semibold">Where everyone is</h2>
-              <TownList towns={look.towns} hereIn={look.hereIn} className="mt-2" />
+              <h2 className="mb-4 font-semibold">{list ? "Where your list is" : "Where everyone is"}</h2>
+              <LandList towns={list?.towns ?? look.towns} lands={list?.lands} unknown={list?.unknown} hereIn={look.hereIn} />
             </div>
+          ) : (
+            <p className="px-1 py-8 text-center text-sm text-(--r-muted) @4xl:hidden">Nobody is on the map yet.</p>
           )}
-          {!Object.keys(look.towns).length && <p className="px-1 py-8 text-center text-sm text-(--r-muted) @4xl:hidden">Nobody has put their town on the map yet.</p>}
         </section>
       </div>
     </div>

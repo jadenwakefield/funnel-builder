@@ -4,7 +4,7 @@ import { builderBase } from "@/app/connections/origin";
 import { Page, PageHeader } from "@/components/shell/page";
 import { ErrorState, LoadingState } from "@/components/shell/states";
 import { myAddress } from "@/lib/funnels";
-import { listTowns, myRoom } from "@/lib/room/mine";
+import { listPlaces, myRoom } from "@/lib/room/mine";
 import { look, roomUrl } from "@/lib/room/run";
 import { APP_LOOK } from "@/room/look";
 import { ArtistRoom } from "./ArtistRoom";
@@ -34,7 +34,7 @@ async function Body() {
         <RoomSettings isNew start={settings ?? { name: "", welcome: "", open: false, fansTalk: true }} />
       </>
     );
-  const [first, list, { handle }, base] = await Promise.all([look({ artist, member: null }), listTowns(artist), myAddress(name), builderBase()]);
+  const [first, list, { handle }, base] = await Promise.all([look({ artist, member: null }), listPlaces(), myAddress(name), builderBase()]);
   if (!first.ok || !first.data) return <ErrorState title="Your room didn't load" body="Everything in it is safe. Refresh to try again." />;
   return (
     <div style={APP_LOOK} className="space-y-4">

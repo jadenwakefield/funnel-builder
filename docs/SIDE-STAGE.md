@@ -77,7 +77,12 @@ If that gets dear, Supabase's live updates can replace it.
 
 ## The map
 
-`scripts/make-land.mjs` drew it, by hand, as dots. `src/lib/room/cities.ts` has the
+Whole countries light up, and the more fans, the brighter: one fan is enough to see,
+and the country with the most is full. The artist's map counts everyone on their
+email list, because most fans only ever say their country. Fans only see countries
+and towns from people who put their own town on the map (`src/lib/room/lands.ts`).
+
+`scripts/make-land.mjs` drew it, by hand, as dots, and gave each dot its country. `src/lib/room/cities.ts` has the
 towns a fan can pick. We only ever keep a town, never an address or where their
 phone is.
 
