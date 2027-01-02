@@ -3,6 +3,7 @@
 import { ChevronDown, Globe, Phone, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { askCountry } from "@/runtime/fanApi";
+import { apiUrl } from "@/lib/site";
 import type { Country } from "@/lib/phone";
 
 // Country on its own line, then the mobile. The list opens in the page, under
@@ -12,6 +13,12 @@ import type { Country } from "@/lib/phone";
 type Lib = typeof import("@/lib/phone");
 
 const icon = "pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[var(--fb-muted)]";
+// Only drawn once the country list has loaded, so it's always in the browser. Files
+// come from the same place sign-ups go. The line round it is for flags with white edges.
+const Flag = ({ src, className = "" }: { src: string; className?: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={apiUrl(src)} alt="" width={24} height={16} loading="lazy" decoding="async" className={`h-4 w-6 shrink-0 rounded-[3px] object-cover shadow-[0_0_0_1px_color-mix(in_srgb,var(--fb-text)_18%,transparent)] ${className}`} />
+);
 const fromLanguage = () => (typeof navigator === "undefined" ? "" : (navigator.languages?.map((l) => l.match(/-([A-Z]{2})\b/)?.[1]).find(Boolean) ?? ""));
 
 export function PhoneField({ field, defaultValue, guess }: { field: string; defaultValue?: string; guess: boolean }) {
@@ -101,9 +108,7 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
       <input type="hidden" name="country" value={country} />
       <span className="relative block">
         {now && lib ? (
-          <span className="pointer-events-none absolute top-1/2 left-4 w-5 -translate-y-1/2 text-center text-xl leading-none" aria-hidden>
-            {lib.flag(now.id)}
-          </span>
+          <Flag src={lib.flag(now.id)} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2" />
         ) : (
           <Globe className={icon} strokeWidth={1.7} aria-hidden />
         )}
@@ -155,9 +160,7 @@ export function PhoneField({ field, defaultValue, guess }: { field: string; defa
                 onClick={() => pick(c.id)}
                 className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 text-[15px] ${i === at && query ? "bg-[color-mix(in_srgb,var(--fb-accent)_18%,transparent)]" : ""} ${c.id === country ? "font-semibold" : ""} ${i === pinned.length - 1 ? "border-b border-[color-mix(in_srgb,var(--fb-text)_16%,transparent)]" : ""}`}
               >
-                <span className="w-6 shrink-0 text-center text-xl leading-none" aria-hidden>
-                  {lib?.flag(c.id)}
-                </span>
+                {lib && <Flag src={lib.flag(c.id)} />}
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
                 <span className="shrink-0 font-normal text-[var(--fb-muted)] tabular-nums">{c.code}</span>
               </li>

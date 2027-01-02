@@ -58,8 +58,8 @@ export function countries(): Country[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// "AU" → 🇦🇺. Drawn by the fan's own device, so there's nothing to download. Windows shows the two letters.
-export const flag = (id: string) => id.replace(/[A-Z]/g, (l) => String.fromCodePoint(0x1f1a5 + l.charCodeAt(0)));
+// A picture, not an emoji: Windows has no flag emoji and shows two letters instead.
+export const flag = (id: string) => `/media/flags/${id}.svg`;
 
 // Shown above the full list, so most fans never scroll: where they are now, then these.
 const FIRST = ["US", "AU", "GB", "CA"];
