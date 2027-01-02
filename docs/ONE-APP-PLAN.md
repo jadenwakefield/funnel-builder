@@ -40,7 +40,7 @@
 
 - One sign-in and one Sign out. One name and one light or dark choice.
 - Search finds pages in both.
-- **One sign-in address for artists.** Today it's `app.jadenwakefield.com` for Artist OS and `app.thefrontrow.fans` for the builder. **Jaden picked `app.thefrontrow.fans` (2 Jan).** It moves to Artist OS, `app.jadenwakefield.com` passes people on to it, and the builder stays at `fans.jadenwakefield.com`. The clicks are in Artist OS's `docs/DEPLOY-LITE.md`, "The Front Row address".
+- **One sign-in address for artists.** Today it's `app.jadenwakefield.com` for Artist OS and `app.thefrontrow.fans` for the builder. **Jaden picked `app.thefrontrow.fans` (2 Jan).** It moves to Artist OS, `app.jadenwakefield.com` is finished with, and the builder is planned at `funnels.thefrontrow.fans`. The clicks are in Artist OS's `docs/DEPLOY-LITE.md`, "The Front Row address".
 
 ### Step B. Fans fill the room by themselves
 
