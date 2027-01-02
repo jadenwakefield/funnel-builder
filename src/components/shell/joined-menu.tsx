@@ -9,6 +9,7 @@ import { BookUser, Briefcase, CalendarDays, ChartColumn, ChevronRight, Disc3, El
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { APP_NAME } from "@/lib/app-name";
 import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
@@ -56,7 +57,7 @@ export function Monogram({ seal }: { seal: boolean }) {
 export const HomeLink = ({ menu, className }: { menu: Menu; className?: string }) => (
   <a href={`${menu.home}/home`} className={cn("flex items-center gap-2.5 rounded-md", className)}>
     <Monogram seal={menu.seal} />
-    <span className="font-title text-lg font-semibold tracking-tight">Artist OS</span>
+    <span className="font-title text-lg font-semibold tracking-tight">{APP_NAME}</span>
   </a>
 );
 

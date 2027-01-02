@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Anton, Archivo, Caveat, Geist, Geist_Mono, Inter, Playfair_Display } from "next/font/google";
+import { APP_NAME } from "@/lib/app-name";
 import { THEME_SCRIPT } from "@/components/shell/theme-script";
 import { APP_URL } from "@/lib/site";
 import "./globals.css";
@@ -33,7 +34,7 @@ const poster = Anton({ variable: "--font-poster", subsets: ["latin"], weight: "4
 const hand = Caveat({ variable: "--font-hand", subsets: ["latin"], weight: "700", preload: false });
 
 export const metadata: Metadata = {
-  title: "Funnel Builder",
+  title: APP_NAME,
   description: "Build funnel pages from blocks, publish them and collect opted-in emails.",
   // Full address online: funnels are shown through the artist's site, which
   // doesn't have this file (public/icon.svg).

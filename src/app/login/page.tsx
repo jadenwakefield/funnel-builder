@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { APP_NAME } from "@/lib/app-name";
 import { Door } from "@/components/shell/door";
 import { Button } from "@/components/ui/button";
 import { homeOf } from "@/lib/artist-os/menu";
@@ -14,9 +15,9 @@ export default function LoginPage() {
   const artistOs = homeOf(process.env.ARTIST_OS_URL?.trim().replace(/\/$/, ""));
   if (artistOs)
     return (
-      <Door title="Sign in" body="One sign-in for Artist OS and Funnels.">
+      <Door title="Sign in" body="Funnels is part of The Front Row. One sign-in opens both.">
         <Button asChild size="lg" className="mt-8 h-11 w-full font-semibold">
-          <a href={`${artistOs}/funnels`}>Sign in with Artist OS</a>
+          <a href={`${artistOs}/funnels`}>Sign in with {APP_NAME}</a>
         </Button>
         <details className="group mt-8 border-t pt-6">
           <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Email me a link instead</summary>

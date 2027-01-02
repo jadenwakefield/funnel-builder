@@ -14,15 +14,15 @@ let started = false; // once per page load (React runs effects twice while testi
 
 let place = "/"; // always one of ours (places.ts), never an address from the link
 
-const AGAIN = "Go back to Artist OS and click Funnels again.";
+const AGAIN = "Go back to The Front Row and click Funnels again.";
 const MESSAGES: Record<StopReason, string> = {
-  off: "Signing in from Artist OS isn't switched on yet.",
+  off: "Signing in from The Front Row isn't switched on yet.",
   bad: `This sign-in link didn't work. ${AGAIN}`,
   expired: `This sign-in link is too old. ${AGAIN}`,
   used: `This sign-in link was already used. ${AGAIN}`,
-  unconfirmed: "Your email isn't confirmed in Artist OS yet. Confirm it there, then click Funnels again.",
+  unconfirmed: "Your email isn't confirmed in The Front Row yet. Confirm it there, then click Funnels again.",
   clash:
-    "Your Artist OS email is already used by a different Funnel Builder account. We haven't changed or joined anything. Ask for help to sort out which account is yours.",
+    "Your Front Row email is already used by a different Funnels account. We haven't changed or joined anything. Ask for help to sort out which account is yours.",
   plan: "Funnels isn't part of your plan yet.",
   error: `Something went wrong on our side. ${AGAIN}`,
 };
@@ -82,7 +82,7 @@ export default function FromArtistOs() {
   }
   if (view.name === "switch") {
     return (
-      <Door title="Switch accounts?" body={`You're signed in as ${view.current}. Artist OS wants to sign you in as ${view.next}.`}>
+      <Door title="Switch accounts?" body={`You're signed in as ${view.current}. The Front Row wants to sign you in as ${view.next}.`}>
         <div className="mt-8 space-y-2.5">
           <Button
             size="lg"
